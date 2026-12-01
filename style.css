@@ -4409,6 +4409,7 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 #initial-redraw-panel {
 	width: min(96vw, 1320px);
 	max-height: 96vh;
+	min-height: 0;
 	display: flex;
 	flex-direction: column;
 	gap: clamp(10px, 1.5vh, 18px);
@@ -4474,6 +4475,7 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 	gap: clamp(6px, 1vw, 14px);
 	justify-items: center;
 	min-height: 0;
+	flex: 1 1 auto;
 }
 
 .initial-redraw-choice {
@@ -4505,6 +4507,7 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 .initial-redraw-art.card-lg {
 	width: min(100%, 170px);
 	height: auto;
+	max-height: 100%;
 	aspect-ratio: 410 / 775;
 	border-radius: 9px;
 	overflow: hidden;
@@ -4539,6 +4542,35 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 
 	.initial-redraw-choice {
 		padding: 2px;
+	}
+}
+
+@media (max-height: 520px) {
+	#initial-redraw { padding: 6px; }
+
+	#initial-redraw-panel {
+		box-sizing: border-box;
+		height: 100%;
+		max-height: 100%;
+		gap: clamp(4px, 1.4vh, 8px);
+		padding: clamp(8px, 2vw, 14px);
+	}
+
+	#initial-redraw-panel > header { flex: 0 0 auto; gap: 8px; }
+	#initial-redraw-title { font-size: clamp(16px, 5vh, 24px); }
+	#initial-redraw-panel p { font-size: clamp(11px, 2.7vh, 14px); }
+	#initial-redraw-actions { gap: 8px; font-size: clamp(12px, 3vh, 15px); }
+
+	#initial-redraw-cards {
+		grid-template-rows: minmax(0, 1fr);
+		gap: clamp(4px, 1vw, 8px);
+	}
+
+	.initial-redraw-choice { min-height: 0; padding: 2px; }
+	.initial-redraw-art.card-lg {
+		width: auto;
+		height: 100%;
+		max-width: 100%;
 	}
 }
 
@@ -4679,8 +4711,7 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 }
 
 /* ---------- unified settings dock (final override) ---------------------- */
-/* Several body-state rules used to move these icons to different corners.
-   Keep Notifications, Music, Sound and Fullscreen in a stable bottom-left order. */
+/* Keep the audio controls first in the bottom-left dock on small screens. */
 #toggle-notifications, #toggle-notifications.deck-menu,
 #toggle-music, #toggle-music.deck-menu,
 body.start-open #toggle-music.deck-menu,
@@ -4706,7 +4737,7 @@ body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
 	position: fixed !important;
 	top: auto !important;
 	right: auto !important;
-	bottom: max(16px, env(safe-area-inset-bottom)) !important;
+	bottom: max(12px, env(safe-area-inset-bottom)) !important;
 	z-index: 95 !important;
 }
 
@@ -4717,17 +4748,7 @@ body.faction-select-open #toggle-music.deck-menu,
 body.draft-open #toggle-music.deck-menu,
 body:not(.menu-open):not(.start-open) #toggle-music,
 body:not(.menu-open):not(.start-open) #toggle-music.deck-menu {
-	left: calc(max(16px, env(safe-area-inset-left)) + 48px) !important;
-}
-
-#toggle-notifications, #toggle-notifications.deck-menu,
-body.start-open #toggle-notifications.deck-menu,
-body.menu-open #toggle-notifications.deck-menu,
-body.faction-select-open #toggle-notifications.deck-menu,
-body.draft-open #toggle-notifications.deck-menu,
-body:not(.menu-open):not(.start-open) #toggle-notifications,
-body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
-	left: max(16px, env(safe-area-inset-left)) !important;
+	left: max(12px, env(safe-area-inset-left)) !important;
 }
 
 #toggle-sfx, #toggle-sfx.deck-menu,
@@ -4737,7 +4758,17 @@ body.faction-select-open #toggle-sfx.deck-menu,
 body.draft-open #toggle-sfx.deck-menu,
 body:not(.menu-open):not(.start-open) #toggle-sfx,
 body:not(.menu-open):not(.start-open) #toggle-sfx.deck-menu {
-	left: calc(max(16px, env(safe-area-inset-left)) + 96px) !important;
+	left: calc(max(12px, env(safe-area-inset-left)) + 48px) !important;
+}
+
+#toggle-notifications, #toggle-notifications.deck-menu,
+body.start-open #toggle-notifications.deck-menu,
+body.menu-open #toggle-notifications.deck-menu,
+body.faction-select-open #toggle-notifications.deck-menu,
+body.draft-open #toggle-notifications.deck-menu,
+body:not(.menu-open):not(.start-open) #toggle-notifications,
+body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
+	left: calc(max(12px, env(safe-area-inset-left)) + 96px) !important;
 }
 
 #toggle-fullscreen, #toggle-fullscreen.deck-menu,
@@ -4747,7 +4778,7 @@ body.faction-select-open #toggle-fullscreen.deck-menu,
 body.draft-open #toggle-fullscreen.deck-menu,
 body:not(.menu-open):not(.start-open) #toggle-fullscreen,
 body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
-	left: calc(max(16px, env(safe-area-inset-left)) + 144px) !important;
+	left: calc(max(12px, env(safe-area-inset-left)) + 144px) !important;
 }
 
 /* ---------- portrait layouts for phones and tablets -------------------- */
