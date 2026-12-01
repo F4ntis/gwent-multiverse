@@ -163,6 +163,37 @@ html {
 	visibility: visible;
 	pointer-events: auto;
 }
+
+body.touch-volume-mode .settings-button .volume-control {
+	position: fixed;
+	left: max(12px, env(safe-area-inset-left));
+	right: auto;
+	top: auto;
+	bottom: calc(var(--settings-dock-bottom, 16px) + 52px);
+	width: min(200px, calc(100vw - 24px));
+	padding: 8px 12px;
+	transform: none;
+	clip-path: none;
+	transition: none;
+}
+body.touch-volume-mode .settings-button:not(.volume-open) .volume-control {
+	clip-path: circle(0px at 0px 50%);
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+body.touch-volume-mode .settings-button.volume-open .volume-control {
+	clip-path: circle(320px at 0px 50%);
+	opacity: 1;
+	visibility: visible;
+	pointer-events: auto;
+}
+body.draft-open.touch-volume-mode #toggle-music .volume-control,
+body.draft-open.touch-volume-mode #toggle-sfx .volume-control {
+	left: auto;
+	right: max(12px, env(safe-area-inset-right));
+}
+
 .volume-control .volume-title {
 	font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 	font-size: 12px;
@@ -4574,13 +4605,13 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 		pointer-events: none;
 		transition: none;
 	}
-	.settings-button:not(.volume-open) .volume-control {
+	body.touch-volume-mode .settings-button:not(.volume-open) .volume-control {
 		clip-path: circle(0px at 0px 50%);
 		opacity: 0;
 		visibility: hidden;
 		pointer-events: none;
 	}
-	.settings-button.volume-open .volume-control {
+	body.touch-volume-mode .settings-button.volume-open .volume-control {
 		clip-path: circle(320px at 0px 50%);
 		opacity: 1;
 		visibility: visible;

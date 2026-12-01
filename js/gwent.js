@@ -2596,6 +2596,7 @@ class UI {
 	setupVolumeControls(){
 		const volumeSettings = [this.toggleMusic_elem, this.toggleSFX_elem];
 		document.addEventListener("pointerdown", event => {
+			document.body.classList.toggle("touch-volume-mode", event.pointerType === "touch");
 			if (volumeSettings.some(setting => setting.contains(event.target))) return;
 			volumeSettings.forEach(setting => {
 				setting.classList.remove("volume-open");
@@ -2634,7 +2635,7 @@ class UI {
 	}
 
 	toggleVolumePanel(setting){
-		if (!window.matchMedia("(hover: none), (pointer: coarse)").matches) return;
+		if (!document.body.classList.contains("touch-volume-mode")) return;
 		const shouldOpen = !setting.classList.contains("volume-open");
 		[this.toggleMusic_elem, this.toggleSFX_elem].forEach(control => {
 			const isOpen = control === setting && shouldOpen;
@@ -6306,14 +6307,26 @@ window.addEventListener("load", () => setTimeout(() => {
 
 function initStartBgAnimation() {
 	const canvas = document.getElementById("start-bg-canvas");
-	if (!canvas) return;
+	const startScreen = document.getElementById("start-screen");
+	if (!canvas || !startScreen) return;
 	const ctx = canvas.getContext("2d");
 	const embers = [];
-	const COUNT = 65;
+	const touchDevice = navigator.maxTouchPoints > 0
+		|| window.matchMedia("(hover: none), (pointer: coarse)").matches;
+	const COUNT = touchDevice ? 24 : 65;
+	const frameInterval = touchDevice ? 1000 / 30 : 0;
+	let frameRequest = null;
+	let lastFrame = 0;
+	let backgroundGradient;
 
 	function resize() {
 		canvas.width = window.innerWidth;
 		canvas.height = window.innerHeight;
+		const w = canvas.width, h = canvas.height;
+		backgroundGradient = ctx.createRadialGradient(w * 0.5, h * 0.45, h * 0.05, w * 0.5, h * 0.5, w * 0.7);
+		backgroundGradient.addColorStop(0, "rgba(38, 28, 16, 0.42)");
+		backgroundGradient.addColorStop(0.5, "rgba(18, 14, 10, 0.25)");
+		backgroundGradient.addColorStop(1, "rgba(3, 3, 3, 0.95)");
 	}
 	resize();
 	window.addEventListener("resize", resize);
@@ -6356,62 +6369,85 @@ function initStartBgAnimation() {
 		}
 	}
 
-	function tick(t) {
-		const startScreen = document.getElementById("start-screen");
-		if (startScreen && !startScreen.classList.contains("hide")) {
-			const w = canvas.width, h = canvas.height;
-			ctx.clearRect(0, 0, w, h);
-
-			const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, h * 0.05, w * 0.5, h * 0.5, w * 0.7);
-			grad.addColorStop(0, "rgba(38, 28, 16, 0.42)");
-			grad.addColorStop(0.5, "rgba(18, 14, 10, 0.25)");
-			grad.addColorStop(1, "rgba(3, 3, 3, 0.95)");
-			ctx.fillStyle = grad;
-			ctx.fillRect(0, 0, w, h);
-
-			for (const e of embers) {
-				e.y += e.vy;
-				e.x += e.vx + Math.sin(t * 0.0012 + e.phase) * 0.22;
-				if (e.y < -10) { e.y = h + 10; e.x = Math.random() * w; }
-				if (e.x < -10) e.x = w + 10;
-				if (e.x > w + 10) e.x = -10;
-
-				const pulse = 0.65 + 0.35 * Math.sin(t * 0.003 + e.phase);
-				const a = e.alpha * pulse;
-				ctx.beginPath();
-				ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-				ctx.fillStyle = `rgba(255, 190, 75, ${a})`;
-				ctx.shadowBlur = 10;
-				ctx.shadowColor = "rgba(255, 165, 45, 0.85)";
-				ctx.fill();
-			}
-			ctx.shadowBlur = 0;
-
-			// Rare card flyover: 8 random cards, random position and speed.
-			if (t >= nextCardBurst) {
-				spawnCardBurst(w, h);
-				nextCardBurst = t + 60000 + Math.random() * 30000;
-			}
-			for (let i = flyingCards.length - 1; i >= 0; i--) {
-				const card = flyingCards[i];
-				card.y += card.vy;
-				card.x += card.vx;
-				card.rotation += card.spin;
-				if (card.y < -card.h) { flyingCards.splice(i, 1); continue; }
-				if (!card.image.complete || !card.image.naturalWidth) continue;
-				ctx.save();
-				ctx.globalAlpha = card.alpha;
-				ctx.translate(card.x, card.y);
-				ctx.rotate(card.rotation);
-				ctx.shadowBlur = 12;
-				ctx.shadowColor = "rgba(255, 190, 75, 0.35)";
-				ctx.drawImage(card.image, -card.w / 2, -card.h / 2, card.w, card.h);
-				ctx.restore();
-			}
-		}
-		requestAnimationFrame(tick);
+	function isAnimationVisible() {
+		return !document.hidden && !startScreen.classList.contains("hide");
 	}
-	requestAnimationFrame(tick);
+
+	function scheduleFrame() {
+		if (!isAnimationVisible() || frameRequest !== null) return;
+		frameRequest = requestAnimationFrame(tick);
+	}
+
+	function stopAnimation() {
+		if (frameRequest !== null) cancelAnimationFrame(frameRequest);
+		frameRequest = null;
+	}
+
+	function tick(t) {
+		frameRequest = null;
+		if (!isAnimationVisible()) return;
+		if (frameInterval && t - lastFrame < frameInterval) {
+			scheduleFrame();
+			return;
+		}
+		lastFrame = t;
+		const w = canvas.width, h = canvas.height;
+		ctx.clearRect(0, 0, w, h);
+		ctx.fillStyle = backgroundGradient;
+		ctx.fillRect(0, 0, w, h);
+
+		ctx.shadowBlur = touchDevice ? 0 : 10;
+		ctx.shadowColor = "rgba(255, 165, 45, 0.85)";
+		for (const e of embers) {
+			e.y += e.vy;
+			e.x += e.vx + Math.sin(t * 0.0012 + e.phase) * 0.22;
+			if (e.y < -10) { e.y = h + 10; e.x = Math.random() * w; }
+			if (e.x < -10) e.x = w + 10;
+			if (e.x > w + 10) e.x = -10;
+
+			const pulse = 0.65 + 0.35 * Math.sin(t * 0.003 + e.phase);
+			const a = e.alpha * pulse;
+			ctx.beginPath();
+			ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+			ctx.fillStyle = `rgba(255, 190, 75, ${a})`;
+			ctx.fill();
+		}
+		ctx.shadowBlur = 0;
+
+		// Rare card flyover: 8 random cards, random position and speed.
+		if (t >= nextCardBurst) {
+			spawnCardBurst(w, h);
+			nextCardBurst = t + 60000 + Math.random() * 30000;
+		}
+		for (let i = flyingCards.length - 1; i >= 0; i--) {
+			const card = flyingCards[i];
+			card.y += card.vy;
+			card.x += card.vx;
+			card.rotation += card.spin;
+			if (card.y < -card.h) { flyingCards.splice(i, 1); continue; }
+			if (!card.image.complete || !card.image.naturalWidth) continue;
+			ctx.save();
+			ctx.globalAlpha = card.alpha;
+			ctx.translate(card.x, card.y);
+			ctx.rotate(card.rotation);
+			ctx.shadowBlur = 12;
+			ctx.shadowColor = "rgba(255, 190, 75, 0.35)";
+			ctx.drawImage(card.image, -card.w / 2, -card.h / 2, card.w, card.h);
+			ctx.restore();
+		}
+		scheduleFrame();
+	}
+
+	const startScreenObserver = new MutationObserver(() => {
+		if (isAnimationVisible()) scheduleFrame();
+		else stopAnimation();
+	});
+	startScreenObserver.observe(startScreen, { attributes: true, attributeFilter: ["class"] });
+	document.addEventListener("visibilitychange", () => {
+		if (isAnimationVisible()) scheduleFrame();
+		else stopAnimation();
+	});
+	scheduleFrame();
 }
 initStartBgAnimation();
 
