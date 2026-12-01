@@ -1,45 +1,91 @@
-# gwent-classic
-![cover](https://user-images.githubusercontent.com/26311830/116256903-f1599b00-a7b6-11eb-84a1-16dcb5c9bfc6.jpg)
+<div align="center">
 
-A browser remake of the original Gwent minigame from The Witcher 3: Wild Hunt including all cards from the DLC. To play, download the repo and open index.html in a browser. For the best experience, play in fullscreen which can be toggled in most browsers with F11.
+<img src="img/icons/deck_shield_realms.png" width="72" alt="Northern Realms crest" />
+<img src="img/icons/deck_logo_nc_crew.png" width="72" alt="Night City Crew crest" />
 
-## Rules
-The game is played in the same way as the original. The player aims to win two of three rounds, where victory within a given round is determined by whoever scores the most points. 
+# Gwent Multiverse
 
-#### Cards and Points
-Points are obtained by placing down unit cards, each with their corresponding values. Some unit cards have special effects as denoted by a symbol on their left side. The cards and their effects can be examined by selecting them or the row they have been palced on. The game also includes a nubmer of special cards that apply effects like negative weather conditions or bosting card points when played.
+**Two worlds. One battlefield.**
 
-#### Turns
-A turn consists of playing a single card. Your opponent then does the same until either one of you passes. At this point the remaining player can continue to place cards until they decide to pass. When both players have passed the round is ended. In addition of placing cards, they player may also activate their leader ability by clicking on their leader if it is available to them.
+A free, fan-made browser card game inspired by Gwent in **The Witcher 3: Wild Hunt**, expanded with a playable **Cyberpunk 2077 / Night City** ruleset.
 
-#### Factions
-The faction you pick will affect your game in three ways. It limits the specific cards you can use to neutral cards, special cards, and the unit cards in your faction. This includes the leader card that you can pick and the corresponding leader ability. Each faction also has a special effect that is displayed when selecting a faction and at the top of the customization screen for the currently selected faction.
+<img src="img/board.jpg" width="100%" alt="The Gwent Multiverse game board" />
 
-## Night City / Cyberpunk 2077 mode
-Select the **Cyberpunk 2077** faction group to play the GDD v4 mode. It uses the original Gwent engine but adds five factions (V i ekipa, Edgerunnerzy, Korporacje, Gangi Night City, Legendy i Blackwall), 20 leaders, 110 unit cards and a shared 10-card special package. Games use 10-card hands with two redraws and are won by taking two rounds. Scoring order is: base → row effect (1) → Pair/Bond (×2) → Morale (+1) → row buff (×2); Heroes ignore all external effects. The legacy Cyberpunk decks remain available under saved decks but are hidden from the faction selector.
+<br />
 
-## Features
-#### All cards from the TW3 + DLC + NextGen
-All cards from the base games and DLC can be used by you and the AI. This includes the additions from Hearts of Stone and Skellige as a playable deck from Blood and Wine. As of the next-gen update, the Roach card is now also included, along with adding the muster ability to the Geralt and Ciri cards. The total count of cards available corresponds to the number you can find in the original game.
+<img src="img/lg/neutral_geralt.jpg" width="28%" alt="Geralt of Rivia card art" />
+<img src="img/lg/nc_crew_v.jpg" width="28%" alt="V card art from Night City" />
 
-#### Faithful to the original minigame
-This remake aims to resemble the orignal minigame as closely as possible from the font to the UI layout and notifications. Some changes have been made in the form of buttons for settings, exiting a game, and passing your current turn. The deck customization screen also includes changes to upload and download decks, including being able to upload a custom opponent deck.
+<p><a href="https://f4ntis.github.io/gwent-multiverse/">Play Gwent Multiverse</a></p>
 
-#### AI opponent
-When you start a game you will face off againsts a fully implemented AI oponent. The opponent uses premade decks and will make intelligent decisions based on the cards in its hand, on the table, and in the discard piles.
+</div>
 
-#### Customize, save and upload decks
-You can select a faction to play as at the top of the screen and then add and remove cards from your deck by clicking on the cards in either scroll-down menu. You can also pick a leader card by selecting the current leader and scrolling through the options for that faction. At the top of the screen there are buttons to upload and download decks to play with. These are stored in json format and are checked to see if they comply with their assigned faction and maximum card counts. At the bottom of the screen, you can also customize your opponent by uploading the deck they will play with. 
+## About
 
-#### Persistent settings
-The game has settings for toggling music, sound effects and showing the in-game notifications. These settings along with customizations like your faction decks are saved in the browser meaning that you can change faction, reload the page, or close the browser, and your settings will be remembered.
+Build a deck, choose a leader and face the AI in a classic Gwent match—or draft from separate Witcher 3, Witcher 1, and Cyberpunk collections. The game runs as a static website: no account, download, package install or build step is required.
 
-#### Music tracks
-The gwent music tracks are streamed from YouTube and can be toggled by pressing the music icon in the center of the customization screen or the bottom-left of the game screen. For some browsers, the page may need to be refreshed once before the music can be activated.
+## Game modes
 
-#### Sound effects
-Most sound effects for gameplay and menus have been added and integrated and can be toggled of via the speaker button. Courtesy of [RandomPianist](https://github.com/RandomPianist/gwent-classic-v3.1) for providing many of the sound effects that I have since edited for this version.
+- **1 vs 1 Classic** — choose a Witcher 3 faction, the separate **Brothel** (Witcher 1) faction, or a Night City faction; customize its deck and play a three-round match against the AI. Brothel uses its 27-card unit pool and shares Witcher 3 neutral, weather, and special cards.
+- **Multiverse Draft** — choose one of three distinct pools: **The Witcher 3**, **The Witcher 1 · Brothel**, or **Cyberpunk**. The Witcher 1 pool contains Brothel units plus shared Witcher 3 neutral, weather, and special cards. Pick between cards, then play with the deck you drafted.
+- **Deck Workshop** — adjust cards and leaders; deck settings are saved in your browser.
 
-## Authors and Contributors
+## Factions
 
-- [Szymon Turkiewicz (F4ntis)](https://github.com/F4ntis) - project author and contributor
+**The Witcher 3:** Northern Realms, Nilfgaard, Monsters, Scoia'tael and Skellige.
+
+**The Witcher 1:** Brothel — a separate, editable faction with its own leaders and unit pool.
+
+**Cyberpunk 2077 / Night City:** Crew, Edgerunners, Corporations, Night City Gangs, and Legends & Blackwall.
+
+Night City adds faction traits, leaders, card abilities and row effects while retaining the shared Gwent board and round structure.
+
+## Run locally
+
+To serve the game locally, run:
+
+```powershell
+node tools/local_server.js
+```
+
+Then visit `http://localhost:8123/`. Node.js is only needed for the local preview server and validation scripts; the published game itself is a static site.
+
+## Deployment
+
+The public site is hosted with GitHub Pages at [f4ntis.github.io/gwent-multiverse](https://f4ntis.github.io/gwent-multiverse/). Every push to `main` triggers the workflow in [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml).
+
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| `index.html`, `style.css` | Static-site entry point and presentation |
+| `js/` | Game engine, card data, faction rules, Draft pools and Night City integration |
+| `img/lg/`, `img/sm/` | Large card art and small board-card art |
+| `img/icons/`, `img/logos/` | Interface icons and franchise marks |
+| `sfx/`, `music/`, `svg/` | Sound effects, music and vector interface assets |
+| `tools/` | Local server and data/asset validation utilities |
+| `docs/` | Asset inventory and maintenance notes |
+| `LICENSE` | Project license and distribution terms |
+
+The artwork folders are grouped by their role and display size. The game has no build step or runtime backend.
+
+## Checks
+
+Run these commands from the repository root:
+
+```powershell
+node tools/validate_asset_references.js
+node tools/validate_nightcity_data.js
+node tools/test_nightcity_rules.js
+node tools/test_nc_artwork.js
+node tools/test_draft_pools.js
+node tools/test_brothel_deck.js
+```
+
+## Credits and notices
+
+- Project author and contributor: [Szymon Turkiewicz (F4ntis)](https://github.com/F4ntis).
+- Many sound effects are based on or adapted from work provided by [RandomPianist](https://github.com/RandomPianist/gwent-classic-v3.1); the project credits their contribution here.
+- [`LICENSE`](LICENSE) applies to the software identified in that file. It does not establish redistribution rights for third-party game artwork, logos, music, or other franchise assets. Confirm those rights before publishing or redistributing the project.
+- See [`docs/ASSET_INVENTORY.md`](docs/ASSET_INVENTORY.md) for asset-maintenance notes.
+- This is a fan-made project and is not affiliated with CD PROJEKT RED or CD PROJEKT.

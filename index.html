@@ -5,22 +5,62 @@
 <head>
 	<title>Gwent Multiverse</title>
 	<meta charset="utf-8" />
+	<!-- Brave/Chrome can keep stale local files: force a refresh of game assets. -->
+	<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+	<meta http-equiv="Pragma" content="no-cache" />
+	<meta http-equiv="Expires" content="0" />
 	<meta name="author" content="Arun Sundaram, Szymon Turkiewicz (F4ntis)" />
-	<meta name="description" content="Play the original Gwent minigame from The Witcher 3 in your browser! Includes cards from Hearts of Stone and Blood & Wine!" />
-	<meta name="keywords" content="arun, sundaram, programmer, gwent, tw3, witcher, card, game, gamedev, play" />
+	<meta name="description" content="Gwent Multiverse (Gwint Multiverse) — darmowa gra karciana w przeglądarce. Gwint online i Gwent online: The Witcher 3 oraz Cyberpunk 2077 Night City. Zbuduj talię, wybierz lidera i zagraj w gwinta przeciwko AI w trybie 1vs1 lub Multiverse Draft. Play Gwent online free, no download." />
+	<meta name="theme-color" content="#0b0d0c" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<link rel="canonical" href="https://f4ntis.github.io/gwent-multiverse/" />
+
+	<!-- Open Graph / social and bot previews -->
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Gwent Multiverse" />
+	<meta property="og:title" content="Gwent Multiverse — Gwent &amp; Gwint Multiverse Card Game" />
+	<meta property="og:description" content="Play Gwent online / zagraj w gwinta online: The Witcher 3 i Cyberpunk 2077 Night City w jednym darmowym multiverse. Gwent Multiverse — Gwint Multiverse." />
+	<meta property="og:image" content="https://f4ntis.github.io/gwent-multiverse/img/logo.png" />
+	<meta property="og:url" content="https://f4ntis.github.io/gwent-multiverse/" />
+	<meta property="og:locale" content="en_US" />
+	<meta property="og:locale:alternate" content="pl_PL" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="Gwent Multiverse — Gwent &amp; Gwint Multiverse Card Game" />
+	<meta name="twitter:description" content="Gwint online i Gwent online — darmowa gra karciana: The Witcher 3 + Cyberpunk 2077 Night City. Play Gwent in browser, no download." />
+	<meta name="twitter:image" content="https://f4ntis.github.io/gwent-multiverse/img/logo.png" />
+
+	<script type="application/ld+json">
+	{
+		"@context": "https://schema.org",
+		"@type": "WebApplication",
+		"name": "Gwent Multiverse",
+		"alternateName": ["Gwint Multiverse", "Gwent Multiverse Card Game"],
+		"description": "Free browser card game combining Gwent from The Witcher 3 with the Night City card game from Cyberpunk 2077. Gwint online and Gwent online in English and Polish.",
+		"applicationCategory": "GameApplication",
+		"operatingSystem": "Any (web browser)",
+		"browserRequirements": "Requires JavaScript and HTML5 audio",
+		"genre": ["Card Game", "Strategy", "Fantasy", "Cyberpunk"],
+		"keywords": "gwint online, gwent online, gwent multiverse, gwint multiverse, gwint karciana, gwent card game, zagraj w gwinta, darmowy gwint, play gwent online, the witcher 3 gwent, cyberpunk 2077 card game, night city card game, multiverse draft, gwint draft, gwent draft, gra karciana online, free card game",
+		"about": ["The Witcher 3 Gwent", "Cyberpunk 2077 Night City card game", "Gwint Multiverse", "Gwent Multiverse"],
+		"inLanguage": ["en", "pl"],
+		"isAccessibleForFree": true,
+		"url": "https://f4ntis.github.io/gwent-multiverse/",
+		"image": "https://f4ntis.github.io/gwent-multiverse/img/logo.png",
+		"author": { "@type": "Person", "name": "Szymon Turkiewicz (F4ntis)" },
+		"offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+	}
+	</script>
+
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link rel="icon" type="image/png" href="icona.png">
 	<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
-	<link rel="stylesheet" type="text/css" href="style.css" />
+	<link rel="stylesheet" type="text/css" href="style.css?v=20261201k" />
 </head>
 
 <body class="menu-open start-open">
 
 <div id="dimensions" style="position:fixed;width:100vw;height:calc(100vw * 1080 / 1920);"></div>
-
-<div id="youtube"></div>
 
 <main>
 
@@ -149,7 +189,7 @@
 		<div id="deck-me" class="cardpile">
 		</div>
 	</section>
-	
+
 	<div id="hand-op"></div>
 	
 	<section class="card-preview hide">
@@ -161,27 +201,10 @@
 		</div>
 	</section>
 	
-	<section id="carousel" class="hide">
+	<section id="popup" class="center hide" role="dialog" aria-modal="true" aria-labelledby="popup-title" aria-describedby="popup-description">
 		<div>
-			<div class="card-lg" onclick="Carousel.curr.shift(event,-2)" onmouseover="Carousel.curr?.nudge(-2)"></div>
-			<div class="card-lg" onclick="Carousel.curr.shift(event,-1)" onmouseover="Carousel.curr?.nudge(-1)"></div>
-			<div class="card-lg" onclick="Carousel.curr.select(event)"   onmouseover="Carousel.curr?.nudge( 0)"></div>
-			<div class="card-lg" onclick="Carousel.curr.shift(event, 1)" onmouseover="Carousel.curr?.nudge( 1)"></div>
-			<div class="card-lg" onclick="Carousel.curr.shift(event, 2)" onmouseover="Carousel.curr?.nudge( 2)"></div>
-		</div>
-		<div class="card-description">
-			<div></div>
-			<h1></h1>
-			<p></p>
-		</div>
-		<div></div>
-	</section>
-	
-	
-	<section id="popup" class="center hide">
-		<div>
-			<h3></h3>
-			<p></p>
+			<h3 id="popup-title"></h3>
+			<p id="popup-description"></p>
 			<div>
 				<button onclick="Popup.curr.selectYes()"></button>
 				<button onclick="Popup.curr.selectNo()"></button>
@@ -237,6 +260,24 @@
 
 </main>
 
+<!-- The carousel lives outside <main> so its z-index still beats the deck
+     workshop when the board is scaled down on shorter browser windows. -->
+<section id="carousel" class="hide">
+	<div>
+		<div class="card-lg" onclick="Carousel.curr.shift(event,-2)" onmouseover="Carousel.curr?.nudge(-2)"></div>
+		<div class="card-lg" onclick="Carousel.curr.shift(event,-1)" onmouseover="Carousel.curr?.nudge(-1)"></div>
+		<div class="card-lg" onclick="Carousel.curr.select(event)"   onmouseover="Carousel.curr?.nudge( 0)"></div>
+		<div class="card-lg" onclick="Carousel.curr.shift(event, 1)" onmouseover="Carousel.curr?.nudge( 1)"></div>
+		<div class="card-lg" onclick="Carousel.curr.shift(event, 2)" onmouseover="Carousel.curr?.nudge( 2)"></div>
+	</div>
+	<div class="card-description">
+		<div></div>
+		<h1></h1>
+		<p></p>
+	</div>
+	<div></div>
+</section>
+
 <section id="initial-redraw" class="hide" role="dialog" aria-modal="true" aria-labelledby="initial-redraw-title">
 	<div id="initial-redraw-panel">
 		<header>
@@ -269,6 +310,10 @@
 				<img src="img/logos/the-witcher-3.png" alt="The Witcher 3: Wild Hunt" />
 			</div>
 			<span class="start-franchise-divider" aria-hidden="true"></span>
+			<div class="start-franchise-mark start-franchise-brothel">
+				<img src="img/logos/witcher-1.png" alt="The Witcher" />
+			</div>
+			<span class="start-franchise-divider" aria-hidden="true"></span>
 			<div class="start-franchise-mark start-franchise-cyberpunk">
 				<img src="img/logos/cyberpunk-2077.png" alt="Cyberpunk 2077" />
 			</div>
@@ -281,29 +326,30 @@
 			<span class="divider-line"></span>
 		</div>
 		<div id="start-modes">
-			<button id="mode-classic" class="mode-card" type="button">
-				<div class="mode-art mode-art-shields" aria-hidden="true">
-					<img src="img/icons/deck_shield_realms.png" alt="" />
-					<img src="img/icons/deck_shield_nilfgaard.png" alt="" />
-					<img src="img/icons/deck_shield_monsters.png" alt="" />
-					<img src="img/icons/deck_shield_scoiatael.png" alt="" />
-					<img src="img/icons/deck_shield_skellige.png" alt="" />
-				</div>
-				<span class="mode-badge">Original Rules</span>
-				<span class="mode-title">1 vs 1 Classic</span>
-				<span class="mode-desc">Choose your faction and deck first, then customize your cards before facing the AI.</span>
-				<span class="mode-cta">Choose Your Deck</span>
-			</button>
-			<button id="mode-draft" class="mode-card mode-card-featured" type="button">
-				<div class="mode-art mode-art-cards" aria-hidden="true">
-					<img src="img/lg/neutral_geralt.jpg" alt="" />
-					<img src="img/lg/neutral_ciri.jpg" alt="" />
-				</div>
-				<span class="mode-badge">Multiverse Arena</span>
-				<span class="mode-title">Draft Mode</span>
-				<span class="mode-desc">Pick 1 of 2 balanced cards each turn — the rejected card goes straight to your opponent!</span>
-				<span class="mode-cta">Start Draft</span>
-			</button>
+			<div class="mode-group">
+				<button id="mode-classic" class="mode-card" type="button">
+					<div class="mode-art mode-art-shields" aria-hidden="true">
+						<img id="menu-crest-witcher" class="art-slot" src="img/icons/deck_shield_realms.png" alt="" data-art-set="witcher-crest" />
+						<img id="menu-crest-cyberpunk" class="art-slot" src="img/icons/deck_logo_nc_crew.png" alt="" data-art-set="cyberpunk-crest" />
+					</div>
+					<span class="mode-badge">Original Rules</span>
+					<span class="mode-title">1 vs 1 Classic</span>
+					<span class="mode-desc">Choose your faction and deck first, then customize your cards before facing the AI.</span>
+					<span class="mode-cta">Choose Your Deck</span>
+				</button>
+			</div>
+			<div class="mode-group">
+				<button id="mode-draft" class="mode-card mode-card-featured" type="button">
+					<div class="mode-art mode-art-cards" aria-hidden="true">
+						<img id="menu-hero-witcher" class="art-slot" src="img/lg/neutral_geralt.jpg" alt="" data-art-set="witcher-hero" />
+						<img id="menu-hero-cyberpunk" class="art-slot" src="img/lg/nc_crew_V.jpg" alt="" data-art-set="cyberpunk-hero" />
+					</div>
+					<span class="mode-badge">Multiverse Arena</span>
+					<span class="mode-title">Draft Mode</span>
+					<span class="mode-desc">Pick 1 of 2 balanced cards each turn — the rejected card goes straight to your opponent!</span>
+					<span class="mode-cta">Start Draft</span>
+				</button>
+			</div>
 		</div>
 	</div>
 </section>
@@ -319,9 +365,10 @@
 					<label id="draft-pool-control" for="draft-card-pool">
 						<span>Card pool</span>
 						<select id="draft-card-pool">
-							<option value="mixed">The Witcher + Cyberpunk</option>
-							<option value="witcher">The Witcher only</option>
-							<option value="cyberpunk">Cyberpunk only</option>
+							<option value="witcher3">The Witcher 3</option>
+							<option value="witcher1">The Witcher 1 · Brothel</option>
+							<option value="cyberpunk">Cyberpunk 2077</option>
+							<option value="mixed">Mix (All Decks)</option>
 						</select>
 					</label>
 				</div>
@@ -463,12 +510,23 @@
 					<!-- Generated by JS -->
 				</div>
 			</section>
+			<section class="deck-franchise deck-franchise-witcher1" aria-labelledby="witcher1-decks-title">
+				<header class="deck-franchise-heading">
+					<div>
+						<h2 id="witcher1-decks-title">The Witcher</h2>
+						<p>Standalone Witcher 1 deck — uses The Witcher 3 neutral, weather and special cards.</p>
+					</div>
+				</header>
+				<div id="fs-witcher1-factions">
+					<!-- Generated by JS -->
+				</div>
+			</section>
 		</div>
 	</div>
 </section>
 
 <section id="deck-customization" class="hide">
-	<div id="deck-brand" aria-label="The Witcher 3 deck workshop">
+	<div id="deck-brand" aria-label="Deck workshop">
 		<img src="img/logos/the-witcher-3.png" alt="The Witcher 3: Wild Hunt" />
 		<span>Deck Workshop</span>
 	</div>
@@ -479,14 +537,8 @@
 	
 	<div id="deck-actions">
 		<a id="back-to-menu" class="deck-options">Main Menu</a>
-		<label id="upload-deck" class="deck-options">
-			<input type="file" id="add-file" value="Import" style="display:none;"/>
-			Upload Deck
-		</label>
 		<a id="change-faction" class="deck-options">Change Faction</a>
-		<a id="download-deck" class="deck-options">Download Deck</a>
 	</div>
-	<a id="download-json" style="display:none;"></a>
 	
 	<h2 id="card-bank-title" class="card-contianer-title">Card Collection</h2>
 	<h2 id="card-deck-title" class="card-contianer-title">Cards in Deck</h2>
@@ -527,21 +579,45 @@
 	</div>
 </section>
 
-<div data-title="Toggle music" id="toggle-music" class="center deck-menu settings-button"><img src="svg/music.svg"></img></div>
-<div data-title="Toggle sound effects" id="toggle-sfx" class="center deck-menu settings-button"><img src="svg/sfx.svg"></img></div>
-<div data-title="Toggle game messages" id="toggle-notifications" class="center deck-menu settings-button"><img src="svg/notification.svg"></img></div>
+<div id="toggle-music" class="center deck-menu settings-button" aria-label="Music settings">
+	<img src="svg/music.svg" alt="" />
+	<div class="volume-control">
+		<span class="volume-title">Music volume</span>
+		<input id="music-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Music volume" />
+	</div>
+</div>
+<div id="toggle-sfx" class="center deck-menu settings-button" aria-label="Sound settings">
+	<img src="svg/sfx.svg" alt="" />
+	<div class="volume-control">
+		<span class="volume-title">Sound volume</span>
+		<input id="sfx-volume" type="range" min="0" max="100" step="1" value="80" aria-label="Sound effects volume" />
+	</div>
+</div>
+<div id="toggle-notifications" class="center deck-menu settings-button"><img src="svg/notification.svg" alt="" /></div>
+<div id="toggle-fullscreen" class="center deck-menu settings-button" role="button" tabindex="0" aria-label="Toggle fullscreen"><img src="svg/fullscreen.svg" alt="" /></div>
 
-<script type="text/javascript" src="common.js"></script>
-<script type="text/javascript" src="cards.js"></script>
-<script type="text/javascript" src="decks.js"></script>
-<script type="text/javascript" src="abilities.js"></script>
-<script type="text/javascript" src="factions.js"></script>
-<script type="text/javascript" src="cyberpunk.js"></script>
-<script type="text/javascript" src="nightcity_rules.js"></script>
-<script type="text/javascript" src="nightcity_data.js"></script>
-<script type="text/javascript" src="nightcity.js"></script>
-<script src="https://www.youtube.com/iframe_api"></script>
-<script type="text/javascript" src="gwent.js"></script>
+<!-- The soundtrack consists of six local MP3 files. -->
+<audio id="background-music" preload="none" aria-hidden="true"></audio>
+
+<!-- Crawlable description for search engines (gwent multiverse / gwint multiverse). -->
+<section id="seo-copy" aria-label="About Gwent Multiverse — Gwint Multiverse">
+	<h2>Gwent Multiverse — Gwint Multiverse — Gwint online i Gwent online</h2>
+	<p>Gwent Multiverse is a free browser card game for fans of The Witcher 3 and Cyberpunk 2077. Play Gwent online with Northern Realms, Nilfgaard, Monsters, Scoia'tael and Skellige decks, or enter Night City with Crew, Edgerunners, Corporations, Night City Gangs and Legends &amp; Blackwall. Choose one of four leaders per faction, customize a 22-unit deck and duel the AI in 1 vs 1, or join the Multiverse Draft where every pick matters. No download, no registration: just play gwent in your browser.</p>
+	<p>Szukasz gwint online, gwint multiverse albo gwent multiverse? To darmowa gra karciana w przeglądarce, która łączy Gwint z The Witcher 3 z kartami Cyberpunk 2077 Night City. Zbuduj talię, wybierz lidera i zagraj w gwinta przeciwko komputerowi w trybie 1 na 1 lub Multiverse Draft. Gwint karciana, darmowy gwint, zagraj w gwinta — wszystko bez pobierania.</p>
+	<p>Popular search terms: gwint online, gwent online, gwent multiverse, gwint multiverse, gwint karciana, gwent card game, play gwent online, zagraj w gwinta, darmowy gwint, the witcher 3 gwent, cyberpunk 2077 card game, night city card game, multiverse draft, gwint draft, gwent draft, free card game, gra karciana online.</p>
+</section>
+
+<script type="text/javascript" src="js/common.js?v=20261201k"></script>
+<script type="text/javascript" src="js/cards.js?v=20261201k"></script>
+<script type="text/javascript" src="js/decks.js?v=20261201k"></script>
+<script type="text/javascript" src="js/abilities.js?v=20261201k"></script>
+<script type="text/javascript" src="js/factions.js?v=20261201k"></script>
+<script type="text/javascript" src="js/cyberpunk.js?v=20261201k"></script>
+<script type="text/javascript" src="js/nightcity_rules.js?v=20261201k"></script>
+<script type="text/javascript" src="js/nightcity_data.js?v=20261201k"></script>
+<script type="text/javascript" src="js/nightcity.js?v=20261201k"></script>
+<script type="text/javascript" src="js/draft_pools.js?v=20261201k"></script>
+<script type="text/javascript" src="js/gwent.js?v=20261201k"></script>
 </body>
 
 </html>

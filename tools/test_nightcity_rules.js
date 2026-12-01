@@ -1,11 +1,11 @@
 "use strict";
 
-// Rule tests from GDD §6.1. Run: node tools/test_nightcity_rules.js
+// Rule and action-target tests from GDD §6.1. Run: node tools/test_nightcity_rules.js
 
 const assert = require("assert");
 const {
-	ncScoreCard, ncCleaveTargets, ncMedicResurrections, ncSpyDrawCount
-} = require("../nightcity_rules.js");
+	isCombatUnitCard, ncScoreCard, ncCleaveTargets, ncMedicResurrections, ncSpyDrawCount
+} = require("../js/nightcity_rules.js");
 
 const card = (name, basePower, abilities = [], extra = {}) =>
 	Object.assign({ name, basePower, abilities, damage: 0, dynamicBonus: 0 }, extra);
@@ -18,6 +18,14 @@ function check(id, actual, expected, note) {
 }
 
 console.log("GDD v4 rule scenarios (pure scoring rules):");
+
+// Special row markers are not combat units and cannot be selected as action-card targets.
+check("ACT-01", [
+	isCombatUnitCard({ faction: "crew", row: "close", hero: false }),
+	isCombatUnitCard({ faction: "crew", row: "close", hero: true }),
+	isCombatUnitCard({ faction: "special", row: "close", hero: false, name: "Take Control Token" }),
+	isCombatUnitCard({ faction: "crew", row: "weather", hero: false })
+], [true, false, false, false], "ordinary unit, Hero, Take Control token and weather classify correctly");
 
 // S01 — Rebecca + Pilar: pair ×2
 const rebecca = card("Rebecca", 5, ["nc_pair"]);
@@ -56,4 +64,4 @@ check("S08", [0, 1, 2].map(ncMedicResurrections), [true, true, false], "Medic re
 const hero = card("V", 15, [], { hero: true });
 check("S09", ncScoreCard(hero, { rowEffect: true, bondCount: 3, morale: 3, horn: 1 }), 15, "Hero in a row with a row effect → 15");
 
-console.log(`\n${passed}/10 rule tests passed (S01-S09).`);
+console.log(`\n${passed} rule tests passed (GDD scenarios and action-target checks).`);

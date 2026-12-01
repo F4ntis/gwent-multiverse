@@ -1,0 +1,5 @@
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Exit-fullscreen state, matching the golden settings icons. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="#DAA520">
+	<path d="M192 64v44h-84v84H64V64h128zm128 0h128v128h-44v-84h-84V64zM64 320h44v84h84v44H64V320zm360 0h44v128H320v-44h84v-84zM256 196l52 52-52 52-52-52 52-52z"/>
+</svg>
