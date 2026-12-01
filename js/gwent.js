@@ -2515,7 +2515,10 @@ class UI {
 		this.toggleSettings.push(this.toggleMusic_elem);
 		// The icon reflects the SAVED state from the start (not always faded).
 		this.toggleMusic_elem.classList.toggle("fade", !Settings.music.isEnabled());
-		this.toggleMusic_elem.addEventListener("click", () => this.toggleMusic(), false);
+		this.toggleMusic_elem.addEventListener("click", () => {
+			this.toggleVolumePanel(this.toggleMusic_elem);
+			this.toggleMusic();
+		}, false);
 		// Browsers only allow audible playback after a real gesture. Keep the
 		// player muted at first, then restore sound on the first click/key.
 		const resumeAudio = () => {
@@ -2537,7 +2540,10 @@ class UI {
 			this.toggleNotifications_elem.classList.add("fade");
 		this.toggleSFX_elem = document.getElementById("toggle-sfx");
 		this.toggleSettings.push(this.toggleSFX_elem);
-		this.toggleSFX_elem.addEventListener('click', () => this.toggleSFX())
+		this.toggleSFX_elem.addEventListener('click', () => {
+			this.toggleVolumePanel(this.toggleSFX_elem);
+			this.toggleSFX();
+		});
 		if (!Settings.soundEffects.isEnabled())
 			this.toggleSFX_elem.classList.add("fade");
 
@@ -2586,8 +2592,16 @@ class UI {
 		if (enable) main.remove("noclick"); else main.add("noclick");
 	}
 	
-	// Wires the hover volume sliders for music and sound effects.
+	// Wires the music and sound volume sliders.
 	setupVolumeControls(){
+		const volumeSettings = [this.toggleMusic_elem, this.toggleSFX_elem];
+		document.addEventListener("pointerdown", event => {
+			if (volumeSettings.some(setting => setting.contains(event.target))) return;
+			volumeSettings.forEach(setting => {
+				setting.classList.remove("volume-open");
+				setting.setAttribute("aria-expanded", "false");
+			});
+		});
 		// Dragging a slider must not bubble up and toggle its parent icon.
 		document.querySelectorAll(".volume-control").forEach(panel => {
 			panel.addEventListener("click", e => e.stopPropagation());
@@ -2617,6 +2631,16 @@ class UI {
 			sfxSlider.addEventListener("change", () => AudioManager.playSFX('ui_card'));
 		}
 		this.applyMusicVolume();
+	}
+
+	toggleVolumePanel(setting){
+		if (!window.matchMedia("(hover: none), (pointer: coarse)").matches) return;
+		const shouldOpen = !setting.classList.contains("volume-open");
+		[this.toggleMusic_elem, this.toggleSFX_elem].forEach(control => {
+			const isOpen = control === setting && shouldOpen;
+			control.classList.toggle("volume-open", isOpen);
+			control.setAttribute("aria-expanded", String(isOpen));
+		});
 	}
 
 	// Applies the saved volume to the local background track.

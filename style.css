@@ -4512,8 +4512,7 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 }
 
 /* ---------- touch / mobile controls ------------------------------------ */
-/* Touch screens have no hover, so the sliders are a permanent compact dock
-   above the icons. Tap targets are at least 44px and respect safe areas. */
+/* Touch screens use tap-to-open volume panels and compact dock icons. */
 @media (hover: none), (pointer: coarse) {
 	body { --settings-dock-bottom: clamp(12px, 2vh, 24px); }
 	body.start-open { --settings-dock-bottom: max(2vh, env(safe-area-inset-bottom)); }
@@ -4529,6 +4528,13 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 		width: 44px;
 		height: 44px;
 		touch-action: manipulation;
+	}
+
+	.settings-button > img,
+	.settings-button.deck-menu > img {
+		width: 26px;
+		height: 26px;
+		object-fit: contain;
 	}
 
 	#toggle-music,
@@ -4563,13 +4569,27 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 		padding: 8px 12px;
 		transform: none;
 		clip-path: none;
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transition: none;
+	}
+	.settings-button:not(.volume-open) .volume-control {
+		clip-path: circle(0px at 0px 50%);
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+	}
+	.settings-button.volume-open .volume-control {
+		clip-path: circle(320px at 0px 50%);
 		opacity: 1;
 		visibility: visible;
 		pointer-events: auto;
-		transition: none;
 	}
-	#toggle-music .volume-control { bottom: calc(var(--settings-dock-bottom) + 52px); }
-	#toggle-sfx .volume-control { bottom: calc(var(--settings-dock-bottom) + 106px); }
+	#toggle-music .volume-control,
+	#toggle-sfx .volume-control {
+		bottom: calc(var(--settings-dock-bottom) + 52px);
+	}
 
 	/* The push animation is desktop-only; touch keeps a stable dock. */
 	body:has(#toggle-music:hover) #toggle-sfx,
@@ -4879,12 +4899,18 @@ body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
 
 	#draft-header {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-areas:
+			"back restart"
+			"title title";
 		align-items: center;
 		gap: 6px;
 		min-height: 0;
 		padding: 8px;
 	}
+
+	#draft-back-menu { grid-area: back; justify-self: start; }
+	#draft-restart { grid-area: restart; justify-self: end; }
 
 	.draft-link {
 		max-width: 84px;
@@ -4893,10 +4919,40 @@ body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
 		font-size: clamp(11px, 1.8vh, 14px);
 	}
 
-	#draft-title-group { padding: 0 2px; }
-	#draft-title-group h1 { font-size: clamp(17px, 3.2vw, 25px); }
-	#draft-progress { font-size: clamp(11px, 1.7vh, 15px); }
-	#draft-pool-control { flex-wrap: wrap; margin-top: 6px; }
+	#draft-title-group {
+		display: grid;
+		grid-area: title;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"title pool"
+			"progress progress";
+		align-items: center;
+		gap: 4px 8px;
+		padding: 0;
+	}
+	#draft-title-group h1 {
+		grid-area: title;
+		font-size: clamp(17px, 3.2vw, 25px);
+		white-space: nowrap;
+	}
+	#draft-progress {
+		grid-area: progress;
+		justify-self: center;
+		font-size: clamp(11px, 1.7vh, 15px);
+		white-space: normal;
+	}
+	#draft-pool-control {
+		grid-area: pool;
+		flex-wrap: nowrap;
+		gap: 4px;
+		margin: 0;
+	}
+	#draft-pool-control select {
+		width: clamp(112px, 36vw, 160px);
+		min-height: 34px;
+		padding: 4px 6px;
+		font-size: 12px;
+	}
 
 	#draft-arena {
 		flex: 0 0 auto;
@@ -5162,7 +5218,7 @@ body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
 	}
 }
 
-@media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
+@media (max-width: 1100px) and (orientation: landscape) and (max-height: 520px) {
 	#start-center {
 		width: min(96vw, 1000px);
 		max-height: 100dvh;
@@ -5184,23 +5240,220 @@ body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
 	.mode-desc { font-size: 12px; }
 	.mode-cta { margin-top: 2px; }
 
-	#draft-layout { gap: 8px; padding: 8px; }
-	#draft-header { min-height: 56px; padding: 6px 8px; }
-	#draft-title-group h1 { font-size: 20px; }
-	#draft-progress { font-size: 13px; }
-	#draft-arena { min-height: 0; }
-	#draft-choices { gap: 10px; }
+	#draft-layout {
+		align-items: stretch;
+		gap: 8px;
+		padding: 8px;
+		overflow: hidden;
+	}
+
+	#draft-main {
+		min-width: 0;
+		height: 100%;
+		justify-content: flex-start;
+		gap: 6px;
+	}
+
+	#draft-header {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr) max-content;
+		gap: 6px;
+		min-height: 0;
+		padding: 6px 8px;
+	}
+
+	.draft-link {
+		max-width: 76px;
+		min-height: 34px;
+		padding: 5px 7px;
+		font-size: 11px;
+	}
+
+	#draft-title-group {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"title pool"
+			"progress progress";
+		align-items: center;
+		gap: 3px 6px;
+		padding: 0;
+	}
+
+	#draft-title-group h1 {
+		grid-area: title;
+		font-size: clamp(16px, 4.5vh, 20px);
+		white-space: nowrap;
+	}
+
+	#draft-progress {
+		grid-area: progress;
+		min-height: 0;
+		padding: 2px 6px;
+		font-size: clamp(10px, 2.8vh, 12px);
+		line-height: 1.1;
+		white-space: nowrap;
+	}
+
+	#draft-pool-control {
+		grid-area: pool;
+		flex-wrap: nowrap;
+		gap: 4px;
+		margin: 0;
+		font-size: 10px;
+	}
+
+	#draft-pool-control select {
+		width: 112px;
+		max-width: 18vw;
+		min-height: 28px;
+		padding: 3px 5px;
+		font-size: 11px;
+	}
+
+	#draft-arena {
+		flex: 1 1 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	#draft-choices {
+		height: 100%;
+		gap: 8px;
+	}
+
 	.draft-choice {
-		width: min(23vw, 42vh, 220px);
+		display: grid;
+		grid-template-columns: min(13vh, 52px) minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			"tag tag"
+			"art meta"
+			"pass pass";
+		align-items: center;
+		width: auto;
+		max-width: 220px;
+		max-height: 230px;
+		min-height: 0;
+		flex: 1 1 0;
 		padding: 6px;
 		gap: 4px;
 	}
-	.draft-card-art { width: min(12vh, 70px); height: min(22vh, 90px); }
-	.draft-card-name { font-size: 16px; }
-	.draft-card-desc { font-size: 12px; min-height: 0; }
-	#draft-sidebar { margin-left: 0; width: 100%; gap: 4px; padding: 4px 6px; }
-	#draft-right-panel { min-width: 180px; width: 24vw; padding: 8px; }
+
+	.draft-choice-tag {
+		grid-area: tag;
+		padding: 2px 6px;
+		font-size: 10px;
+	}
+
+	.draft-card-art {
+		grid-area: art;
+		width: min(13vh, 52px);
+		height: min(25vh, 96px);
+	}
+
+	.draft-card-meta {
+		grid-area: meta;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	.draft-card-badges {
+		flex-wrap: wrap;
+		gap: 2px;
+		margin-bottom: 2px;
+	}
+
+	.draft-card-badges span {
+		padding: 2px 4px;
+		font-size: 9px;
+	}
+
+	.draft-card-name {
+		max-height: 2.1em;
+		overflow: hidden;
+		font-size: 15px;
+		line-height: 1.05;
+	}
+
+	.draft-card-desc {
+		max-height: 4.4em;
+		min-height: 0;
+		overflow-y: auto;
+		font-size: 11px;
+		line-height: 1.1;
+	}
+
+	.draft-choice-pass {
+		grid-area: pass;
+		overflow: hidden;
+		padding-top: 3px;
+		font-size: 10px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	#draft-vs {
+		width: 32px;
+		height: 32px;
+		flex-basis: 32px;
+	}
+
+	#draft-sidebar {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		gap: 4px;
+		width: 100%;
+		height: 38px;
+		margin: 0;
+		padding: 4px;
+	}
+
+	.draft-stat-box {
+		min-width: 0;
+		padding: 0 2px;
+	}
+
+	.draft-stat-label { font-size: 9px; }
+	.draft-stat-val { font-size: 13px; }
+
+	#draft-right-panel {
+		width: min(23vw, 220px);
+		min-width: 180px;
+		height: 100%;
+		flex: 0 0 min(23vw, 220px);
+		gap: 6px;
+		padding: 8px;
+		overflow-y: auto;
+	}
+
+	#draft-right-header h2 { font-size: 17px; }
 	#draft-leader-section { gap: 4px; }
+	#draft-leader-art { width: 34px; height: 64px; }
+	#draft-picked-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+	body.draft-open #toggle-notifications.deck-menu,
+	body.draft-open #toggle-music.deck-menu,
+	body.draft-open #toggle-sfx.deck-menu,
+	body.draft-open #toggle-fullscreen.deck-menu {
+		right: max(12px, env(safe-area-inset-right)) !important;
+		bottom: max(12px, env(safe-area-inset-bottom)) !important;
+		left: auto !important;
+	}
+
+	body.draft-open #toggle-notifications.deck-menu { right: calc(max(12px, env(safe-area-inset-right)) + 144px) !important; }
+	body.draft-open #toggle-music.deck-menu { right: calc(max(12px, env(safe-area-inset-right)) + 96px) !important; }
+	body.draft-open #toggle-sfx.deck-menu { right: calc(max(12px, env(safe-area-inset-right)) + 48px) !important; }
+
+	body.draft-open #toggle-music.deck-menu .volume-control,
+	body.draft-open #toggle-sfx.deck-menu .volume-control {
+		right: max(12px, env(safe-area-inset-right));
+		left: auto;
+	}
 }
 
 @media (hover: none), (pointer: coarse) {
