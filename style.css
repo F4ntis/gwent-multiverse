@@ -113,6 +113,14 @@ html {
 
 /* ----------- settings & media player ------------------ */
 
+/* Shared bottom-left dock metrics. The step is the button size plus a
+   small gap so the icons stay close together without overlapping. */
+body {
+	--settings-dock-edge-x: max(8px, env(safe-area-inset-left));
+	--settings-dock-edge-bottom: max(8px, env(safe-area-inset-bottom));
+	--settings-dock-step: calc(clamp(34px, 2.5vw, 48px) + 4px);
+}
+
 /* Plain settings icons with only a drop shadow — no circle, no ring. */
 .settings-button {
 	position: absolute;
@@ -2133,11 +2141,11 @@ body:not(.menu-open):not(.start-open) #toggle-sfx {
 	left: calc(clamp(12px, 14vw, 269px) + clamp(38px, 3.2vw, 62px));
 }
 
-body:not(.menu-open):not(.start-open) #toggle-notifications {
+body:not(.menu-open):not(.start-open) #toggle-fullscreen {
 	left: calc(clamp(12px, 14vw, 269px) + clamp(76px, 6.4vw, 124px));
 }
 
-body:not(.menu-open):not(.start-open) #toggle-fullscreen {
+body:not(.menu-open):not(.start-open) #toggle-notifications {
 	left: calc(clamp(12px, 14vw, 269px) + clamp(114px, 9.6vw, 186px));
 }
 
@@ -4545,15 +4553,19 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 	}
 }
 
-@media (max-height: 520px) {
+/* Wide but short screens (phones and tablets in landscape) have more width
+   than height, so the cards are sized by the available row height instead of
+   the column width. This keeps all ten cards inside the viewport. */
+@media (orientation: landscape) and (min-aspect-ratio: 6/5) and (max-height: 840px) {
 	#initial-redraw { padding: 6px; }
 
 	#initial-redraw-panel {
 		box-sizing: border-box;
+		width: min(100%, 1320px);
 		height: 100%;
 		max-height: 100%;
 		gap: clamp(4px, 1.4vh, 8px);
-		padding: clamp(8px, 2vw, 14px);
+		padding: clamp(8px, 1.8vh, 14px) clamp(8px, 2vw, 18px);
 	}
 
 	#initial-redraw-panel > header { flex: 0 0 auto; gap: 8px; }
@@ -4562,11 +4574,11 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 	#initial-redraw-actions { gap: 8px; font-size: clamp(12px, 3vh, 15px); }
 
 	#initial-redraw-cards {
-		grid-template-rows: minmax(0, 1fr);
+		grid-template-rows: repeat(2, minmax(0, 1fr));
 		gap: clamp(4px, 1vw, 8px);
 	}
 
-	.initial-redraw-choice { min-height: 0; padding: 2px; }
+	.initial-redraw-choice { height: 100%; min-height: 0; padding: 2px; }
 	.initial-redraw-art.card-lg {
 		width: auto;
 		height: 100%;
@@ -4574,10 +4586,57 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 	}
 }
 
+/* Narrow portrait phones use three columns and four rows so the cards stay
+   large enough to tap while the whole hand still fits on one screen. */
+@media (max-width: 600px) and (orientation: portrait) {
+	#initial-redraw { padding: 6px; }
+
+	#initial-redraw-panel {
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		max-height: 100%;
+		gap: clamp(6px, 1.6vh, 12px);
+		padding: clamp(8px, 2.5vw, 14px);
+	}
+
+	#initial-redraw-panel > header {
+		flex: 0 0 auto;
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	#initial-redraw-actions { width: 100%; justify-content: space-between; }
+
+	#initial-redraw-cards {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-rows: repeat(4, minmax(0, 1fr));
+		gap: clamp(4px, 1.5vw, 8px);
+	}
+
+	.initial-redraw-choice { height: 100%; min-height: 0; padding: 2px; }
+	.initial-redraw-art.card-lg {
+		width: auto;
+		height: 100%;
+		max-width: 100%;
+	}
+
+	/* Centre the single card left over on the final row. */
+	#initial-redraw-cards > .initial-redraw-choice:last-child:nth-child(3n + 1) {
+		grid-column: 2;
+	}
+}
+
 /* ---------- touch / mobile controls ------------------------------------ */
 /* Touch screens use tap-to-open volume panels and compact dock icons. */
 @media (hover: none), (pointer: coarse) {
-	body { --settings-dock-bottom: clamp(12px, 2vh, 24px); }
+	body {
+		--settings-dock-bottom: clamp(12px, 2vh, 24px);
+		--settings-dock-edge-x: max(12px, env(safe-area-inset-left));
+		--settings-dock-edge-bottom: max(12px, env(safe-area-inset-bottom));
+		--settings-dock-step: 48px;
+	}
 	body.start-open { --settings-dock-bottom: max(2vh, env(safe-area-inset-bottom)); }
 	body:not(.menu-open):not(.start-open) { --settings-dock-bottom: max(8.6vh, env(safe-area-inset-bottom)); }
 	body:not(.menu-open):not(.start-open) #toggle-music.deck-menu,
@@ -4737,7 +4796,7 @@ body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
 	position: fixed !important;
 	top: auto !important;
 	right: auto !important;
-	bottom: max(12px, env(safe-area-inset-bottom)) !important;
+	bottom: var(--settings-dock-edge-bottom) !important;
 	z-index: 95 !important;
 }
 
@@ -4748,7 +4807,7 @@ body.faction-select-open #toggle-music.deck-menu,
 body.draft-open #toggle-music.deck-menu,
 body:not(.menu-open):not(.start-open) #toggle-music,
 body:not(.menu-open):not(.start-open) #toggle-music.deck-menu {
-	left: max(12px, env(safe-area-inset-left)) !important;
+	left: var(--settings-dock-edge-x) !important;
 }
 
 #toggle-sfx, #toggle-sfx.deck-menu,
@@ -4758,17 +4817,7 @@ body.faction-select-open #toggle-sfx.deck-menu,
 body.draft-open #toggle-sfx.deck-menu,
 body:not(.menu-open):not(.start-open) #toggle-sfx,
 body:not(.menu-open):not(.start-open) #toggle-sfx.deck-menu {
-	left: calc(max(12px, env(safe-area-inset-left)) + 48px) !important;
-}
-
-#toggle-notifications, #toggle-notifications.deck-menu,
-body.start-open #toggle-notifications.deck-menu,
-body.menu-open #toggle-notifications.deck-menu,
-body.faction-select-open #toggle-notifications.deck-menu,
-body.draft-open #toggle-notifications.deck-menu,
-body:not(.menu-open):not(.start-open) #toggle-notifications,
-body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
-	left: calc(max(12px, env(safe-area-inset-left)) + 96px) !important;
+	left: calc(var(--settings-dock-edge-x) + var(--settings-dock-step)) !important;
 }
 
 #toggle-fullscreen, #toggle-fullscreen.deck-menu,
@@ -4778,7 +4827,17 @@ body.faction-select-open #toggle-fullscreen.deck-menu,
 body.draft-open #toggle-fullscreen.deck-menu,
 body:not(.menu-open):not(.start-open) #toggle-fullscreen,
 body:not(.menu-open):not(.start-open) #toggle-fullscreen.deck-menu {
-	left: calc(max(12px, env(safe-area-inset-left)) + 144px) !important;
+	left: calc(var(--settings-dock-edge-x) + 2 * var(--settings-dock-step)) !important;
+}
+
+#toggle-notifications, #toggle-notifications.deck-menu,
+body.start-open #toggle-notifications.deck-menu,
+body.menu-open #toggle-notifications.deck-menu,
+body.faction-select-open #toggle-notifications.deck-menu,
+body.draft-open #toggle-notifications.deck-menu,
+body:not(.menu-open):not(.start-open) #toggle-notifications,
+body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
+	left: calc(var(--settings-dock-edge-x) + 3 * var(--settings-dock-step)) !important;
 }
 
 /* ---------- portrait layouts for phones and tablets -------------------- */
