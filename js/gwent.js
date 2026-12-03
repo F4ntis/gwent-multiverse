@@ -7,7 +7,7 @@ const DURATION_CARD_PLACEMENT = 1000;
 const DUR_FADE_STEP = 10;
 
 // Bumped whenever local artwork/CSS/JS changes so Brave cannot serve stale files.
-const GC_ASSET_VERSION = "20261203a";
+const GC_ASSET_VERSION = "20261203b";
 
 const CLICK_EVENT_SFX = () => AudioManager.playSFX('ui_card');
 
@@ -4543,7 +4543,12 @@ function setCardArtwork(elem, card, size = "large") {
 	const token = String(Number(elem.dataset.artToken || 0) + 1);
 	elem.dataset.artToken = token;
 	if (card.artwork) {
-		const artPath = assetURL(size === "small" ? card.artwork.replace("img/lg/", "img/sm/") : card.artwork);
+		// Night City cards may need an explicit small derivative when the large
+		// and small folders use different file-name casing on case-sensitive hosts.
+		const smallArt = (card.filename && String(card.filename).includes("/"))
+			? card.filename
+			: card.artwork.replace("img/lg/", "img/sm/");
+		const artPath = assetURL(size === "small" ? smallArt : card.artwork);
 		elem.style.backgroundImage = `url("${artPath}")`;
 		elem.classList.add("cyber-card-art");
 		elem.classList.remove("no-art");
