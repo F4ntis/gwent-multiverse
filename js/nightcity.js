@@ -22,29 +22,40 @@ const ncLeaderKeyMap = {
 const ncRowMap = { street: "close", fire: "ranged", net: "siege", "street|fire": "agile" };
 
 // Artwork supplied for the first finished faction (Crew).
+// Large art uses lower-case file names as published in img/lg; the six small
+// derivatives in img/sm kept the original upper-case names. Both paths are
+// listed explicitly so case-sensitive hosts (GitHub Pages) resolve them.
 const ncCrewArt = {
-	"V": "img/lg/nc_crew_V.jpg",
+	"V": "img/lg/nc_crew_v.jpg",
 	"Johnny Silverhand": "img/lg/nc_crew_johnny_silverhand.jpg",
 	"Panam Palmer": "img/lg/nc_crew_panam_palmer.jpg",
 	"Judy Álvarez": "img/lg/nc_crew_judy_alvarez.jpg",
 	"Evelyn Parker": "img/lg/nc_crew_evelyn_parker.jpg",
-	"Nix": "img/lg/nc_crew_Nix.jpg",
+	"Nix": "img/lg/nc_crew_nix.jpg",
 	"T-Bug": "img/lg/nc_crew_tbug.jpg",
 	"Viktor Vektor": "img/lg/nc_crew_viktor_vektor.jpg",
 	"Mama Welles": "img/lg/nc_crew_mama_welles.jpg",
 	"Misty Olszewski": "img/lg/nc_crew_misty_olszewski.jpg",
 	"Mitch Anderson": "img/lg/nc_crew_mitch_anderson.jpg",
-	"Cassidy": "img/lg/nc_crew_Cassidy.jpg",
-	"Denny": "img/lg/nc_crew_Denny.jpg",
-	"Henry": "img/lg/nc_crew_Henry.jpg",
+	"Cassidy": "img/lg/nc_crew_cassidy.jpg",
+	"Denny": "img/lg/nc_crew_denny.jpg",
+	"Henry": "img/lg/nc_crew_henry.jpg",
 	"Kerry Eurodyne": "img/lg/nc_crew_kerry_eurodyne.jpg",
-	"Carol": "img/lg/nc_crew_Carol.jpg",
+	"Carol": "img/lg/nc_crew_carol.jpg",
 	"Claire Russell": "img/lg/nc_crew_claire_russell.jpg",
 	"River Ward": "img/lg/nc_crew_river_ward.jpg",
 	"Jackie Welles": "img/lg/nc_crew_jackie_welles.jpg",
 	"Solomon Reed": "img/lg/nc_crew_solomon_reed.jpg",
 	"Saul Bright": "img/lg/nc_crew_saul_bright.jpg",
 	"Alex Xenakis": "img/lg/nc_crew_alex_xenakis.jpg"
+};
+const ncCrewArtSmall = {
+	"V": "img/sm/nc_crew_v.jpg",
+	"Nix": "img/sm/nc_crew_nix.jpg",
+	"Cassidy": "img/sm/nc_crew_cassidy.jpg",
+	"Denny": "img/sm/nc_crew_denny.jpg",
+	"Henry": "img/sm/nc_crew_henry.jpg",
+	"Carol": "img/sm/nc_crew_carol.jpg"
 };
 
 // Artwork supplied for the Edgerunners faction.
@@ -263,6 +274,11 @@ function ncArtFor(name, factionKey) {
 }
 function ncLeaderArt(name) {
 	return ncBrothelLeaderArt[name] || ncLeaderArtMap[name] || ncArt(name);
+}
+// The small derivative is normally derived from the large path, but the six
+// Crew cards above need their exact img/sm casing on case-sensitive hosts.
+function ncSmallArtFor(name, factionKey) {
+	return factionKey === "crew" ? (ncCrewArtSmall[name] || "") : "";
 }
 function ncIsNC(card) {
 	return !!card && !!card.tags && card.tags.includes("nightcity");
@@ -640,7 +656,8 @@ ncLeader("nc_leader_revive_random", "Revive Random",
 /* ------------------------------------------------------------------ */
 
 function ncAddCard(data) {
-	const filename = data.artwork ? data.artwork.replace("img/lg/", "img/sm/") : "";
+	const filename = data.artworkSmall ||
+		(data.artwork ? data.artwork.replace("img/lg/", "img/sm/") : "");
 	card_dict.push(Object.assign({
 		strength: "0", row: "close", ability: "", filename, count: 1,
 		tags: ["nightcity"], collection: "cyberpunk"
@@ -683,6 +700,7 @@ for (const [key, faction] of Object.entries(ncFactions)) {
 			name, deck: ncFactionKeys[key], strength: String(power),
 			row: ncRowMap[row] || row,
 			ability: ability.join(" "), artwork: ncArtFor(name, key), count: copies,
+			artworkSmall: ncSmallArtFor(name, key),
 			tags: ["nightcity"]
 		};
 		if (pairWith) data.pairWith = pairWith;
@@ -803,14 +821,14 @@ for (const card of card_dict) {
 // render as empty "no-art" placeholders (e.g. the Nomad version of Cassidy).
 const ncArtworkByName = new Map();
 for (const card of card_dict) {
-	if (ncIsNC(card) && card.artwork) ncArtworkByName.set(card.name, card.artwork);
+	if (ncIsNC(card) && card.artwork) ncArtworkByName.set(card.name, card);
 }
 for (const card of card_dict) {
 	if (card.collection !== "legacy-cyberpunk" || card.artwork) continue;
-	const artwork = ncArtworkByName.get(card.name);
-	if (!artwork) continue;
-	card.artwork = artwork;
-	card.filename = artwork.replace("img/lg/", "img/sm/");
+	const source = ncArtworkByName.get(card.name);
+	if (!source) continue;
+	card.artwork = source.artwork;
+	card.filename = source.filename || source.artwork.replace("img/lg/", "img/sm/");
 }
 
 function ncEmblem(key) {
