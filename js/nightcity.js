@@ -50,12 +50,12 @@ const ncCrewArt = {
 	"Alex Xenakis": "img/lg/nc_crew_alex_xenakis.jpg"
 };
 const ncCrewArtSmall = {
-	"V": "img/sm/nc_crew_v.jpg",
-	"Nix": "img/sm/nc_crew_nix.jpg",
-	"Cassidy": "img/sm/nc_crew_cassidy.jpg",
-	"Denny": "img/sm/nc_crew_denny.jpg",
-	"Henry": "img/sm/nc_crew_henry.jpg",
-	"Carol": "img/sm/nc_crew_carol.jpg"
+	"V": "img/sm/nc_crew_V.jpg",
+	"Nix": "img/sm/nc_crew_Nix.jpg",
+	"Cassidy": "img/sm/nc_crew_Cassidy.jpg",
+	"Denny": "img/sm/nc_crew_Denny.jpg",
+	"Henry": "img/sm/nc_crew_Henry.jpg",
+	"Carol": "img/sm/nc_crew_Carol.jpg"
 };
 
 // Artwork supplied for the Edgerunners faction.
