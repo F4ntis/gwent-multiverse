@@ -798,6 +798,21 @@ for (const card of card_dict) {
 		card.collection = "legacy-cyberpunk";
 }
 
+// Saved legacy decks stay playable, but their cards predate the GDD v4 art
+// set. Reuse the matching Night City artwork by name so legacy cards no longer
+// render as empty "no-art" placeholders (e.g. the Nomad version of Cassidy).
+const ncArtworkByName = new Map();
+for (const card of card_dict) {
+	if (ncIsNC(card) && card.artwork) ncArtworkByName.set(card.name, card.artwork);
+}
+for (const card of card_dict) {
+	if (card.collection !== "legacy-cyberpunk" || card.artwork) continue;
+	const artwork = ncArtworkByName.get(card.name);
+	if (!artwork) continue;
+	card.artwork = artwork;
+	card.filename = artwork.replace("img/lg/", "img/sm/");
+}
+
 function ncEmblem(key) {
 	return ncFactionAssets[key].emblem;
 }
