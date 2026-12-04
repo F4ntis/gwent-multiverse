@@ -125,6 +125,13 @@ var ability_dict = {
 			{
 				cardName = card['muster'];
 			}
+			// Star Wars: Clone Brotherhood — first Brotherhood (muster) card
+			// played in a match draws one extra card.
+			if (card.collection === "starwars" && card.holder?.deck?.faction === "sw_clones" && !card.holder._swBrotherhoodUsed) {
+				card.holder._swBrotherhoodUsed = true;
+				if (card.holder.deck.cards.length > 0)
+					await card.holder.deck.draw(card.holder.hand);
+			}
 			if (card.collection === "cyberpunk" && card.fromMedic)
 				return;
 			if (card.collection === "cyberpunk" &&
@@ -152,10 +159,15 @@ var ability_dict = {
 		audio: "spy",
 		placed: async (card) => {
 			await card.animate("spy");
-			const drawCount = typeof ncSpyDrawCount === "function" && typeof ncIsNC === "function" && ncIsNC(card)
+			let drawCount = typeof ncSpyDrawCount === "function" && typeof ncIsNC === "function" && ncIsNC(card)
 				? ncSpyDrawCount(card)
-				: card.collection === "cyberpunk" &&
+				: (card.collection === "cyberpunk" || card.collection === "starwars") &&
 					(card.fromMedic || card.abilities.includes("cyber_spy_one")) ? 1 : 2;
+			// Star Wars: Bounty Hunters contract — first Spy played in a match draws an extra card.
+			if (card.collection === "starwars" && card.holder?.deck?.faction === "sw_hunters" && !card.holder._swSpyContractUsed) {
+				card.holder._swSpyContractUsed = true;
+				drawCount += 1;
+			}
 			for (let i=0;i<drawCount;i++) {
 				if (card.holder.deck.cards.length > 0)
 					await card.holder.deck.draw(card.holder.hand);
