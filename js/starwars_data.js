@@ -129,7 +129,7 @@ const swFactions = {
 			{ name: "Bossk", key: "playSpecial", value: "Asteroid Field", description: "Play Asteroid Field from your deck." },
 			{ name: "Dengar", key: "rowBuff", value: "ranged", description: "Double the strength of your Ranged row until the end of the round." },
 			{ name: "Fennec Shand", key: "peekHand", description: "Look at 3 random cards in your opponent's hand." },
-			{ name: "Black Krrsantan", key: "rowCleave", value: "siege", description: "If the opponent's ordinary units in Siege total at least 10, destroy the strongest of them." }
+			{ name: "Jabba the Hutt", key: "rowCleave", value: "siege", description: "If the opponent's ordinary units in Siege total at least 10, destroy the strongest of them." }
 		],
 		units: [
 			["Boba Fett", 15, "ranged", "hero", 1],
@@ -158,9 +158,9 @@ const swFactions = {
 	},
 	droids: {
 		name: "Droids and Machines",
-		perk: "Repair Protocol: at the start of rounds 2 and 3, revive 1 random ordinary unit with strength 3 or less from your graveyard.",
+		perk: "Repair Protocol: rounds 2 and 3 revive a random unit (3 strength or less).",
 		perkKey: "reviveRound23",
-		style: "Bonded droids and small-unit repairs.",
+		style: "",
 		leaders: [
 			{ name: "C-3PO", key: "playSpecial", value: "Ion Storm", description: "Play Ion Storm from your deck." },
 			{ name: "IG-88", key: "rowCleave", value: "close", description: "If the opponent's ordinary units in Close Combat total at least 10, destroy the strongest of them." },
