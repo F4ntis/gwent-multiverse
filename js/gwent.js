@@ -2464,16 +2464,20 @@ class Card {
 			bg = "power_hero";
 			elem.classList.add("hero");
 		} else if (card.faction === "weather") {
-			const icon = ncIsNC(card) && typeof ncPowerIcon === "function"
-				? ncPowerIcon(card)
-				: (ability_dict[card.abilities[0]]?.icon || card.abilities[0]);
+			const icon = (typeof swIsSW === "function" && swIsSW(card))
+				? swPowerIcon(card)
+				: (ncIsNC(card) && typeof ncPowerIcon === "function"
+					? ncPowerIcon(card)
+					: (ability_dict[card.abilities[0]]?.icon || card.abilities[0]));
 			bg = "power_" + icon;
 		} else if (card.faction === "special") {
 			const icon = isSwapToken
 				? "decoy"
-				: (ncIsNC(card) && typeof ncPowerIcon === "function"
-					? ncPowerIcon(card)
-					: (ability_dict[card.abilities[0]]?.icon || card.abilities[0]));
+				: ((typeof swIsSW === "function" && swIsSW(card))
+					? swPowerIcon(card)
+					: (ncIsNC(card) && typeof ncPowerIcon === "function"
+						? ncPowerIcon(card)
+						: (ability_dict[card.abilities[0]]?.icon || card.abilities[0])));
 			bg = "power_" + icon;
 		elem.classList.add("special");
 		} else {
@@ -2955,8 +2959,10 @@ class UI {
 				card.abilities.length === 0 && card.row !== "agile")
 				desc.children[0].style.backgroundImage = "";
 			else {
-				const icon = card.faction === "weather" && ncIsNC(card) && typeof ncPowerIcon === "function"
-					? ncPowerIcon(card) : (ability_dict[str]?.icon || str);
+				const icon = (typeof swIsSW === "function" && swIsSW(card) && card.faction === "weather")
+					? swPowerIcon(card)
+					: (card.faction === "weather" && ncIsNC(card) && typeof ncPowerIcon === "function"
+						? ncPowerIcon(card) : (ability_dict[str]?.icon || str));
 				desc.children[0].style.backgroundImage = iconURL("card_ability_" + icon);
 			}
 			desc.children[1].innerHTML = card.desc_name;
@@ -6220,8 +6226,15 @@ const StartMenuArt = (() => {
 		"img/icons/deck_logo_nc_gangs.png",
 		"img/icons/deck_logo_nc_legends.png"
 	];
+	const STARWARS_CRESTS = [
+		"img/icons/deck_logo_sw_rebels.png",
+		"img/icons/deck_logo_sw_empire.png",
+		"img/icons/deck_logo_sw_clones.png",
+		"img/icons/deck_logo_sw_hunters.png",
+		"img/icons/deck_logo_sw_droids.png"
+	];
 
-	// Hero art lives in img/lg for both franchises.
+	// Hero art lives in img/lg for all franchises.
 	const heroArtPath = card => {
 		if (card.artwork && /^img\/lg\/[^/]+\.(jpg|png)$/.test(card.artwork))
 			return card.artwork;
@@ -6229,12 +6242,16 @@ const StartMenuArt = (() => {
 			return `img/lg/${card.deck}_${card.filename}.jpg`;
 		return null;
 	};
-	const heroPool = cyberpunk => card_dict
+	const heroPool = franchise => card_dict
 		.filter(card => {
 			const abilities = (card.ability || "").split(" ");
-			if (cyberpunk) {
+			if (franchise === "cyberpunk") {
 				// Include all Night City Hero units AND Night City Leaders for rich hover cycling.
 				return /cyberpunk/i.test(card.collection || "") &&
+					(abilities.includes("hero") || card.row === "leader");
+			}
+			if (franchise === "starwars") {
+				return card.collection === "starwars" &&
 					(abilities.includes("hero") || card.row === "leader");
 			}
 			return card.row !== "leader" && abilities.includes("hero") &&
@@ -6246,8 +6263,10 @@ const StartMenuArt = (() => {
 	const slots = [
 		{ id: "menu-crest-witcher", pool: WITCHER_CRESTS.map(assetURL) },
 		{ id: "menu-crest-cyberpunk", pool: CYBERPUNK_CRESTS.map(assetURL) },
-		{ id: "menu-hero-witcher", pool: [...new Set(heroPool(false))].map(assetURL) },
-		{ id: "menu-hero-cyberpunk", pool: [...new Set(heroPool(true))].map(assetURL) }
+		{ id: "menu-crest-starwars", pool: STARWARS_CRESTS.map(assetURL) },
+		{ id: "menu-hero-witcher", pool: [...new Set(heroPool("witcher"))].map(assetURL) },
+		{ id: "menu-hero-cyberpunk", pool: [...new Set(heroPool("cyberpunk"))].map(assetURL) },
+		{ id: "menu-hero-starwars", pool: [...new Set(heroPool("starwars"))].map(assetURL) }
 	].map(slot => ({ ...slot, elem: document.getElementById(slot.id) }));
 
 	function shufflePool(pool) {
@@ -6305,10 +6324,10 @@ const StartMenuArt = (() => {
 
 	const classic = document.getElementById("mode-classic");
 	const draft = document.getElementById("mode-draft");
-	classic?.addEventListener("mouseenter", () => { startShuffle(slots[0]); startShuffle(slots[1]); });
-	classic?.addEventListener("mouseleave", () => { stopShuffle(slots[0]); stopShuffle(slots[1]); });
-	draft?.addEventListener("mouseenter", () => { startShuffle(slots[2]); startShuffle(slots[3]); });
-	draft?.addEventListener("mouseleave", () => { stopShuffle(slots[2]); stopShuffle(slots[3]); });
+	classic?.addEventListener("mouseenter", () => { startShuffle(slots[0]); startShuffle(slots[1]); startShuffle(slots[2]); });
+	classic?.addEventListener("mouseleave", () => { stopShuffle(slots[0]); stopShuffle(slots[1]); stopShuffle(slots[2]); });
+	draft?.addEventListener("mouseenter", () => { startShuffle(slots[3]); startShuffle(slots[4]); startShuffle(slots[5]); });
+	draft?.addEventListener("mouseleave", () => { stopShuffle(slots[3]); stopShuffle(slots[4]); stopShuffle(slots[5]); });
 
 	return { startShuffle, stopShuffle, slots };
 })();
