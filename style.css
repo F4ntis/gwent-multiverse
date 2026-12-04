@@ -3678,7 +3678,8 @@ body.draft-open #toggle-notifications {
 	white-space: nowrap;
 }
 
-#fs-cyberpunk-factions {
+#fs-cyberpunk-factions,
+#fs-starwars-factions {
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	gap: clamp(6px, 0.7vw, 12px);
@@ -3895,7 +3896,8 @@ body.draft-open #toggle-notifications {
 		grid-template-columns: repeat(auto-fit, minmax(min(132px, 40vw), 1fr));
 	}
 
-	#fs-cyberpunk-factions {
+	#fs-cyberpunk-factions,
+	#fs-starwars-factions {
 		grid-template-columns: repeat(auto-fit, minmax(min(132px, 40vw), 1fr));
 	}
 
@@ -5027,7 +5029,8 @@ body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
 	.deck-franchise { padding: 12px; }
 	.deck-franchise-heading { margin-bottom: 12px; }
 	#fs-factions,
-	#fs-cyberpunk-factions {
+	#fs-cyberpunk-factions,
+	#fs-starwars-factions {
 		grid-template-columns: repeat(auto-fit, minmax(min(132px, 42vw), 1fr));
 	}
 
@@ -5629,4 +5632,17 @@ body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
 	.fs-faction-card,
 	.initial-redraw-choice,
 	.card-array .card-lg { touch-action: manipulation; }
+}
+
+
+/* Star Wars deck tiles: gold emblem frame; the black Mandalorian mark needs inverting. */
+.deck-franchise-starwars .fs-faction-logo {
+	border-color: rgba(233, 196, 76, 0.6);
+}
+
+/* Frame colours are given inverted, so they match the other tiles after invert(). */
+.deck-franchise-starwars .fs-faction-logo[src*="sw_hunters"] {
+	filter: invert(1);
+	border-color: rgba(22, 59, 179, 0.6);
+	background: transparent;
 }
