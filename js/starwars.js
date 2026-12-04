@@ -155,10 +155,10 @@ const swLeaderArt = {
 	"Dengar": "img/lg/sw_hunters_dengar_lr.jpg",
 	"Fennec Shand": "img/lg/sw_hunters_fennec_shand_lr.jpg",
 	"Black Krrsantan": "img/lg/sw_hunters_dengar_lr.jpg",
-	"C-3PO": "img/lg/sw_droids_tc14.jpg",
-	"IG-88": "img/lg/sw_hunters_ig11.jpg",
-	"K-2SO": "img/lg/sw_droids_b2_battle_droid.jpg",
-	"OOM-9": "img/lg/sw_droids_b1_battle_droid.jpg"
+	"C-3PO": "img/lg/sw_droids_C3PO_lr.jpg",
+	"IG-88": "img/lg/sw_droids_IG88_lr.jpg",
+	"K-2SO": "img/lg/sw_droids_K2SO_lr.jpg",
+	"OOM-9": "img/lg/sw_droids_OOM9_lr.jpg"
 };
 
 const swSpecialArt = {
@@ -338,7 +338,9 @@ async function swReplayFromDeck(player, name) {
 	let card = source.findCard(c => c.name === name);
 	if (!card) { source = player.hand; card = source.findCard(c => c.name === name); }
 	if (!card) { source = player.grave; card = source.findCard(c => c.name === name); }
-	if (!card) { await ui.notification("draw_round", 900); return; }
+	if (!card) { // Not in this deck (typical in Draft): the leader supplies the card.
+		source = undefined;
+		card = new Card(card_dict[swIndices.specials[name]], player); }
 	const row = board.getRow(card, card.row === "agile" ? "close" : card.row, player);
 	await board.moveTo(card, row, source);
 }
@@ -351,8 +353,7 @@ swRegisterAbility("sw_cleaver", "Cleave",
 	"On entry, if the opponent's ordinary units in this row total at least 10, destroy the strongest of them.",
 	{ placed: async (card, row) => {
 		const enemyRow = board.getRow(card, row.type, card.holder.opponent());
-		const units = enemyRow.cards.filter(c => swIsOrdinary(c) || (ncIsOrdinary && ncIsOrdinary(c)));
-		const ordinary = enemyRow.cards.filter(c => c.isUnit() && !c.hero && !c.abilities.includes("spy"));
+		const ordinary = enemyRow.cards.filter(c => c.isUnit() && !c.hero);
 		const total = ordinary.reduce((sum, c) => sum + swPower(c), 0);
 		if (total < 10 || !ordinary.length) return;
 		const max = Math.max(...ordinary.map(swPower));
@@ -381,7 +382,7 @@ swRegisterAbility("sw_rally_cry", "Rally Cry",
 	"x2 to ordinary units in your row until the end of the round.",
 	{ placed: async (card, row) => {
 		const player = card.owner || card.holder;
-		const target = await swChooseOwnRow(player, card);
+		const target = swSideRows(player).includes(row) ? row : await swChooseOwnRow(player, card);
 		if (target) {
 			target.effects.horn++;
 			target.updateScore();
@@ -397,10 +398,10 @@ swRegisterAbility("sw_rally_cry", "Rally Cry",
 swRegisterAbility("sw_superlaser", "Superlaser",
 	"Destroy the strongest ordinary units on the entire board.",
 	{ placed: async (card, row) => {
-		const units = board.row.flatMap(r => r.cards.filter(c => c.isUnit() && !c.hero && !c.abilities.includes("spy")));
+		const units = scorchUnits();
 		if (units.length) {
-			const max = Math.max(...units.map(swPower));
-			await swDestroy(units.filter(c => swPower(c) === max));
+			const max = Math.max(...units.map(c => c.power));
+			await swDestroy(units.filter(c => c.power === max));
 		}
 		await swFinishSpecial(card, row);
 	} }, "scorch");
@@ -446,7 +447,7 @@ swLeader("sw_leader_row_cleave", "Cleave Row",
 	"If the opponent's ordinary units in the chosen row total at least 10, destroy the strongest of them.",
 	async (leader, player) => {
 		const row = board.getRow(leader, leader.swRow, player.opponent());
-		const units = row.cards.filter(c => c.isUnit() && !c.hero && !c.abilities.includes("spy"));
+		const units = row.cards.filter(c => c.isUnit() && !c.hero);
 		const total = units.reduce((sum, c) => sum + swPower(c), 0);
 		if (total < 10 || !units.length) return;
 		const max = Math.max(...units.map(swPower));
@@ -467,7 +468,7 @@ swLeader("sw_leader_peek_hand", "Peek Hand",
 		if (player.controller instanceof ControllerAI) return;
 		const cards = player.opponent().hand.findCardsRandom(() => true, 3);
 		await ui.popup("OK", () => {}, null, () => {}, "Opponent's hand",
-			cards.length ? cards.map(c => c.name).join("<br>") : "Your opponent has no cards in hand.");
+			cards.length ? cards.map(c => c.name).join(", ") : "Your opponent has no cards in hand.");
 	}, "spy");
 
 /* Cards */
