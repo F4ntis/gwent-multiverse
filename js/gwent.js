@@ -2428,7 +2428,7 @@ class Card {
 
 	isResurrectableUnit() {
 		return this.isUnit() && !this.hero && !this.isDecoy() &&
-			this.name !== "Take Control Token";
+			this.name !== "Take Control Token" && this.name !== "Mind Trick Token";
 	}
 
 	// Compares by type then power then name
@@ -2459,17 +2459,23 @@ class Card {
 		let power = document.createElement("div");
 		elem.appendChild(power);
 		let bg;
+		const isSwapToken = card.name === "Take Control Token" || card.name === "Mind Trick Token";
 		if (card.hero) {
 			bg = "power_hero";
 			elem.classList.add("hero");
 		} else if (card.faction === "weather") {
 			const icon = ncIsNC(card) && typeof ncPowerIcon === "function"
-				? ncPowerIcon(card) : card.abilities[0];
+				? ncPowerIcon(card)
+				: (ability_dict[card.abilities[0]]?.icon || card.abilities[0]);
 			bg = "power_" + icon;
 		} else if (card.faction === "special") {
-			bg = "power_" + (ncIsNC(card) && typeof ncPowerIcon === "function"
-				? ncPowerIcon(card) : card.abilities[0]);
-			elem.classList.add("special");
+			const icon = isSwapToken
+				? "decoy"
+				: (ncIsNC(card) && typeof ncPowerIcon === "function"
+					? ncPowerIcon(card)
+					: (ability_dict[card.abilities[0]]?.icon || card.abilities[0]));
+			bg = "power_" + icon;
+		elem.classList.add("special");
 		} else {
 			bg = "power_normal";
 		}
@@ -2477,9 +2483,9 @@ class Card {
 		
 		let row = document.createElement("div");
 		elem.appendChild(row);
-		// The Take Control token is a Decoy-style marker. Keep its row for
-		// scoring, but do not paint a power number or a melee-row badge on it.
-		const hideCombatBadges = card.name === "Take Control Token";
+		// Swap tokens (Take Control / Mind Trick) are Decoy-style markers. Keep
+		// their row for scoring, but do not paint a power number or row badge.
+		const hideCombatBadges = isSwapToken;
 		if (!hideCombatBadges && (card.row === "close" || card.row === "ranged" || card.row === "siege" || card.row === "agile")) {
 			let num = document.createElement("div");
 			num.appendChild( document.createTextNode(card.basePower) );
