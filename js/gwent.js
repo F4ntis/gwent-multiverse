@@ -748,6 +748,9 @@ class Player {
 		await sleep(700);
 		if (!game.isCurrentRun(runId)) return;
 		ui.hidePreview(this.leader);
+		// The leader preview is still the active carousel; close it, otherwise the
+		// ability's own carousels get queued and the ability ends before any choice.
+		if (this === player_me && Carousel.curr) Carousel.curr.exit();
 		await this.leader.activated[0](this.leader, this);
 		if (!game.isCurrentRun(runId)) return;
 		this.disableLeader();
@@ -3155,6 +3158,18 @@ class UI {
 			}
 			return;
 		}
+		if (card.abilities.includes("nc_adrenaline_converter") || card.abilities.includes("sw_rally_cry")) {
+			// Row buffs go straight onto one of your own rows.
+			const own = ncSideRows(card.owner || card.holder);
+			for (let r of board.row) {
+				const mine = own.includes(r);
+				for (const el of [r.elem, r.elem_special]) {
+					el.classList.toggle("row-selectable", mine);
+					el.classList.toggle("noclick", !mine);
+				}
+			}
+			return;
+		}
 		if (((ncIsNC(card) && card.faction === "special") || ((typeof swIsSW === "function" && swIsSW(card)) && card.faction === "special")) ) {
 			// Night City / Star Wars specials are global: they may be dropped on any row.
 			for (let r of board.row){
@@ -4799,6 +4814,15 @@ class DraftManager {
 		return arr;
 	}
 
+	fillPairs(pairs, pool, countNeeded) {
+		if (new Set(pool.map(item => item.card.name)).size < 2) return;
+		while (pairs.length < countNeeded) {
+			const a = pool[gameRandomInt(pool.length)];
+			const b = pool[gameRandomInt(pool.length)];
+			if (a.card.name !== b.card.name) pairs.push([a, b]);
+		}
+	}
+
 	buildBalancedPairs(pool, countNeeded, maxDiff = 3) {
 		const sorted = pool.slice().sort((a, b) => this.scoreCard(b.card) - this.scoreCard(a.card));
 		const used = new Set();
@@ -4937,9 +4961,9 @@ class DraftManager {
 			sortedUnits.slice(q * 3)
 		];
 
-		// Keep 11 unit pairs per side. Hero pairs are taken out of that budget,
+		// Keep 15 unit pairs per side. Hero pairs are taken out of that budget,
 		// then the remaining pairs are spread across the four power tiers.
-		const remainingPairs = Math.max(0, 22 - heroPairs.length);
+		const remainingPairs = Math.max(0, 30 - heroPairs.length);
 		const tierTargets = [6, 6, 6, 4].map(n => Math.round(n * remainingPairs / 22));
 		tierTargets[3] += remainingPairs - tierTargets.reduce((sum, n) => sum + n, 0);
 		const allUnitPairs = [];
@@ -4948,10 +4972,13 @@ class DraftManager {
 			const pairs = this.buildBalancedPairs(bucket, tierTargets[idx], 3);
 			allUnitPairs.push(...pairs);
 		});
+		// Small pools (e.g. Witcher 1) run out of unique pairs: top up with repeats
+		// so both seats still get a full-size deck.
+		this.fillPairs(allUnitPairs, unitPool, remainingPairs);
 		this.shuffle(allUnitPairs);
 
 		// Give each seat at least half of every hero type, then top each side up
-		// to 11 unit pairs. This keeps franchise heroes in the player's choices.
+		// to 15 unit pairs. This keeps franchise heroes in the player's choices.
 		const playerHeroPairs = [
 			...cyberHeroPairs.slice(0, Math.ceil(cyberHeroPairs.length / 2)),
 			...witcherHeroPairs.slice(0, Math.ceil(witcherHeroPairs.length / 2)),
@@ -4964,19 +4991,20 @@ class DraftManager {
 		];
 		const playerUnitPairs = [
 			...playerHeroPairs,
-			...allUnitPairs.slice(0, Math.max(0, 11 - playerHeroPairs.length))
+			...allUnitPairs.slice(0, Math.max(0, 15 - playerHeroPairs.length))
 		];
 		const aiUnitPairs = [
 			...aiHeroPairs,
-			...allUnitPairs.slice(Math.max(0, 11 - playerHeroPairs.length), 22 - playerHeroPairs.length)
+			...allUnitPairs.slice(Math.max(0, 15 - playerHeroPairs.length), 30 - playerHeroPairs.length)
 		];
 		this.aiUnitPairs = aiUnitPairs;
 
 		this.shuffle(specialPool);
-		const specialPairs = this.buildBalancedPairs(specialPool, 2, 5);
+		const specialPairs = this.buildBalancedPairs(specialPool, 4, 5);
+		this.fillPairs(specialPairs, specialPool, 4);
 
-		// AI drafts its 11 unit pairs + 1 special pair immediately using smart scoring
-		const aiAllPairs = [...aiUnitPairs, ...(specialPairs[1] ? [specialPairs[1]] : [])];
+		// AI drafts its 15 unit pairs + 2 special pairs immediately using smart scoring
+		const aiAllPairs = [...aiUnitPairs, ...specialPairs.slice(2, 4)];
 		aiAllPairs.forEach(pair => {
 			if (!pair || pair.length < 2) return;
 			const s0 = this.scoreCard(pair[0].card);
@@ -4986,9 +5014,9 @@ class DraftManager {
 			this.meFromOpDraft.push(pair[1 - aiPick]);
 		});
 
-		// Player picks: Leader first, then 11 unit pairs + 1 special pair (12 card picks)
-		this.playerPairs = [...playerUnitPairs, ...(specialPairs[0] ? [specialPairs[0]] : [])];
-		this.step = -1; // -1 = Leader pick, 0..11 = Card picks
+		// Player picks: Leader first, then 15 unit pairs + 2 special pairs (17 card picks)
+		this.playerPairs = [...playerUnitPairs, ...specialPairs.slice(0, 2)];
+		this.step = -1; // -1 = Leader pick, 0..16 = Card picks
 		this.renderStep();
 		this.updateStats();
 		this.renderPickedPanel();
@@ -5102,7 +5130,7 @@ class DraftManager {
 
 		const countEl = document.getElementById("draft-right-count");
 		const totalShown = this.draftFinished ? this.meCards.length : this.mePickedLive.length;
-		countEl.textContent = totalShown + " / 24";
+		countEl.textContent = totalShown + " / 34";
 
 		const listEl = document.getElementById("draft-picked-list");
 		listEl.innerHTML = "";
@@ -5165,8 +5193,8 @@ class DraftManager {
 		const activeCards = this.draftFinished ? this.meCards : this.mePickedLive;
 		const s = this.computeDeckStats(activeCards);
 		document.getElementById("draft-stat-total").textContent = this.draftFinished
-			? (s.total + " / 24")
-			: (this.mePickedLive.length + " / 12");
+			? (s.total + " / 34")
+			: (this.mePickedLive.length + " / 17");
 		document.getElementById("draft-stat-units").textContent = s.units;
 		document.getElementById("draft-stat-specials").textContent = s.specials;
 		document.getElementById("draft-stat-power").textContent = s.power;
@@ -6108,7 +6136,7 @@ const FactionSelectScreen = (() => {
 				${emblem}
 				<span class="fs-faction-name">${f.name}</span>
 				<span class="fs-faction-desc">${f.desc}</span>
-				<span class="fs-faction-cta">${dm.faction === f.key ? "Current Deck Â· Open" : "Choose Deck"}</span>
+				<span class="fs-faction-cta">${dm.faction === f.key ? "Current Deck · Open" : "Choose Deck"}</span>
 			`;
 			card.addEventListener("click", () => choose(f.key));
 			const targetContainer = f.group === "cyberpunk"
