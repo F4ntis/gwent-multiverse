@@ -1929,14 +1929,16 @@ class Game {
 			}
 		}
 		const playerLimit = me.deck.faction === "afterlife" ? 3 : 2;
-		const selectedCards = await ui.chooseRedrawCards(me.hand.cards, playerLimit);
-		// A cancelled redraw resolves with an empty selection; never apply it
-		// to a game that has already been replaced.
-		if (!this.isCurrentRun(runId)) return;
-		for (const card of selectedCards) {
+		await ui.chooseRedrawCards(me.hand.cards, playerLimit, card => {
+			// Never touch the hand of a game that has already been replaced.
+			if (!this.isCurrentRun(runId)) return null;
+			const before = new Set(me.hand.cards);
 			AudioManager.playSFX('redraw');
 			me.deck.swap(me.hand, card);
-		}
+			// The deck can hand the very same card back.
+			return me.hand.cards.find(item => !before.has(item)) || card;
+		});
+		if (!this.isCurrentRun(runId)) return;
 		ui.enablePlayer(false);
 	}
 	
@@ -3002,43 +3004,43 @@ class UI {
 		resolve([]);
 	}
 
-	async chooseRedrawCards(cards, limit) {
+	// Redraws happen one at a time: clicking a card swaps it at once, the new card
+	// takes its place and may be redrawn again while redraws remain.
+	async chooseRedrawCards(cards, limit, swapCard) {
 		this.cancelRedraw();
 		const modal = document.getElementById("initial-redraw");
 		const grid = document.getElementById("initial-redraw-cards");
 		const count = document.getElementById("initial-redraw-count");
 		const confirm = document.getElementById("initial-redraw-confirm");
-		const selected = new Set();
+		let used = 0;
 		grid.replaceChildren();
 
 		const updateSelection = () => {
-			count.textContent = `${selected.size} / ${limit} selected`;
-			confirm.textContent = selected.size
-				? `Redraw ${selected.size} card${selected.size === 1 ? "" : "s"}`
-				: "Keep hand";
+			count.textContent = `${limit - used} / ${limit} redraws left`;
+			confirm.textContent = used ? "Start match" : "Keep hand";
+			grid.classList.toggle("is-spent", used >= limit);
 		};
 
-		cards.forEach(card => {
+		cards.slice().forEach(initialCard => {
+			let card = initialCard;
 			const choice = document.createElement("button");
 			choice.type = "button";
 			choice.className = "initial-redraw-choice";
-			choice.setAttribute("aria-label", card.name);
-			choice.setAttribute("aria-pressed", "false");
-
 			const art = document.createElement("div");
 			art.className = "initial-redraw-art card-lg";
-			setCardArtwork(art, card);
+			const show = () => {
+				choice.setAttribute("aria-label", "Redraw " + card.name);
+				setCardArtwork(art, card);
+			};
+			show();
 			choice.appendChild(art);
 			choice.addEventListener("click", () => {
-				if (selected.has(card)) {
-					selected.delete(card);
-					choice.classList.remove("is-selected");
-					choice.setAttribute("aria-pressed", "false");
-				} else if (selected.size < limit) {
-					selected.add(card);
-					choice.classList.add("is-selected");
-					choice.setAttribute("aria-pressed", "true");
-				}
+				if (used >= limit) return;
+				const next = swapCard(card);
+				if (!next) return;
+				card = next;
+				used++;
+				show();
 				updateSelection();
 			});
 			grid.appendChild(choice);
@@ -3053,7 +3055,7 @@ class UI {
 				grid.replaceChildren();
 				this.redrawResolve = null;
 				this.redrawConfirm = null;
-				resolve([...selected]);
+				resolve();
 			};
 			this.redrawResolve = resolve;
 			this.redrawConfirm = confirmSelection;
