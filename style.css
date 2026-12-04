@@ -5640,9 +5640,13 @@ body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
 	border-color: rgba(233, 196, 76, 0.6);
 }
 
-/* Frame colours are given inverted, so they match the other tiles after invert(). */
+/* Frame and background colours are given inverted, so they match the other tiles after invert(). */
 .deck-franchise-starwars .fs-faction-logo[src*="sw_hunters"] {
 	filter: invert(1);
 	border-color: rgba(22, 59, 179, 0.6);
-	background: transparent;
+	background: rgba(247, 247, 247, 0.8);
+}
+
+#initial-redraw-cards.is-spent .initial-redraw-choice {
+	cursor: default;
 }
