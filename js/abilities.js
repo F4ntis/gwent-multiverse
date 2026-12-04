@@ -1,5 +1,13 @@
 "use strict"
 
+// Weather leaders: use the deck copy, or supply one if the deck has none (Draft).
+async function playWeatherByName(leader, name) {
+	const own = leader.holder.deck.findCard(c => c.name === name);
+	if (own) return own.autoplay(leader.holder.deck);
+	const data = card_dict.find(c => c.name === name);
+	if (data) await board.toWeather(new Card(data, leader.holder));
+}
+
 var ability_dict = {
 	clear: {
 		name: "Clear Weather",
@@ -300,11 +308,7 @@ var ability_dict = {
 	},
 	foltest_king: {
 		description: "Pick an Impenetrable Fog card from your deck and play it instantly.",
-		activated: async card => {
-			let out = card.holder.deck.findCard(c => c.name === "Impenetrable Fog");
-			if (out)
-				await out.autoplay(card.holder.deck);
-		},
+		activated: async card => await playWeatherByName(card, "Impenetrable Fog"),
 		weight: (card, ai) => ai.weightWeatherFromDeck(card, "fog")
 	},
 	foltest_lord: {
@@ -329,11 +333,7 @@ var ability_dict = {
 	},
 	emhyr_imperial: {
 		description: "Pick a Torrential Rain card from your deck and play it instantly.",
-		activated: async card => {
-			let out = card.holder.deck.findCard(c => c.name === "Torrential Rain");
-			if (out)
-				await out.autoplay(card.holder.deck);
-		},
+		activated: async card => await playWeatherByName(card, "Torrential Rain"),
 		weight: (card, ai) => ai.weightWeatherFromDeck(card, "rain")
 	},
 	emhyr_emperor: {
@@ -343,7 +343,7 @@ var ability_dict = {
 				return;
 			let container = new CardContainer();
 			container.cards = card.holder.opponent().hand.findCardsRandom(() => true, 3);
-			Carousel.curr.cancel();
+			Carousel.curr?.cancel();
 			await ui.viewCardsInContainer(container);
 		},
 		weight: card => {
@@ -366,7 +366,7 @@ var ability_dict = {
 				await board.toHand(newCard, grave);
 				return;
 			}
-			Carousel.curr.cancel();
+			Carousel.curr?.cancel();
 			await ui.queueCarousel(grave, 1, async (c,i) => {
 				let newCard = c.cards[i];
 				newCard.holder = card.holder;
@@ -392,7 +392,7 @@ var ability_dict = {
 			if (card.holder.controller instanceof ControllerAI) {
 				newCard = card.holder.controller.medic(card, card.holder.grave)
 			} else {
-				Carousel.curr.exit();
+				Carousel.curr?.exit();
 				await ui.queueCarousel(card.holder.grave, 1, (c,i) => newCard = c.cards[i], c => c.isResurrectableUnit(), false, false);
 			}
 			if (newCard)
@@ -411,7 +411,7 @@ var ability_dict = {
 				card.holder.deck.draw(card.holder.hand);
 				return;
 			} else
-				Carousel.curr.exit();
+				Carousel.curr?.exit();
 			await ui.queueCarousel(hand, 2, (c,i) => board.toGrave(c.cards[i], c), () => true);
 			await ui.queueCarousel(deck, 1, (c,i) => board.toHand(c.cards[i], deck), () => true, true);
 		},
@@ -429,7 +429,7 @@ var ability_dict = {
 			if (card.holder.controller instanceof ControllerAI) {
 				await ability_dict["eredin_king"].helper(card).card.autoplay(card.holder.deck);
 			} else {
-				Carousel.curr.cancel();
+				Carousel.curr?.cancel();
 				await ui.queueCarousel(deck, 1, (c,i) => board.toWeather(c.cards[i], deck), c => c.faction === "weather", true);
 			}
 		},
@@ -472,11 +472,7 @@ var ability_dict = {
 	},
 	francesca_pureblood: {
 		description: "Pick a Biting Frost card from your deck and play it instantly.",
-		activated: async card => {
-			let out = card.holder.deck.findCard(c => c.name === "Biting Frost");
-			if (out)
-				await out.autoplay(card.holder.deck);
-		},
+		activated: async card => await playWeatherByName(card, "Biting Frost"),
 		weight: (card, ai) => ai.weightWeatherFromDeck(card, "frost")
 	},
 	francesca_hope: {
