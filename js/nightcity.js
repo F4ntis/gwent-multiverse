@@ -385,6 +385,11 @@ async function ncFinishSpecial(card, row) {
 	if (!card || !row) return;
 	if (row.cards.includes(card) || row.special === card) await board.toGrave(card, row);
 }
+// Every unit a Scorch-type special can hit: both sides, spies and horn units
+// included, Heroes excluded.
+function scorchUnits() {
+	return board.row.flatMap(row => row.cards.filter(card => card.isUnit() && !card.hero));
+}
 async function ncDestroy(cards) {
 	await Promise.all(cards.map(async card => {
 		await card.animate("scorch", true, false);
@@ -448,8 +453,9 @@ async function ncReplayFromDeck(player, name) {
 		card = source.findCard(c => c.name === name);
 	}
 	if (!card) {
-		await ui.notification("draw_round", 900);
-		return;
+		// Not in this deck (typical in Draft): the leader supplies the card.
+		source = undefined;
+		card = new Card(card_dict[ncIndices.specials[name]], player);
 	}
 	const row = board.getRow(card, card.row === "agile" ? "close" : card.row, player);
 	await board.moveTo(card, row, source);
@@ -465,7 +471,7 @@ ncRegister("nc_cleaver", "Cleave",
 	"On entry, if the opponent's ordinary units in this row total at least 10, destroy the strongest of them.",
 	{ placed: async (card, row) => {
 		const enemyRow = board.getRow(card, row.type, card.holder.opponent());
-		const units = enemyRow.cards.filter(ncIsOrdinary);
+		const units = enemyRow.cards.filter(c => c.isUnit() && !c.hero);
 		if (!units.length) return;
 		const total = units.reduce((sum, c) => sum + ncPower(c), 0);
 		if (total < 10) return;
@@ -494,7 +500,7 @@ ncRegister("nc_adrenaline_converter", "Adrenaline Converter",
 	"×2 to ordinary units in your row until the end of the round.",
 	{ placed: async (card, row) => {
 		const player = card.owner || card.holder;
-		const target = await ncChooseOwnRow(player, card, "Choose a row to buff");
+		const target = ncSideRows(player).includes(row) ? row : await ncChooseOwnRow(player, card, "Choose a row to buff");
 		if (target) {
 			target.effects.horn++;
 			target.updateScore();
@@ -510,10 +516,10 @@ ncRegister("nc_adrenaline_converter", "Adrenaline Converter",
 ncRegister("nc_cyberpsychosis", "Cyberpsychosis",
 	"Destroy the strongest ordinary units on the entire board.",
 	{ placed: async (card, row) => {
-		const units = board.row.flatMap(r => r.cards.filter(ncIsOrdinary));
+		const units = scorchUnits();
 		if (units.length) {
-			const max = Math.max(...units.map(ncPower));
-			await ncDestroy(units.filter(c => ncPower(c) === max));
+			const max = Math.max(...units.map(c => c.power));
+			await ncDestroy(units.filter(c => c.power === max));
 		}
 		await ncFinishSpecial(card, row);
 	} }, "scorch");
@@ -562,7 +568,7 @@ ncLeader("nc_leader_row_cleave", "Cleave Row",
 	"If the opponent's ordinary units in the chosen row total at least 10, destroy the strongest of them.",
 	async (leader, player) => {
 		const row = board.getRow(leader, leader.ncRow, player.opponent());
-		const units = row.cards.filter(ncIsOrdinary);
+		const units = row.cards.filter(c => c.isUnit() && !c.hero);
 		const total = units.reduce((sum, c) => sum + ncPower(c), 0);
 		if (total < 10 || !units.length) return;
 		const max = Math.max(...units.map(ncPower));
@@ -591,7 +597,7 @@ ncLeader("nc_leader_peek_hand", "Peek Hand",
 		if (player.controller instanceof ControllerAI) return;
 		const cards = player.opponent().hand.findCardsRandom(() => true, 3);
 		await ui.popup("OK", () => {}, null, () => {}, "Opponent's hand",
-			cards.length ? cards.map(c => c.name).join("<br>") : "Your opponent has no cards in hand.");
+			cards.length ? cards.map(c => c.name).join(", ") : "Your opponent has no cards in hand.");
 	}, "spy");
 ncLeader("nc_leader_peek_deck", "Peek Deck",
 	"Look at the top 3 cards of your deck, draw 1, and put the rest on the bottom.",
@@ -635,14 +641,18 @@ ncLeader("nc_leader_weather_or_clear", "Weather or Clear",
 			}
 			return;
 		}
-		await ui.popup("Play weather", async () => {
+		let playWeather = false;
+		await ui.popup("Play weather", () => { playWeather = true; }, "Clear weather", () => {},
+			"Weather or Clear", "Play any weather card from your deck, or remove all weather effects.", 0.55);
+		if (playWeather) {
 			if (!weatherCards.length) return;
 			await ui.queueCarousel(player.deck, 1, (deck, index) => {
 				const card = deck.cards[index];
 				if (card) return board.toWeather(card, player.deck);
 			}, c => c.row === "weather", true, true, "Choose a weather card");
-		}, "Clear weather", async () => await weather.clearWeather(),
-		"Weather or Clear", "Play any weather card from your deck, or remove all weather effects.", 0.55);
+		} else {
+			await weather.clearWeather();
+		}
 	}, "clear");
 ncLeader("nc_leader_revive_random", "Revive Random",
 	"Revive 1 random unit from your graveyard (no Heroes).",
@@ -1008,8 +1018,8 @@ function ncAIWeightSpecial(card) {
 		case "nc_adrenaline_converter":
 			return myRows.some(r => r.cards.some(ncIsOrdinary)) ? 18 : 0;
 		case "nc_cyberpsychosis": {
-			const units = board.row.flatMap(r => r.cards.filter(ncIsOrdinary));
-			return units.length ? 12 + Math.max(...units.map(ncPower)) : 0;
+			const units = scorchUnits();
+			return units.length ? 12 + Math.max(...units.map(c => c.power)) : 0;
 		}
 		case "nc_towerfall":
 		case "nc_synapse_burnout":
