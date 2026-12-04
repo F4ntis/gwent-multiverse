@@ -372,7 +372,6 @@ swRegisterAbility("sw_mind_trick", "Mind Trick",
 		target.owner = player;
 		target.fromMedic = false;
 		await board.toHand(target, targetRow);
-		// Reuse NC token style? create a simple Star Wars token
 		const token = new Card(card_dict[swIndices.token], player);
 		await board.moveTo(token, targetRow);
 		await swFinishSpecial(card, row);
@@ -416,18 +415,37 @@ function swWeatherAbilities(card) {
 	return (card?.abilities || []).map(a => swWeatherAbilityMap[a] || a);
 }
 
-function swRegisterRowEffect(cardName, key, description) {
+function swRegisterRowEffect(cardName, key, description, icon) {
 	swRegisterAbility(key, cardName, description, { placed: async (card) => {
 		// handled by Weather container through mapped abilities
-	} }, "clear");
+	} }, icon);
 }
-swRegisterRowEffect("Sandstorm", "sw_sandstorm", "Ordinary units in Close Combat on both sides have 1 power.");
-swRegisterRowEffect("Asteroid Field", "sw_asteroid_field", "Ordinary units in Ranged on both sides have 1 power.");
-swRegisterRowEffect("Ion Storm", "sw_ion_storm", "Ordinary units in Siege on both sides have 1 power.");
+swRegisterRowEffect("Sandstorm", "sw_sandstorm", "Ordinary units in Close Combat on both sides have 1 power.", "frost");
+swRegisterRowEffect("Asteroid Field", "sw_asteroid_field", "Ordinary units in Ranged on both sides have 1 power.", "fog");
+swRegisterRowEffect("Ion Storm", "sw_ion_storm", "Ordinary units in Siege on both sides have 1 power.", "rain");
 swRegisterAbility("sw_clear_skies", "Clear Skies", "Remove weather effects.", { placed: async (card, row) => {
 	await weather.clearWeather();
 	await swFinishSpecial(card, row);
 } }, "clear");
+
+/* Power icons for weather / special cards (used by gwent.js createCardElem and description panel) */
+const swIconMap = {
+	sw_mind_trick: "decoy",
+	sw_rally_cry: "horn",
+	sw_superlaser: "scorch",
+	sw_sandstorm: "frost",
+	sw_asteroid_field: "fog",
+	sw_ion_storm: "rain",
+	sw_clear_skies: "clear"
+};
+function swPowerIcon(card) {
+	const key = (card.abilities || [])[0];
+	return swIconMap[key] || ability_dict[key]?.icon || key;
+}
+// Make sure ability_dict itself also carries the icon, even if cyberRegisterAbility drops it.
+for (const [key, icon] of Object.entries(swIconMap)) {
+	if (ability_dict[key]) ability_dict[key].icon = icon;
+}
 
 /* Leaders */
 
@@ -529,12 +547,12 @@ for (const [key, faction] of Object.entries(swFactions)) {
 
 // Specials / weather
 for (const [name, info] of Object.entries(swSpecialCards)) {
-	const isWeather = !!info.row;
+	const isWeather = !!info.row || name === "Clear Skies";
 	const index = swAddCard({
 		name,
 		deck: isWeather ? "weather" : "special",
 		strength: "0",
-		row: isWeather ? "weather" : "",
+		row: isWeather ? "weather" : "special",
 		ability: "sw_" + (name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")),
 		artwork: swSpecialArt[name] || "",
 		count: info.count,
