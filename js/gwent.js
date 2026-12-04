@@ -7,7 +7,7 @@ const DURATION_CARD_PLACEMENT = 1000;
 const DUR_FADE_STEP = 10;
 
 // Bumped whenever local artwork/CSS/JS changes so Brave cannot serve stale files.
-const GC_ASSET_VERSION = "20261203c";
+const GC_ASSET_VERSION = "20261204a";
 
 const CLICK_EVENT_SFX = () => AudioManager.playSFX('ui_card');
 
@@ -171,6 +171,8 @@ class ControllerAI {
 		}
 		else if (typeof ncIsNC === "function" && ncIsNC(c) && c.faction === "special" && !c.row)
 			await this.ncSpecial(c);
+		else if (typeof swIsSW === "function" && swIsSW(c) && c.faction === "special" && !c.row)
+			await this.swSpecial(c);
 		else
 			await this.player.playCard(c);
 	}
@@ -184,6 +186,25 @@ class ControllerAI {
 			if (card.abilities.includes("nc_adrenaline_converter")) {
 				const candidates = rows.filter(r => r.cards.some(c =>
 					typeof ncIsOrdinary === "function" ? ncIsOrdinary(c) : c.isUnit()));
+				row = (candidates.length ? candidates : rows)
+					.reduce((best, r) => r.cards.length > best.cards.length ? r : best);
+			} else {
+				row = rows[0];
+			}
+		}
+		if (!row) row = board.getRow(card, "close", this.player);
+		await this.player.playCardToRow(card, row);
+	}
+
+	// Star Wars specials have no row of their own. Pick a sensible row on the
+	// AI side instead of sending them to board.getRow("", ...) which is invalid.
+	async swSpecial(card){
+		let row = null;
+		if (typeof swSideRows === "function") {
+			const rows = swSideRows(this.player);
+			if (card.abilities.includes("sw_rally_cry")) {
+				const candidates = rows.filter(r => r.cards.some(c =>
+					typeof swIsOrdinary === "function" ? swIsOrdinary(c) : c.isUnit()));
 				row = (candidates.length ? candidates : rows)
 					.reduce((best, r) => r.cards.length > best.cards.length ? r : best);
 			} else {
@@ -429,6 +450,10 @@ class ControllerAI {
 	weightCard(card, max, data){
 		if (ncIsNC(card) && card.faction === "special" && typeof ncAIWeightSpecial === "function")
 			return ncAIWeightSpecial(card);
+		if (typeof swIsSW === "function" && swIsSW(card) &&
+			(card.faction === "special" || card.faction === "weather") &&
+			typeof swAIWeightSpecial === "function")
+			return swAIWeightSpecial(card);
 		if (card.isDecoy())
 			return data.spy.length ? 50 : data.medic.length ? 15 : data.scorch.length  ? 10 : max.me.length ? 1 : 0;
 		if (card.isSpecial() && card.abilities.includes("horn")) {
@@ -1241,7 +1266,7 @@ class Row extends CardContainer {
 				case "horn":
 				case "mardroeme": this.effects[x]+= activate ? 1 : -1; break;
 				case "bond": 
-					const bondKey = card.collection === "cyberpunk"
+					const bondKey = (card.collection === "cyberpunk" || card.collection === "starwars")
 						? `${card.id()}:${card.holder.tag}` : card.id();
 					if (!this.effects.bond[bondKey])
 						this.effects.bond[bondKey] = 0;
@@ -1323,6 +1348,10 @@ class Row extends CardContainer {
 				horn: Math.max(0, this.effects.horn - (card.abilities.includes("horn") ? 1 : 0)),
 				doubleSpy: game.doubleSpyPower
 			});
+		}
+		// Star Wars: weather floor 2 for Empire, Rebels morale +2, pair uses swPairWith.
+		if ((typeof swIsSW === "function" && (swIsSW(card) || (typeof swModeActive === "function" && swModeActive(card)))) && typeof swScoreCard === "function") {
+			return swScoreCard(card);
 		}
 		if (ncIsLegacyCyber(card)) {
 			let total = Math.max(0, card.basePower - (card.damage || 0));
@@ -1446,7 +1475,9 @@ class Weather extends CardContainer {
 		if (typeof ncOnWeatherCardPlaced === "function") ncOnWeatherCardPlaced(card);
 		AudioManager.playSFX(card.audio);
 		card.elem.classList.add("noclick");
-		const abilities = typeof ncWeatherAbilities === "function" ? ncWeatherAbilities(card) : card.abilities;
+		let abilities = typeof ncWeatherAbilities === "function" ? ncWeatherAbilities(card) : card.abilities;
+		if (typeof swWeatherAbilities === "function" && card && card.tags && card.tags.includes("starwars"))
+			abilities = swWeatherAbilities(card);
 		if (abilities.includes("clear")){
 			// TODO Sunlight animation
 			await sleep(250);
@@ -1474,7 +1505,9 @@ class Weather extends CardContainer {
 	// Checks if a card's abilities are a weather type. If the predicate is met, perfom the action
 	// on the type's associated rows
 	changeWeather(card, predicate, action) {
-		const abilities = typeof ncWeatherAbilities === "function" ? ncWeatherAbilities(card) : card.abilities;
+		let abilities = typeof ncWeatherAbilities === "function" ? ncWeatherAbilities(card) : card.abilities;
+		if (typeof swWeatherAbilities === "function" && card && card.tags && card.tags.includes("starwars"))
+			abilities = swWeatherAbilities(card);
 		for (let x of abilities) {
 			if (x in this.types && predicate(x)){
 				for (let r of this.types[x].rows)
@@ -2234,7 +2267,9 @@ class Card {
 		this.dynamicBonus = 0;
 		this.faction = card_data.deck;
 		this.tags = card_data.tags || [];
-		this.collection = card_data.collection || (factions[card_data.deck]?.group === "cyberpunk" ? "cyberpunk" : "");
+		this.collection = card_data.collection || (
+			factions[card_data.deck]?.group === "cyberpunk" ? "cyberpunk" :
+			factions[card_data.deck]?.group === "starwars" ? "starwars" : "");
 		this.superUnit = card_data.superUnit === true;
 		this.abilities = (card_data.ability === "") ? [] : card_data.ability.split(" ");
 		this.row = (card_data.deck === "weather") ? card_data.deck : card_data.row;
@@ -2244,8 +2279,8 @@ class Card {
 		{
 			this.muster = card_data.muster;
 		}
-		// Fields used by the Night City mode (GDD v4)
-		for (const key of ["pairWith", "ncSpecial", "ncRow"]) {
+		// Fields used by Night City / Star Wars mode data
+		for (const key of ["pairWith", "ncSpecial", "ncRow", "swPairWith", "swSpecial", "swRow"]) {
 			if (card_data[key] !== undefined) this[key] = card_data[key];
 		}
 		this.placed = [];
@@ -2769,7 +2804,7 @@ class UI {
 		}
 
 		const isDecoy = pCard.isDecoy();
-		const isTakeControl = pCard.abilities.includes("nc_take_control");
+		const isTakeControl = pCard.abilities.includes("nc_take_control") || pCard.abilities.includes("sw_mind_trick");
 		if (!isDecoy && !isTakeControl)
 			return;
 
@@ -2790,7 +2825,7 @@ class UI {
 
 		this.hidePreview(card);
 		this.enablePlayer(false);
-		// Decoy / Take Control return the target to the hand of the player who
+		// Decoy / Take Control / Mind Trick return the target to the hand of the player who
 		// played the special, not to the target card's previous owner. This
 		// matters when the target is an enemy Spy sitting on our side.
 		card.holder = player;
@@ -2799,7 +2834,9 @@ class UI {
 		if (isDecoy) {
 			await board.moveTo(pCard, targetRow, pCard.holder.hand);
 		} else {
-			const token = new Card(card_dict[ncIndices.token], player);
+			const tokenIndex = pCard.abilities.includes("sw_mind_trick") && typeof swIndices !== "undefined"
+				? swIndices.token : ncIndices.token;
+			const token = new Card(card_dict[tokenIndex], player);
 			await board.moveTo(token, targetRow);
 			await board.toGrave(pCard, pCard.holder.hand);
 		}
@@ -2818,7 +2855,8 @@ class UI {
 			await ui.viewCardsInContainer(row);
 			return;
 		}
-		if (this.previewCard.isDecoy() || this.previewCard.abilities.includes("nc_take_control"))
+		if (this.previewCard.isDecoy() || this.previewCard.abilities.includes("nc_take_control") ||
+			this.previewCard.abilities.includes("sw_mind_trick"))
 			return;
 		let card = this.previewCard;
 		let holder = card.holder;
@@ -3098,7 +3136,7 @@ class UI {
 			}
 			return;
 		}
-		if (card.abilities.includes("nc_take_control")) {
+		if (card.abilities.includes("nc_take_control") || card.abilities.includes("sw_mind_trick")) {
 			// Pick the unit directly â€” no row highlight and no carousel.
 			for (let r of board.row) {
 				r.elem.classList.remove("row-selectable", "noclick");
@@ -3110,17 +3148,15 @@ class UI {
 			for (let r of board.row) {
 				if (!sideRows.includes(r)) continue;
 				for (let c of r.cards) {
-					const ordinary = typeof ncIsOrdinary === "function"
-						? ncIsOrdinary(c)
-						: c.isUnit() && !c.abilities.includes("spy") && !c.hero;
+					const ordinary = c.isUnit() && !c.abilities.includes("spy") && !c.hero;
 					if (c !== card && (ordinary || c.abilities.includes("spy")))
 						c.elem.classList.remove("noclick");
 				}
 			}
 			return;
 		}
-		if (ncIsNC(card) && card.faction === "special") {
-			// Night City specials are global: they may be dropped on any row.
+		if (((ncIsNC(card) && card.faction === "special") || ((typeof swIsSW === "function" && swIsSW(card)) && card.faction === "special")) ) {
+			// Night City / Star Wars specials are global: they may be dropped on any row.
 			for (let r of board.row){
 				r.elem.classList.add("row-selectable");
 				r.elem_special.classList.add("row-selectable");
@@ -3472,6 +3508,7 @@ class DeckMaker {
 		case "realms": case "nilfgaard": case "monsters": case "scoiatael": case "skellige":
 		case "arasaka": case "militech": case "edgerunners": case "afterlife": case "nightcity": case "nomads":
 		case "nc_crew": case "nc_edgerunners": case "nc_corps": case "nc_gangs": case "nc_legends":
+		case "sw_rebels": case "sw_empire": case "sw_clones": case "sw_hunters": case "sw_droids":
 		case "brothel":
 			return true;
 		default:
@@ -3488,21 +3525,25 @@ class DeckMaker {
 		const factionTitle = this.elem.getElementsByTagName("h1")[0];
 		const isBrothel = faction_name === "brothel";
 		const isCyberpunk = factions[faction_name].group === "cyberpunk";
+		const isStarWars = factions[faction_name].group === "starwars";
 		factionTitle.innerHTML = factions[faction_name].name;
-		factionTitle.style.backgroundImage = isCyberpunk || isBrothel
+		factionTitle.style.backgroundImage = isCyberpunk || isBrothel || isStarWars
 			? "none"
 			: iconURL("deck_shield_" + faction_name);
 		factionTitle.classList.toggle("cyberpunk-faction-title", isCyberpunk);
+		factionTitle.classList.toggle("starwars-faction-title", isStarWars);
 		const deckBrand = document.getElementById("deck-brand");
 		const brandImg = deckBrand.querySelector("img");
 		deckBrand.setAttribute(
 			"aria-label",
 			isBrothel ? "The Witcher 1 Brothel deck workshop"
 				: isCyberpunk ? "Cyberpunk 2077 deck workshop"
+				: isStarWars ? "Star Wars deck workshop"
 				: "The Witcher 3 deck workshop"
 		);
 		deckBrand.classList.toggle("cyberpunk-deck-brand", isCyberpunk);
 		deckBrand.classList.toggle("brothel-deck-brand", isBrothel);
+		deckBrand.classList.toggle("starwars-deck-brand", isStarWars);
 		if (isCyberpunk) {
 			// The workshop header brands the whole franchise, not the selected faction.
 			brandImg.src = assetURL("img/logos/cyberpunk-2077.png");
@@ -3512,16 +3553,22 @@ class DeckMaker {
 			brandImg.src = assetURL("img/logos/witcher-1.png");
 			brandImg.alt = "The Witcher";
 			brandImg.classList.remove("hide");
+		} else if (isStarWars) {
+			brandImg.src = assetURL("img/logos/star-wars.png");
+			brandImg.alt = "Star Wars";
+			brandImg.classList.remove("hide");
 		} else {
 			brandImg.src = assetURL("img/logos/the-witcher-3.png");
 			brandImg.alt = "The Witcher 3: Wild Hunt";
 			brandImg.classList.remove("hide");
 		}
-		deckBrand.querySelector("span").textContent = factions[faction_name].group === "cyberpunk"
+		deckBrand.querySelector("span").textContent = isCyberpunk
 			? "Cyberpunk 2077 · Deck Workshop"
-			: isBrothel
-				? "Brothel Deck Workshop"
-				: "Deck Workshop";
+			: isStarWars
+				? "Star Wars · Deck Workshop"
+				: isBrothel
+					? "Brothel Deck Workshop"
+					: "Deck Workshop";
 		document.getElementById("faction-description").innerHTML = factions[faction_name].description;
 		
 		this.leaders = 
@@ -3550,7 +3597,9 @@ class DeckMaker {
 		const group = factions[faction]?.group;
 		const cyberpunkDeck = group === "cyberpunk" || group === "legacy-cyberpunk";
 		const nightCityDeck = String(faction).startsWith("nc_");
+		const starwarsDeck = group === "starwars";
 		const isCyberpunkCard = c => /cyberpunk/i.test(c.collection || "");
+		const isStarWarsCard = c => c.collection === "starwars";
 		let cards = card_dict.map((c,i) => ({card:c, index:i})).filter(p => {
 			if (p.card.row === "leader") return false;
 			if (nightCityDeck) {
@@ -3562,9 +3611,13 @@ class DeckMaker {
 				return isCyberpunkCard(p.card) &&
 					[faction, "neutral", "weather", "special"].includes(p.card.deck);
 			}
-			// Witcher decks must never contain Cyberpunk cards, including the
-			// legacy collection that shares the neutral/special/weather slots.
-			return !isCyberpunkCard(p.card) &&
+			if (starwarsDeck) {
+				return isStarWarsCard(p.card) &&
+					(p.card.deck === faction || p.card.deck === "neutral" ||
+					 p.card.deck === "weather" || p.card.deck === "special");
+			}
+			// Witcher decks must never contain Cyberpunk/Star Wars cards.
+			return !isCyberpunkCard(p.card) && !isStarWarsCard(p.card) &&
 				[faction, "neutral", "weather", "special"].includes(p.card.deck);
 		});
 		
@@ -3617,6 +3670,7 @@ class DeckMaker {
 				x.elem.classList.add("hide");
 		}
 		let total = 0, units = 0, special = 0, strength = 0, hero = 0, spies = 0, superUnits = 0;
+		const neutralTypes = new Set();
 		for (let x of this.deck) {
 			let card_data = card_dict[x.index];
 			if (x.count)
@@ -3628,6 +3682,8 @@ class DeckMaker {
 				special += x.count;
 				continue;
 			}
+			if (card_data.deck === "neutral" && factions[this.faction]?.group === "starwars" && x.count)
+				neutralTypes.add(card_data.name);
 			units += x.count;
 			strength += card_data.strength * x.count;
 			if (card_data.ability.split(" ").includes("hero"))
@@ -3638,7 +3694,7 @@ class DeckMaker {
 				superUnits += x.count;
 		}
 		this.stats = {total: total, units: units, special: special, strength: strength,
-			hero: hero, spies: spies, superUnits: superUnits};
+			hero: hero, spies: spies, superUnits: superUnits, neutralTypes: neutralTypes.size};
 		this.updateFauxCard(this.bank_elem);
 		this.updateFauxCard(this.deck_elem);
 		this.updateStats();
@@ -3667,14 +3723,15 @@ class DeckMaker {
 	// Updates and displays the statistics describing the cards currently in the deck
 	updateStats(){
 		let stats = document.getElementById("deck-stats");
+		const specialCap = factions[this.faction]?.group === "starwars" ? 11 : 10;
 		stats.children[1].innerHTML = this.stats.total;
 		stats.children[3].innerHTML = this.stats.units +(this.stats.units < 22 ? "/22" : "");
-		stats.children[5].innerHTML = this.stats.special + "/10";
+		stats.children[5].innerHTML = this.stats.special + "/" + specialCap;
 		stats.children[7].innerHTML = this.stats.strength;
 		stats.children[9].innerHTML = this.stats.hero;
 		
 		stats.children[3].style.color = this.stats.units < 22 ? "red" : "";
-		stats.children[5].style.color = (this.stats.special > 10) ? "red" : "";
+		stats.children[5].style.color = (this.stats.special > specialCap) ? "red" : "";
 	}
 	
 	// Opens a Carousel to allow the client to select any of the faction's leaders
@@ -3755,10 +3812,13 @@ class DeckMaker {
 	// Verifies current deck, creates the players and their decks, then starts a new game
 	startNewGame(){
 		let warning = "";
+		const specialCap = factions[this.faction]?.group === "starwars" ? 11 : 10;
 		if (this.stats.units < 22)
 			warning += "Your deck must have at least 22 unit cards. \n";
-		if (this.stats.special > 10)
-			warning += "Your deck must have no more than 10 special cards. \n";
+		if (this.stats.special > specialCap)
+			warning += "Your deck must have no more than " + specialCap + " special cards. \n";
+		if (factions[this.faction]?.group === "starwars" && this.stats.neutralTypes > 2)
+			warning += "Star Wars decks may have at most 2 different neutral cards. \n";
 		if (factions[this.faction]?.group === "cyberpunk") {
 			if (this.stats.superUnits > 2)
 				warning += "Cyberpunk decks may have no more than 2 Super-units. \n";
@@ -3833,11 +3893,12 @@ class DeckMaker {
 		let op_deck;
 		if (!useCustom || isEmpty(dm.opponentData))
 		{
-			// Night City decks may face Witcher decks and vice versa. Only the
+			// Decks from all active franchises may face each other. Only the
 			// hidden legacy Cyberpunk premades are skipped (they have no art).
 			const pool = premade_deck.filter(s => {
 				const group = factions[JSON.parse(s).faction]?.group;
-				return group === "cyberpunk" || group === "witcher" || !group;
+				return group === "cyberpunk" || group === "witcher" ||
+					group === "starwars" || !group;
 			});
 			op_deck = JSON.parse(pool.length ? pool[gameRandomInt(pool.length)] : premade_deck[0]);
 			op_deck.cards = op_deck.cards.map(c => ({index:c[0], count:c[1]}) );
@@ -3921,12 +3982,21 @@ class DeckMaker {
 			}
 			const group = factions[deck.faction]?.group;
 			const isCyberpunkCard = /cyberpunk/i.test(card.collection || "");
+			const isStarWarsCard = card.collection === "starwars";
 			if (group === "cyberpunk" && !isCyberpunkCard) {
 				warning += "'" + card.name + "' is not part of the Cyberpunk card pool.\n";
 				return false;
 			}
+			if (group === "starwars" && !isStarWarsCard) {
+				warning += "'" + card.name + "' is not part of the Star Wars card pool.\n";
+				return false;
+			}
 			if (group !== "cyberpunk" && group !== "legacy-cyberpunk" && isCyberpunkCard) {
-				warning += "'" + card.name + "' is not part of the Witcher card pool.\n";
+				warning += "'" + card.name + "' is not part of this deck's card pool.\n";
+				return false;
+			}
+			if (group !== "starwars" && isStarWarsCard) {
+				warning += "'" + card.name + "' is not part of this deck's card pool.\n";
 				return false;
 			}
 			if (card.count < c[1]) {
@@ -4302,6 +4372,11 @@ class Settings
 	static ncCorpsDeck = new SavedDeck("gc-deck-nc-corps-v2", nightcity_default_decks.nc_corps);
 	static ncGangsDeck = new SavedDeck("gc-deck-nc-gangs-v2", nightcity_default_decks.nc_gangs);
 	static ncLegendsDeck = new SavedDeck("gc-deck-nc-legends-v2", nightcity_default_decks.nc_legends);
+	static swRebelsDeck = new SavedDeck("gc-deck-sw-rebels-v1", starwars_default_decks.sw_rebels);
+	static swEmpireDeck = new SavedDeck("gc-deck-sw-empire-v1", starwars_default_decks.sw_empire);
+	static swClonesDeck = new SavedDeck("gc-deck-sw-clones-v1", starwars_default_decks.sw_clones);
+	static swHuntersDeck = new SavedDeck("gc-deck-sw-hunters-v1", starwars_default_decks.sw_hunters);
+	static swDroidsDeck = new SavedDeck("gc-deck-sw-droids-v1", starwars_default_decks.sw_droids);
 	static brothelDeck = new SavedDeck("gc-deck-brothel-v1", nightcity_default_decks.brothel);
 	static opponentDeckCustom = new SavedDeck("gc-deck-opponent-custom");
 	
@@ -4340,6 +4415,16 @@ class Settings
 				return Settings.ncGangsDeck;
 			case "nc_legends":
 				return Settings.ncLegendsDeck;
+			case "sw_rebels":
+				return Settings.swRebelsDeck;
+			case "sw_empire":
+				return Settings.swEmpireDeck;
+			case "sw_clones":
+				return Settings.swClonesDeck;
+			case "sw_hunters":
+				return Settings.swHuntersDeck;
+			case "sw_droids":
+				return Settings.swDroidsDeck;
 			case "brothel":
 				return Settings.brothelDeck;
 		}
@@ -4792,6 +4877,7 @@ class DraftManager {
 		const specialPool = [];
 		const cyberHeroPool = [];
 		const witcherHeroPool = [];
+		const starwarsHeroPool = [];
 		const nameCounts = {};
 		card_dict.forEach((c, index) => {
 			const cnt = Number(c.count) || 0;
@@ -4802,7 +4888,9 @@ class DraftManager {
 			}
 			const abilities = c.ability ? c.ability.split(" ") : [];
 			if (abilities.includes("hero")) {
-				(isCyberpunkCard(c) ? cyberHeroPool : witcherHeroPool).push({ index, card: c });
+				if (isCyberpunkCard(c)) cyberHeroPool.push({ index, card: c });
+				else if (draftPools.isStarWars(c, factions)) starwarsHeroPool.push({ index, card: c });
+				else witcherHeroPool.push({ index, card: c });
 				return;
 			}
 			const allowed = Math.min(cnt, 2);
@@ -4814,24 +4902,30 @@ class DraftManager {
 			}
 		});
 
-		// Reserve hero pairs up-front. Cyberpunk-focused drafts lean heavily on
-		// Cyberpunk heroes; mixed drafts still guarantee a few of each.
+		// Reserve hero pairs up-front. Single-franchise drafts lean on their own heroes.
 		const heroPlan = selectedPool === "cyberpunk"
-			? { cyber: 8, witcher: 0 }
-			: selectedPool === "mixed"
-				? { cyber: 4, witcher: 2 }
-				: { cyber: 0, witcher: 4 };
+			? { cyber: 8, witcher: 0, starwars: 0 }
+			: selectedPool === "starwars"
+				? { cyber: 0, witcher: 0, starwars: 8 }
+				: selectedPool === "mixed"
+					? { cyber: 3, witcher: 2, starwars: 3 }
+					: { cyber: 0, witcher: 4, starwars: 0 };
 		this.shuffle(cyberHeroPool);
 		this.shuffle(witcherHeroPool);
+		this.shuffle(starwarsHeroPool);
 		const cyberHeroPairs = heroPlan.cyber
 			? this.buildBalancedPairs(cyberHeroPool, heroPlan.cyber, 8)
 			: [];
 		const witcherHeroPairs = heroPlan.witcher
 			? this.buildBalancedPairs(witcherHeroPool, heroPlan.witcher, 8)
 			: [];
+		const starwarsHeroPairs = heroPlan.starwars
+			? this.buildBalancedPairs(starwarsHeroPool, heroPlan.starwars, 8)
+			: [];
 		this.shuffle(cyberHeroPairs);
 		this.shuffle(witcherHeroPairs);
-		const heroPairs = [...cyberHeroPairs, ...witcherHeroPairs];
+		this.shuffle(starwarsHeroPairs);
+		const heroPairs = [...cyberHeroPairs, ...witcherHeroPairs, ...starwarsHeroPairs];
 
 		this.shuffle(unitPool);
 		const sortedUnits = unitPool.slice().sort((a, b) => this.scoreCard(b.card) - this.scoreCard(a.card));
@@ -4857,14 +4951,16 @@ class DraftManager {
 		this.shuffle(allUnitPairs);
 
 		// Give each seat at least half of every hero type, then top each side up
-		// to 11 unit pairs. This keeps Cyberpunk heroes in the player's choices.
+		// to 11 unit pairs. This keeps franchise heroes in the player's choices.
 		const playerHeroPairs = [
 			...cyberHeroPairs.slice(0, Math.ceil(cyberHeroPairs.length / 2)),
-			...witcherHeroPairs.slice(0, Math.ceil(witcherHeroPairs.length / 2))
+			...witcherHeroPairs.slice(0, Math.ceil(witcherHeroPairs.length / 2)),
+			...starwarsHeroPairs.slice(0, Math.ceil(starwarsHeroPairs.length / 2))
 		];
 		const aiHeroPairs = [
 			...cyberHeroPairs.slice(Math.ceil(cyberHeroPairs.length / 2)),
-			...witcherHeroPairs.slice(Math.ceil(witcherHeroPairs.length / 2))
+			...witcherHeroPairs.slice(Math.ceil(witcherHeroPairs.length / 2)),
+			...starwarsHeroPairs.slice(Math.ceil(starwarsHeroPairs.length / 2))
 		];
 		const playerUnitPairs = [
 			...playerHeroPairs,
@@ -5125,6 +5221,7 @@ class DraftManager {
 		const specialPool = [];
 		const cyberHeroPool = [];
 		const witcherHeroPool = [];
+		const starwarsHeroPool = [];
 		const nameCounts = {};
 		card_dict.forEach((card, index) => {
 			const count = Number(card.count) || 0;
@@ -5135,7 +5232,9 @@ class DraftManager {
 			}
 			const abilities = card.ability ? card.ability.split(" ") : [];
 			if (abilities.includes("hero")) {
-				(isCyberpunkCard(card) ? cyberHeroPool : witcherHeroPool).push({ index: index, card: card });
+				if (isCyberpunkCard(card)) cyberHeroPool.push({ index: index, card: card });
+				else if (draftPools.isStarWars(card, factions)) starwarsHeroPool.push({ index: index, card: card });
+				else witcherHeroPool.push({ index: index, card: card });
 				return;
 			}
 			const allowed = Math.min(count, 2);
@@ -5148,15 +5247,19 @@ class DraftManager {
 		this.shuffle(specialPool);
 		this.shuffle(cyberHeroPool);
 		this.shuffle(witcherHeroPool);
+		this.shuffle(starwarsHeroPool);
 
 		const heroPlan = selectedPool === "cyberpunk"
-			? { cyber: 8, witcher: 0 }
-			: selectedPool === "mixed"
-				? { cyber: 4, witcher: 2 }
-				: { cyber: 0, witcher: 4 };
+			? { cyber: 8, witcher: 0, starwars: 0 }
+			: selectedPool === "starwars"
+				? { cyber: 0, witcher: 0, starwars: 8 }
+				: selectedPool === "mixed"
+					? { cyber: 3, witcher: 2, starwars: 3 }
+					: { cyber: 0, witcher: 4, starwars: 0 };
 		const heroPairs = [];
 		if (heroPlan.cyber) heroPairs.push(...this.buildBalancedPairs(cyberHeroPool, heroPlan.cyber, 8));
 		if (heroPlan.witcher) heroPairs.push(...this.buildBalancedPairs(witcherHeroPool, heroPlan.witcher, 8));
+		if (heroPlan.starwars) heroPairs.push(...this.buildBalancedPairs(starwarsHeroPool, heroPlan.starwars, 8));
 
 		// Reserve two special pairs, then fill the rest with ordinary units so
 		// hero pairs are guaranteed to reach the online draft table.
@@ -5171,7 +5274,7 @@ class DraftManager {
 		if (pairs.length < limit) {
 			const used = new Set();
 			pairs.forEach(pair => pair.forEach(item => used.add(item.index)));
-			const leftovers = unitPool.concat(specialPool, cyberHeroPool, witcherHeroPool)
+			const leftovers = unitPool.concat(specialPool, cyberHeroPool, witcherHeroPool, starwarsHeroPool)
 				.filter(item => !used.has(item.index));
 			this.shuffle(leftovers);
 			for (let i = 0; pairs.length < limit && i + 1 < leftovers.length; i += 2) {
@@ -5676,9 +5779,12 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		onlineRestoreCardState(card, serialized, playersByUserId);
 		card.elem.classList.add("noclick");
 		onlineRestoreAddCard(weather, card);
-		const abilities = typeof ncWeatherAbilities === "function"
-			? ncWeatherAbilities(card)
-			: card.abilities;
+		const abilities = typeof swIsSW === "function" && swIsSW(card) &&
+			typeof swWeatherAbilities === "function"
+			? swWeatherAbilities(card)
+			: typeof ncWeatherAbilities === "function"
+				? ncWeatherAbilities(card)
+				: card.abilities;
 		abilities.forEach(ability => {
 			if (weather.types[ability]) weather.types[ability].count++;
 			weather.types[ability]?.rows.forEach(row => {
@@ -5944,37 +6050,52 @@ const FactionSelectScreen = (() => {
 	const witcherContainer = document.getElementById("fs-factions");
 	const witcher1Container = document.getElementById("fs-witcher1-factions");
 	const cyberpunkContainer = document.getElementById("fs-cyberpunk-factions");
+	const starwarsContainer = document.getElementById("fs-starwars-factions");
 	let returnTo = "menu";
 
 	function factionCards() {
+		const cyberpunk = Object.keys(factions)
+			.filter(key => factions[key].group === "cyberpunk")
+			.map(key => ({
+				key,
+				name: factions[key].name,
+				desc: factions[key].description,
+				ability: factions[key].description.split(".")[0],
+				initials: factions[key].initials,
+				emblem: factions[key].emblem,
+				factionArt: factions[key].factionArt,
+				group: "cyberpunk"
+			}));
+		const starwars = Object.keys(factions)
+			.filter(key => factions[key].group === "starwars")
+			.map(key => ({
+				key,
+				name: factions[key].name,
+				desc: factions[key].description,
+				ability: factions[key].description.split(".")[0],
+				initials: factions[key].initials,
+				emblem: factions[key].emblem,
+				factionArt: factions[key].factionArt,
+				group: "starwars"
+			}));
+		// Order: Witcher 3, Cyberpunk 2077, Star Wars, Witcher 1
 		return WITCHER_FACTIONS
-			.concat(WITCHER1_FACTIONS)
-			.concat(
-				Object.keys(factions)
-					.filter(key => factions[key].group === "cyberpunk")
-					.map(key => ({
-						key,
-						name: factions[key].name,
-						desc: factions[key].description,
-						ability: factions[key].description.split(".")[0],
-						initials: factions[key].initials,
-						emblem: factions[key].emblem,
-						factionArt: factions[key].factionArt,
-						group: "cyberpunk"
-					}))
-			);
+			.concat(cyberpunk)
+			.concat(starwars)
+			.concat(WITCHER1_FACTIONS);
 	}
 
 	function build() {
 		witcherContainer.innerHTML = "";
 		if (witcher1Container) witcher1Container.innerHTML = "";
 		cyberpunkContainer.innerHTML = "";
+		if (starwarsContainer) starwarsContainer.innerHTML = "";
 		factionCards().forEach(f => {
 			const card = document.createElement("button");
 			card.type = "button";
 			card.className = "fs-faction-card" + (dm.faction === f.key ? " is-current" : "");
 			card.setAttribute("aria-pressed", String(dm.faction === f.key));
-			if (f.factionArt && f.group !== "cyberpunk") {
+			if (f.factionArt && f.group !== "cyberpunk" && f.group !== "starwars") {
 				card.classList.add("has-faction-art");
 				card.style.setProperty("--faction-art", `url("${assetURL(f.factionArt)}")`);
 			}
@@ -5992,9 +6113,11 @@ const FactionSelectScreen = (() => {
 			card.addEventListener("click", () => choose(f.key));
 			const targetContainer = f.group === "cyberpunk"
 				? cyberpunkContainer
-				: f.group === "witcher1" && witcher1Container
-					? witcher1Container
-					: witcherContainer;
+				: f.group === "starwars" && starwarsContainer
+					? starwarsContainer
+					: f.group === "witcher1" && witcher1Container
+						? witcher1Container
+						: witcherContainer;
 			targetContainer.appendChild(card);
 		});
 	}
@@ -6078,7 +6201,8 @@ const StartMenuArt = (() => {
 				return /cyberpunk/i.test(card.collection || "") &&
 					(abilities.includes("hero") || card.row === "leader");
 			}
-			return card.row !== "leader" && abilities.includes("hero") && !/cyberpunk/i.test(card.collection || "");
+			return card.row !== "leader" && abilities.includes("hero") &&
+				!/cyberpunk/i.test(card.collection || "") && card.collection !== "starwars";
 		})
 		.map(heroArtPath)
 		.filter(Boolean);
