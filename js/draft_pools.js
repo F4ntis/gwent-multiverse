@@ -16,6 +16,11 @@
 			!!(factions[card.deck] && factions[card.deck].group === "cyberpunk");
 	}
 
+	function isStarWars(card, factions) {
+		return card.collection === "starwars" ||
+			!!(factions[card.deck] && factions[card.deck].group === "starwars");
+	}
+
 	function isLegacyCyberpunk(card, factions) {
 		return /legacy-cyberpunk/i.test(card.collection || "") ||
 			!!(factions[card.deck] && factions[card.deck].group === "legacy-cyberpunk");
@@ -25,7 +30,8 @@
 		if (!card || isLegacyCyberpunk(card, factions)) return false;
 		if (pool === "mixed") return true;
 		if (pool === "cyberpunk") return isCyberpunk(card, factions);
-		if (isCyberpunk(card, factions)) return false;
+		if (pool === "starwars") return isStarWars(card, factions);
+		if (isCyberpunk(card, factions) || isStarWars(card, factions)) return false;
 		if (pool === "witcher1") {
 			return card.deck === "brothel" || SHARED_WITCHER_DECKS.has(card.deck);
 		}
@@ -38,6 +44,7 @@
 	return Object.freeze({
 		matches: matches,
 		isCyberpunk: isCyberpunk,
+		isStarWars: isStarWars,
 		isLegacyCyberpunk: isLegacyCyberpunk
 	});
 });
