@@ -154,7 +154,7 @@ const swLeaderArt = {
 	"Bossk": "img/lg/sw_hunters_bossk_lr.jpg",
 	"Dengar": "img/lg/sw_hunters_dengar_lr.jpg",
 	"Fennec Shand": "img/lg/sw_hunters_fennec_shand_lr.jpg",
-	"Black Krrsantan": "img/lg/sw_hunters_dengar_lr.jpg",
+	"Jabba the Hutt": "img/lg/sw_hunters_jabba_the_hutt_lr.jpg",
 	"C-3PO": "img/lg/sw_droids_C3PO_lr.jpg",
 	"IG-88": "img/lg/sw_droids_IG88_lr.jpg",
 	"K-2SO": "img/lg/sw_droids_K2SO_lr.jpg",
