@@ -2563,34 +2563,47 @@ body.draft-open #toggle-notifications {
 }
 
 .mode-art-shields {
-	gap: clamp(14px, 2vw, 26px);
+	gap: clamp(10px, 1.4vw, 20px);
 }
 
 .mode-art-shields img {
-	height: clamp(40px, 6vh, 62px);
+	height: clamp(38px, 5.8vh, 60px);
 	width: auto;
 	filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
 }
 
-.mode-art-shields img:first-child {
-	transform: rotate(-6deg);
+.mode-art-shields img[src*="sw_hunters"] {
+	filter: invert(1) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
 }
 
-.mode-art-shields img:last-child {
-	transform: rotate(6deg);
+.mode-art-shields img:nth-child(1) {
+	transform: rotate(-8deg) translateY(2px);
 }
 
-.mode-card:hover .mode-art-shields img:first-child {
-	transform: rotate(-11deg) scale(1.08);
+.mode-art-shields img:nth-child(2) {
+	transform: translateY(-2px) scale(1.04);
+	z-index: 2;
 }
 
-.mode-card:hover .mode-art-shields img:last-child {
-	transform: rotate(11deg) scale(1.08);
+.mode-art-shields img:nth-child(3) {
+	transform: rotate(8deg) translateY(2px);
+}
+
+.mode-card:hover .mode-art-shields img:nth-child(1) {
+	transform: rotate(-12deg) translateY(1px) scale(1.08);
+}
+
+.mode-card:hover .mode-art-shields img:nth-child(2) {
+	transform: translateY(-4px) scale(1.12);
+}
+
+.mode-card:hover .mode-art-shields img:nth-child(3) {
+	transform: rotate(12deg) translateY(1px) scale(1.08);
 }
 
 .mode-art-cards {
 	position: relative;
-	width: clamp(160px, 17vw, 230px);
+	width: clamp(180px, 19vw, 250px);
 }
 
 .mode-art-cards img {
@@ -2603,22 +2616,32 @@ body.draft-open #toggle-notifications {
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85);
 }
 
-/* Spread the two Hero cards apart so both stay clearly visible. */
-.mode-art-cards img:first-child {
-	transform: rotate(-9deg) translateX(-40%);
+/* Spread the three Hero cards apart so all stay clearly visible. */
+.mode-art-cards img:nth-child(1) {
+	transform: rotate(-11deg) translateX(-18%) translateY(3px);
+	z-index: 1;
 }
 
-.mode-art-cards img:last-child {
-	transform: rotate(9deg) translateX(40%);
+.mode-art-cards img:nth-child(2) {
+	transform: translateY(-3px) scale(1.05);
+	z-index: 3;
+}
+
+.mode-art-cards img:nth-child(3) {
+	transform: rotate(11deg) translateX(18%) translateY(3px);
 	z-index: 2;
 }
 
-.mode-card-featured:hover .mode-art-cards img:first-child {
-	transform: rotate(-13deg) translateX(-44%) scale(1.05);
+.mode-card-featured:hover .mode-art-cards img:nth-child(1) {
+	transform: rotate(-15deg) translateX(-26%) translateY(2px) scale(1.06);
 }
 
-.mode-card-featured:hover .mode-art-cards img:last-child {
-	transform: rotate(13deg) translateX(44%) scale(1.05);
+.mode-card-featured:hover .mode-art-cards img:nth-child(2) {
+	transform: translateY(-6px) scale(1.12);
+}
+
+.mode-card-featured:hover .mode-art-cards img:nth-child(3) {
+	transform: rotate(15deg) translateX(26%) translateY(2px) scale(1.06);
 }
 
 /* Continuous shuffle: a soft shimmer marks each swap, cards stay visible. */
