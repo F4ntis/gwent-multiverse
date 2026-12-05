@@ -314,7 +314,7 @@ var ability_dict = {
 	foltest_lord: {
 		description: "Clear any weather effects (resulting from Biting Frost, Torrential Rain or Impenetrable Fog cards) in play.",
 		activated: async () => await weather.clearWeather(),
-		weight: (card, ai) =>  ai.weightCard( {row:"weather", name:"Clear Weather"} )
+		weight: (card, ai) => ai.weightWeather({row:"weather", abilities:["clear"]})
 	},
 	foltest_siegemaster: {
 		description: "Doubles the strength of all your Siege units (unless a Commander's Horn is also present on that row).",
