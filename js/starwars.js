@@ -323,14 +323,14 @@ async function swDiscard(player, count) {
 		await ui.queueCarousel(player.hand, 1, async (hand, index) => {
 			const card = hand.cards[index];
 			if (card) await board.toGrave(card, hand);
-		}, () => true, false, true, "Discard a card");
+		}, () => true, false, false, "Discard a card");
 	}
 }
 async function swDrawFromDeck(player, predicate, title) {
 	let chosen = null;
 	await ui.queueCarousel(player.deck, 1, (deck, index) => {
 		chosen = deck.cards[index];
-	}, predicate, false, true, title);
+	}, predicate, false, false, title);
 	if (chosen) await board.toHand(chosen, player.deck);
 }
 async function swReplayFromDeck(player, name) {
@@ -350,12 +350,12 @@ async function swReplayFromDeck(player, name) {
 swRegisterAbility("sw_pair", "Pair", "When both characters are on your side, each has x2 power.", {}, "bond");
 
 swRegisterAbility("sw_cleaver", "Cleave",
-	"On entry, if the opponent's ordinary units in this row total at least 10, destroy the strongest of them.",
+	"On entry, if the opponent's row (Heroes included) totals at least 10, destroy its strongest ordinary units. Heroes are never destroyed.",
 	{ placed: async (card, row) => {
 		const enemyRow = board.getRow(card, row.type, card.holder.opponent());
 		const ordinary = enemyRow.cards.filter(c => c.isUnit() && !c.hero);
-		const total = ordinary.reduce((sum, c) => sum + swPower(c), 0);
-		if (total < 10 || !ordinary.length) return;
+		// The threshold counts the whole row, Heroes too; only ordinary units die.
+		if (enemyRow.total < 10 || !ordinary.length) return;
 		const max = Math.max(...ordinary.map(swPower));
 		await swDestroy(ordinary.filter(c => swPower(c) === max));
 	} }, "scorch");
@@ -377,22 +377,10 @@ swRegisterAbility("sw_mind_trick", "Mind Trick",
 		await swFinishSpecial(card, row);
 	} }, "decoy");
 
+// Stays in the row's horn slot until the round ends (effect: Row.updateState).
 swRegisterAbility("sw_rally_cry", "Rally Cry",
 	"x2 to ordinary units in your row until the end of the round.",
-	{ placed: async (card, row) => {
-		const player = card.owner || card.holder;
-		const target = swSideRows(player).includes(row) ? row : await swChooseOwnRow(player, card);
-		if (target) {
-			target.effects.horn++;
-			target.updateScore();
-			game.roundEnd.push(() => {
-				target.effects.horn = Math.max(0, target.effects.horn - 1);
-				target.updateScore();
-				return true;
-			});
-		}
-		await swFinishSpecial(card, row);
-	} }, "horn");
+	{}, "horn");
 
 swRegisterAbility("sw_superlaser", "Superlaser",
 	"Destroy the strongest ordinary units on the entire board.",
@@ -462,12 +450,11 @@ swLeader("sw_leader_row_buff", "Row Buff",
 		await row.leaderHorn();
 	}, "horn");
 swLeader("sw_leader_row_cleave", "Cleave Row",
-	"If the opponent's ordinary units in the chosen row total at least 10, destroy the strongest of them.",
+	"If the opponent's chosen row (Heroes included) totals at least 10, destroy its strongest ordinary units. Heroes are never destroyed.",
 	async (leader, player) => {
 		const row = board.getRow(leader, leader.swRow, player.opponent());
 		const units = row.cards.filter(c => c.isUnit() && !c.hero);
-		const total = units.reduce((sum, c) => sum + swPower(c), 0);
-		if (total < 10 || !units.length) return;
+		if (row.total < 10 || !units.length) return;
 		const max = Math.max(...units.map(swPower));
 		await swDestroy(units.filter(c => swPower(c) === max));
 	}, "scorch");
@@ -686,7 +673,7 @@ function swAIWeightSpecial(card) {
 			return swSideUnits(card.holder,
 				c => swIsOrdinary(c) || c.abilities.includes("spy")).length ? 25 : 0;
 		case "sw_rally_cry":
-			return myRows.some(r => r.cards.some(swIsOrdinary)) ? 18 : 0;
+			return myRows.some(r => r.special === null && r.cards.some(swIsOrdinary)) ? 18 : 0;
 		case "sw_superlaser": {
 			const units = board.row.flatMap(r => r.cards.filter(swIsOrdinary));
 			return units.length ? 12 + Math.max(...units.map(swPower)) : 0;
