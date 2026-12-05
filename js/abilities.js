@@ -1,5 +1,31 @@
 "use strict"
 
+// Find the battlefield row that currently holds a card.
+function scorchRowOf(card) {
+	if (!card || typeof board === "undefined" || !board.row) return null;
+	return board.row.find(row => row.cards.includes(card)) || null;
+}
+
+// Current effective power, including weather, row buffs, Pair/Bond and Morale.
+// Row.calcCardScore is the single source of truth so Scorch behaves the same in
+// every collection (Witcher, Night City, Star Wars, legacy Cyberpunk).
+function scorchPower(card) {
+	const row = scorchRowOf(card);
+	if (row && typeof row.calcCardScore === "function")
+		return Math.max(0, Number(row.calcCardScore(card)) || 0);
+	return Math.max(0, Number(card && card.power) || 0);
+}
+
+// Strongest ordinary units among the supplied cards. Heroes never qualify and
+// optional `exclude` keeps the triggering card out of its own effect.
+function strongestScorchCards(cards, exclude) {
+	const pool = (cards || []).filter(card =>
+		card && card !== exclude && card.isUnit() && !card.hero);
+	if (!pool.length) return [];
+	const max = Math.max(...pool.map(scorchPower));
+	return pool.filter(card => scorchPower(card) === max);
+}
+
 // Weather leaders: use the deck copy, or supply one if the deck has none (Draft).
 async function playWeatherByName(leader, name) {
 	const own = leader.holder.deck.findCard(c => c.name === name);
@@ -87,21 +113,20 @@ var ability_dict = {
 			await ability_dict["scorch"].placed(card);
 			await board.toGrave(card, card.holder.hand);
 		},
-		placed: async (card, row) => {
-			if (row !== undefined)
-				row.cards.splice( row.cards.indexOf(card), 1);
-			let maxUnits = board.row.map( r => [r,r.maxUnits()] ).filter( p => p[1].length > 0);
-			if (row !== undefined)
-				row.cards.push(card);
-			let maxPower = maxUnits.reduce( (a,p) => Math.max(a, p[1][0].power), 0 );
-			let scorched = maxUnits.filter( p => p[1][0].power === maxPower);
-			let cards = scorched.reduce( (a,p) => a.concat( p[1].map(u => [p[0], u])), []);
-			
-			if (cards.length)
-			{
-				await Promise.all(cards.map( async u => await u[1].animate("scorch", true, false)) );
-				await Promise.all(cards.map( async u => await board.toGrave(u[1], u[0])) );
-			}
+		placed: async (card) => {
+			// Global Scorch: strongest ordinary unit(s) anywhere on the board.
+			// The source card is excluded without mutating row order, and all
+			// ties are destroyed. Effective power is recalculated because this
+			// handler runs before Row.addCard() refreshes the row score.
+			const units = board.row.flatMap(row => row.cards);
+			const targets = strongestScorchCards(units, card);
+			if (!targets.length)
+				return;
+			await Promise.all(targets.map(async target => await target.animate("scorch", true, false)));
+			await Promise.all(targets.map(async target => {
+				const row = scorchRowOf(target);
+				if (row) await board.toGrave(target, row);
+			}));
 		}
 	},
 	scorch_c: {
@@ -127,12 +152,17 @@ var ability_dict = {
 		name:"muster", 
 		description: "Find any cards with the same name in your deck and play them instantly. ",
 		placed: async (card) => {
+			// A card revived from the graveyard must not re-trigger Muster —
+			// it was already played from hand earlier.
+			if (card.fromMedic)
+				return;
 			let i = card.name.indexOf('-');
 			let cardName = i === -1 ?  card.name : card.name.substring(0, i);
 			if (card['muster'])
 			{
 				cardName = card['muster'];
 			}
+			const modernMuster = card.collection === "cyberpunk" || card.collection === "starwars";
 			// Star Wars: Clone Brotherhood — first Brotherhood (muster) card
 			// played in a match draws one extra card.
 			if (card.collection === "starwars" && card.holder?.deck?.faction === "sw_clones" && !card.holder._swBrotherhoodUsed) {
@@ -140,9 +170,7 @@ var ability_dict = {
 				if (card.holder.deck.cards.length > 0)
 					await card.holder.deck.draw(card.holder.hand);
 			}
-			if (card.collection === "cyberpunk" && card.fromMedic)
-				return;
-			if (card.collection === "cyberpunk" &&
+			if (modernMuster &&
 				(card.suppressMuster || (!card.playedFromHand && !card.allowMusterFromDeck)))
 				return;
 			let pred = c => c.name.startsWith(cardName);
@@ -152,11 +180,12 @@ var ability_dict = {
 				return;
 			await card.animate("muster");
 			await Promise.all(units.map(async p => {
-				if (p[1].collection === "cyberpunk") p[1].suppressMuster = true;
+				const suppress = p[1].collection === "cyberpunk" || p[1].collection === "starwars";
+				if (suppress) p[1].suppressMuster = true;
 				try {
 					await board.addCardToRow(p[1], p[1].row, p[1].holder, p[0]);
 				} finally {
-					if (p[1].collection === "cyberpunk") delete p[1].suppressMuster;
+					if (suppress) delete p[1].suppressMuster;
 				}
 			}));
 		}
@@ -189,9 +218,10 @@ var ability_dict = {
 		description: "Choose one card from your discard pile and play it instantly (no Heroes or Special Cards). ",
 		audio: "medic",
 		placed: async (card) => {
-			const cyberMedic = card.collection === "cyberpunk";
-			if (cyberMedic && (game.cyberMedicDepth || 0) >= 2) return;
-			if (cyberMedic) game.cyberMedicDepth = (game.cyberMedicDepth || 0) + 1;
+			// All collections use the medic chain guard so revived medics cannot
+			// recurse indefinitely (max 2 levels of medic resurrection).
+			if ((game.cyberMedicDepth || 0) >= 2) return;
+			game.cyberMedicDepth = (game.cyberMedicDepth || 0) + 1;
 			try {
 			let grave = board.getRow(card, "grave", card.holder);
 			let units = card.holder.grave.findCards(c => c.isResurrectableUnit());
@@ -210,16 +240,21 @@ var ability_dict = {
 			{
 				// move card visual to top of grave
 				const res = wrapper.card;
+				// A revived card belongs to the player who revived it. This clears
+				// stale holder/owner state left by Spy, Take Control and Mind Trick.
+				res.holder = card.holder;
+				res.owner = card.holder;
 				grave.removeCard(res);
 				grave.addCard(res);
 				let selectedRow = null;
-				const isAgile = wrapper.card.row === "agile";
+				const isAgile = res.row === "agile";
 				if (isAgile)
 				{
 					if (card.holder.controller instanceof ControllerAI)
 					{
-						const close = board.getRow(res, "close", player_op);
-						const ranged = board.getRow(res, "ranged", player_op);
+						// The reviving player may be either side; never hard-code player_op.
+						const close = board.getRow(res, "close", card.holder);
+						const ranged = board.getRow(res, "ranged", card.holder);
 						const closeVirtual = close.getVirtualCopy();
 						const rangedVirtual = ranged.getVirtualCopy();
 
@@ -233,11 +268,11 @@ var ability_dict = {
 						const rowName = closeDif > rangedDif ? "close" 
 							: closeDif < rangedDif ? "ranged"
 							: gameRandom() < 0.5 ? "close" : "ranged";
-						selectedRow = board.getRow(res, rowName, player_op);
+						selectedRow = board.getRow(res, rowName, card.holder);
 					}
 					else
 					{
-						selectedRow = await ui.waitForRowSelection(wrapper.card);
+						selectedRow = await ui.waitForRowSelection(res);
 						if (!selectedRow)
 						{
 							return;
@@ -246,19 +281,24 @@ var ability_dict = {
 
 				}
 				await res.animate("medic");
-				if (cyberMedic) res.fromMedic = true;
-				if (isAgile)
-				{
-					await board.moveTo(res, selectedRow, grave);
+				// Mark the entry for every collection so Spy/Brotherhood entry
+				// effects know this card came back from the graveyard.
+				res.fromMedic = true;
+				try {
+					if (isAgile)
+					{
+						await board.moveTo(res, selectedRow, grave);
+					}
+					else
+					{
+						await res.autoplay(grave);
+					}
+				} finally {
+					delete res.fromMedic;
 				}
-				else
-				{
-					await res.autoplay(grave);
-				}
-				if (cyberMedic) res.fromMedic = false;
 			}
 			} finally {
-				if (cyberMedic) game.cyberMedicDepth--;
+				game.cyberMedicDepth--;
 			}
 		}
 	},
@@ -363,6 +403,7 @@ var ability_dict = {
 			if (card.holder.controller instanceof ControllerAI) {
 				let newCard = card.holder.controller.medic(card, grave);
 				newCard.holder = card.holder;
+				newCard.owner = card.holder;
 				await board.toHand(newCard, grave);
 				return;
 			}
@@ -370,6 +411,7 @@ var ability_dict = {
 			await ui.queueCarousel(grave, 1, async (c,i) => {
 				let newCard = c.cards[i];
 				newCard.holder = card.holder;
+				newCard.owner = card.holder;
 				await board.toHand(newCard, grave);
 			}, c => c.isResurrectableUnit(), true);
 		},
@@ -395,8 +437,11 @@ var ability_dict = {
 				Carousel.curr?.exit();
 				await ui.queueCarousel(card.holder.grave, 1, (c,i) => newCard = c.cards[i], c => c.isResurrectableUnit(), false, false);
 			}
-			if (newCard)
+			if (newCard) {
+				newCard.holder = card.holder;
+				newCard.owner = card.holder;
 				await board.toHand(newCard, card.holder.grave);
+			}
 		},
 		weight: (card, ai, max, data) => ai.weightMedic(data, 0, card.holder)
 	},
