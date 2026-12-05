@@ -27,7 +27,7 @@ const swFactions = {
 		leaders: [
 			{ name: "Yoda", key: "playSpecial", value: "Asteroid Field", description: "Play Asteroid Field from your deck." },
 			{ name: "Leia Organa", key: "rowBuff", value: "ranged", description: "Double the strength of your Ranged row until the end of the round." },
-			{ name: "Mace Windu", key: "rowCleave", value: "close", description: "If the opponent's ordinary units in Close Combat total at least 10, destroy the strongest of them." },
+			{ name: "Mace Windu", key: "rowCleave", value: "close", description: "If the opponent's Close Combat (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "Mon Mothma", key: "tutor", description: "Discard 2 cards, then take any 1 card from your deck and shuffle your deck." }
 		],
 		units: [
@@ -63,7 +63,7 @@ const swFactions = {
 		leaders: [
 			{ name: "Emperor Palpatine", key: "playSpecial", value: "Ion Storm", description: "Play Ion Storm from your deck." },
 			{ name: "Grand Moff Tarkin", key: "rowBuff", value: "siege", description: "Double the strength of your Siege row until the end of the round." },
-			{ name: "Admiral Piett", key: "rowCleave", value: "ranged", description: "If the opponent's ordinary units in Ranged total at least 10, destroy the strongest of them." },
+			{ name: "Admiral Piett", key: "rowCleave", value: "ranged", description: "If the opponent's Ranged (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "General Veers", key: "peekHand", description: "Look at 3 random cards in your opponent's hand." }
 		],
 		units: [
@@ -96,7 +96,7 @@ const swFactions = {
 		leaders: [
 			{ name: "Commander Wolffe", key: "playSpecial", value: "Sandstorm", description: "Play Sandstorm from your deck." },
 			{ name: "Commander Gree", key: "rowBuff", value: "ranged", description: "Double the strength of your Ranged row until the end of the round." },
-			{ name: "Commander Bly", key: "rowCleave", value: "ranged", description: "If the opponent's ordinary units in Ranged total at least 10, destroy the strongest of them." },
+			{ name: "Commander Bly", key: "rowCleave", value: "ranged", description: "If the opponent's Ranged (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "Commander Fox", key: "tutor", description: "Discard 2 cards, then take any 1 card from your deck and shuffle your deck." }
 		],
 		units: [
@@ -129,7 +129,7 @@ const swFactions = {
 			{ name: "Bossk", key: "playSpecial", value: "Asteroid Field", description: "Play Asteroid Field from your deck." },
 			{ name: "Dengar", key: "rowBuff", value: "ranged", description: "Double the strength of your Ranged row until the end of the round." },
 			{ name: "Fennec Shand", key: "peekHand", description: "Look at 3 random cards in your opponent's hand." },
-			{ name: "Jabba the Hutt", key: "rowCleave", value: "siege", description: "If the opponent's ordinary units in Siege total at least 10, destroy the strongest of them." }
+			{ name: "Jabba the Hutt", key: "rowCleave", value: "siege", description: "If the opponent's Siege (Heroes included) totals at least 10, destroy its strongest ordinary units." }
 		],
 		units: [
 			["Boba Fett", 15, "ranged", "hero", 1],
@@ -163,7 +163,7 @@ const swFactions = {
 		style: "",
 		leaders: [
 			{ name: "C-3PO", key: "playSpecial", value: "Ion Storm", description: "Play Ion Storm from your deck." },
-			{ name: "IG-88", key: "rowCleave", value: "close", description: "If the opponent's ordinary units in Close Combat total at least 10, destroy the strongest of them." },
+			{ name: "IG-88", key: "rowCleave", value: "close", description: "If the opponent's Close Combat (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "K-2SO", key: "peekHand", description: "Look at 3 random cards in your opponent's hand." },
 			{ name: "OOM-9", key: "rowBuff", value: "ranged", description: "Double the strength of your Ranged row until the end of the round." }
 		],
