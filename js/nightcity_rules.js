@@ -46,13 +46,15 @@ function ncScoreRow(cards, ctxForCard) {
 
 /**
  * Cleave / leaders: whether the opposing row totals >= 10 and which units die.
- * `units` are ordinary units (no Heroes or Spies).
+ * Heroes count toward the total but are never destroyed.
  */
 function ncCleaveTargets(units, threshold = 10) {
 	const total = units.reduce((sum, card) => sum + ncScoreCard(card, card.ctx || {}), 0);
 	if (total < threshold) return [];
-	const max = Math.max(...units.map(card => ncScoreCard(card, card.ctx || {})));
-	return units.filter(card => ncScoreCard(card, card.ctx || {}) === max);
+	const ordinary = units.filter(card => !card.hero);
+	if (!ordinary.length) return [];
+	const max = Math.max(...ordinary.map(card => ncScoreCard(card, card.ctx || {})));
+	return ordinary.filter(card => ncScoreCard(card, card.ctx || {}) === max);
 }
 
 /** Maximum number of resurrections from one played Medic card. */
