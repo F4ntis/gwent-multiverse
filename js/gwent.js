@@ -184,9 +184,15 @@ class ControllerAI {
 		if (typeof ncSideRows === "function") {
 			const rows = ncSideRows(this.player);
 			if (card.abilities.includes("nc_adrenaline_converter")) {
-				const candidates = rows.filter(r => r.cards.some(c =>
+				const free = rows.filter(r => r.special === null);
+				if (!free.length) {
+					await board.toGrave(card, card.holder.hand);
+					this.player.endTurn();
+					return;
+				}
+				const candidates = free.filter(r => r.cards.some(c =>
 					typeof ncIsOrdinary === "function" ? ncIsOrdinary(c) : c.isUnit()));
-				row = (candidates.length ? candidates : rows)
+				row = (candidates.length ? candidates : free)
 					.reduce((best, r) => r.cards.length > best.cards.length ? r : best);
 			} else {
 				row = rows[0];
@@ -203,9 +209,15 @@ class ControllerAI {
 		if (typeof swSideRows === "function") {
 			const rows = swSideRows(this.player);
 			if (card.abilities.includes("sw_rally_cry")) {
-				const candidates = rows.filter(r => r.cards.some(c =>
+				const free = rows.filter(r => r.special === null);
+				if (!free.length) {
+					await board.toGrave(card, card.holder.hand);
+					this.player.endTurn();
+					return;
+				}
+				const candidates = free.filter(r => r.cards.some(c =>
 					typeof swIsOrdinary === "function" ? swIsOrdinary(c) : c.isUnit()));
-				row = (candidates.length ? candidates : rows)
+				row = (candidates.length ? candidates : free)
 					.reduce((best, r) => r.cards.length > best.cards.length ? r : best);
 			} else {
 				row = rows[0];
@@ -1268,6 +1280,9 @@ class Row extends CardContainer {
 				case "morale":
 				case "horn":
 				case "mardroeme": this.effects[x]+= activate ? 1 : -1; break;
+				// Horn-type specials: same slot and same effect as Commander's Horn.
+				case "sw_rally_cry":
+				case "nc_adrenaline_converter": this.effects.horn += activate ? 1 : -1; break;
 				case "bond": 
 					const bondKey = (card.collection === "cyberpunk" || card.collection === "starwars")
 						? `${card.id()}:${card.holder.tag}` : card.id();
@@ -2420,7 +2435,7 @@ class Card {
 	// Returns true if card is sent to a Row's special slot
 	isSpecial() {
 		return this.faction === "special" &&
-			(this.abilities.includes("horn") || this.abilities.includes("mardroeme"));
+			["horn", "mardroeme", "sw_rally_cry", "nc_adrenaline_converter"].some(a => this.abilities.includes(a));
 	}
 
 	isHero() { return this.hero; }
@@ -3173,10 +3188,10 @@ class UI {
 			return;
 		}
 		if (card.abilities.includes("nc_adrenaline_converter") || card.abilities.includes("sw_rally_cry")) {
-			// Row buffs go straight onto one of your own rows.
+			// Row buffs go into the horn slot of one of your own rows.
 			const own = ncSideRows(card.owner || card.holder);
 			for (let r of board.row) {
-				const mine = own.includes(r);
+				const mine = own.includes(r) && r.special === null;
 				for (const el of [r.elem, r.elem_special]) {
 					el.classList.toggle("row-selectable", mine);
 					el.classList.toggle("noclick", !mine);
