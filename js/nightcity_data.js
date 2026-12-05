@@ -28,7 +28,7 @@ const ncFactions = {
 		leaders: [
 			{ name: "Rogue Amendiares", key: "playSpecial", value: "Synapse Burnout", description: "Play the Synapse Burnout card from your deck." },
 			{ name: "Regina Jones", key: "rowBuff", value: "fire", description: "×2 to your Fire Zone row until the end of the round." },
-			{ name: "Mr. Hands", key: "rowCleave", value: "net", description: "If the opponent's ordinary units in the Net & Gear row total at least 10, destroy the strongest of them." },
+			{ name: "Mr. Hands", key: "rowCleave", value: "net", description: "If the opponent's the Net & Gear row (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "Dexter DeShawn", key: "tutor", description: "Discard 2 cards, then take any 1 card from your deck and shuffle your deck." }
 		],
 		units: [
@@ -64,7 +64,7 @@ const ncFactions = {
 		leaders: [
 			{ name: "Maine", key: "playSpecial", value: "Memory Relapse", description: "Play the Memory Relapse card from your deck." },
 			{ name: "Faraday", key: "rowBuff", value: "street", description: "×2 to your Streets row until the end of the round." },
-			{ name: "Avida", key: "rowCleave", value: "fire", description: "If the opponent's ordinary units in the Fire Zone row total at least 10, destroy the strongest of them." },
+			{ name: "Avida", key: "rowCleave", value: "fire", description: "If the opponent's the Fire Zone row (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "Kiril", key: "reviveToHand", description: "Return 1 ordinary unit (not a Spy) from your graveyard to your hand." }
 		],
 		units: [
@@ -100,7 +100,7 @@ const ncFactions = {
 		leaders: [
 			{ name: "Saburo Arasaka", key: "playSpecial", value: "Towerfall", description: "Play the Towerfall card from your deck." },
 			{ name: "Rosalind Myers", key: "rowBuff", value: "net", description: "×2 to your Net & Gear row until the end of the round." },
-			{ name: "Yorinobu Arasaka", key: "rowCleave", value: "street", description: "If the opponent's ordinary units in the Streets row total at least 10, destroy the strongest of them." },
+			{ name: "Yorinobu Arasaka", key: "rowCleave", value: "street", description: "If the opponent's the Streets row (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "Hanako Arasaka", key: "peekHand", description: "Look at 3 random cards in your opponent's hand." }
 		],
 		units: [
@@ -132,7 +132,7 @@ const ncFactions = {
 		leaders: [
 			{ name: "Sasquatch", key: "playSpecial", value: "Synapse Burnout", description: "Play the Synapse Burnout card from your deck." },
 			{ name: "Jotaro Shobo", key: "rowBuff", value: "street", description: "×2 to your Streets row until the end of the round." },
-			{ name: "Padre", key: "rowCleave", value: "fire", description: "If the opponent's ordinary units in the Fire Zone row total at least 10, destroy the strongest of them." },
+			{ name: "Padre", key: "rowCleave", value: "fire", description: "If the opponent's the Fire Zone row (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "Wakako Okada", key: "peekDeck", description: "Look at the top 3 cards of your deck, draw 1, and put the rest on the bottom." }
 		],
 		units: [
@@ -164,7 +164,7 @@ const ncFactions = {
 		leaders: [
 			{ name: "Richard Night", key: "playSpecial", value: "Memory Relapse", description: "Play the Memory Relapse card from your deck." },
 			{ name: "Mr. Blue Eyes", key: "rowBuff", value: "net", description: "×2 to your Net & Gear row until the end of the round." },
-			{ name: "Garry the Prophet", key: "rowCleave", value: "net", description: "If the opponent's ordinary units in the Net & Gear row total at least 10, destroy the strongest of them." },
+			{ name: "Garry the Prophet", key: "rowCleave", value: "net", description: "If the opponent's the Net & Gear row (Heroes included) totals at least 10, destroy its strongest ordinary units." },
 			{ name: "Nancy Hartley", key: "cancelLeader", description: "Cancel your opponent's unused leader ability." }
 		],
 		units: [
@@ -250,7 +250,7 @@ const ncBrothelFaction = {
 		{ name: "Geralt of Rivia", key: "weatherOrClear", description: "Play any weather card from your deck, or remove all weather effects." },
 		{ name: "Dandelion", key: "rowBuff", value: "close", description: "Double the strength of non-Hero units in your Close Combat row until the end of the round." },
 		{ name: "Zoltan Chivay", key: "reviveRandom", description: "Revive 1 random unit from your graveyard (no Heroes)." },
-		{ name: "Vincent Meis", key: "rowCleave", value: "siege", description: "If the opponent's siege row has at least 10 power, destroy the strongest units there." }
+		{ name: "Vincent Meis", key: "rowCleave", value: "siege", description: "If the opponent's siege row (Heroes included) totals at least 10, destroy its strongest ordinary units." }
 	],
 	units: [
 		["Triss Merigold", 10, "ranged", "hero", 1],
