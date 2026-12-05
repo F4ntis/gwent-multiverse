@@ -39,6 +39,14 @@ class ControllerAI {
 		if (player.leaderAvailable)
 			weights.push( {weight: this.weightLeader(player.leader, data_max, data_board), action: async () => await player.activateLeader(runId)} );
 		weights.push( {weight: this.weightPass(), action: async () => await player.passRound(runId)} );
+		// A NaN, negative or fractional weight would make the pick below miss every
+		// option and leave the bot stuck on its turn.
+		weights.forEach(w => {
+			if (!Number.isFinite(w.weight) || w.weight < 0) {
+				if (Number.isNaN(w.weight)) console.warn("AI weight is NaN");
+				w.weight = 0;
+			} else w.weight = Math.ceil(w.weight);
+		});
 		let weightTotal = weights.reduce( (a,c) => a + c.weight, 0);
 		if (weightTotal === 0){
 			for (let i=0; i<player.hand.cards.length; ++i) {
@@ -169,9 +177,9 @@ class ControllerAI {
 			await cyberScorch(c);
 			await board.toGrave(c, c.holder.hand);
 		}
-		else if (typeof ncIsNC === "function" && ncIsNC(c) && c.faction === "special" && !c.row)
+		else if (typeof ncIsNC === "function" && ncIsNC(c) && c.faction === "special" && (!c.row || c.row === "special"))
 			await this.ncSpecial(c);
-		else if (typeof swIsSW === "function" && swIsSW(c) && c.faction === "special" && !c.row)
+		else if (typeof swIsSW === "function" && swIsSW(c) && c.faction === "special" && (!c.row || c.row === "special"))
 			await this.swSpecial(c);
 		else
 			await this.player.playCard(c);
@@ -455,12 +463,13 @@ class ControllerAI {
 	weightWeatherFromDeck(card, weather_id) {
 		if (card.holder.deck.findCard(c => c.abilities.includes(weather_id)) === undefined)
 			return 0;
-		return this.weightCard({abilities:[weather_id], row:"weather"});
+		return Math.max(0, this.weightWeather({abilities:[weather_id], row:"weather"}));
 	}
 	
 	// Assigns a weights for how likely the controller with play a card from its hand
 	weightCard(card, max, data){
-		if (ncIsNC(card) && card.faction === "special" && typeof ncAIWeightSpecial === "function")
+		if (ncIsNC(card) && (card.faction === "special" || card.faction === "weather") &&
+			typeof ncAIWeightSpecial === "function")
 			return ncAIWeightSpecial(card);
 		if (typeof swIsSW === "function" && swIsSW(card) &&
 			(card.faction === "special" || card.faction === "weather") &&
@@ -646,7 +655,14 @@ class Player {
 		}
 		
 		if (this.controller instanceof ControllerAI || (typeof GwentRemoteController !== "undefined" && this.controller instanceof GwentRemoteController)) {
-			await this.controller.startTurn(this, runId);
+			try {
+				await this.controller.startTurn(this, runId);
+			} catch (error) {
+				// A bug in the bot or in a card must not leave the match frozen.
+				console.error("Opponent turn failed", error);
+				game.placedEffectsActive = false;
+				if (game.isCurrentRun(runId) && game.currPlayer === this) this.passRound(runId);
+			}
 		}
 		if (!game.isCurrentRun(runId) && this === player_me)
 			document.getElementById("pass-button").classList.add("noclick");
@@ -875,8 +891,10 @@ class CardContainer {
 	
 	// Removes a card from the container along with its associated HTML element.
 	removeCard(card, index){
+		// Two effects can try to move the same card (e.g. weather cleared twice);
+		// the second one is a no-op instead of an error that freezes the turn.
 		if (this.cards.length === 0)
-			throw "Cannot draw from empty " + this.constructor.name;
+			return null;
 		const resolvedIndex = isNumber(card) ? card : this.cards.indexOf(card);
 		if (resolvedIndex < 0 || resolvedIndex >= this.cards.length)
 			return null;
@@ -1513,6 +1531,7 @@ class Weather extends CardContainer {
 	
 	// Override
 	removeCard(card){
+		if (!isNumber(card) && !this.cards.includes(card)) return null;
 		if (typeof ncOnWeatherCardRemoved === "function") ncOnWeatherCardRemoved(card);
 		card = super.removeCard(card);
 		card.elem.classList.remove("noclick");
@@ -3180,8 +3199,7 @@ class UI {
 			for (let r of board.row) {
 				if (!sideRows.includes(r)) continue;
 				for (let c of r.cards) {
-					const ordinary = c.isUnit() && !c.abilities.includes("spy") && !c.hero;
-					if (c !== card && (ordinary || c.abilities.includes("spy")))
+					if (c !== card && (ncIsOrdinary(c) || c.abilities.includes("spy")))
 						c.elem.classList.remove("noclick");
 				}
 			}
