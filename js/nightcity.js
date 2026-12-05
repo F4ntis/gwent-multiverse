@@ -749,7 +749,8 @@ for (const [name, power, row, abilityList, copies] of ncBrothelFaction.units) {
 }
 
 for (const [name, info] of Object.entries(ncSpecialCards)) {
-	const isWeather = !!info.row;
+	// Peace Offering clears row effects, so it is a weather card like Clear Weather.
+	const isWeather = !!info.row || name === "Peace Offering";
 	const index = ncAddCard({
 		name,
 		deck: isWeather ? "weather" : "special",
