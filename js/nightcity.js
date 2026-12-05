@@ -431,14 +431,14 @@ async function ncDiscard(player, count) {
 		await ui.queueCarousel(player.hand, 1, async (hand, index) => {
 			const card = hand.cards[index];
 			if (card) await board.toGrave(card, hand);
-		}, () => true, false, true, "Discard a card");
+		}, () => true, false, false, "Discard a card");
 	}
 }
 async function ncDrawFromDeck(player, predicate, title) {
 	let chosen = null;
 	await ui.queueCarousel(player.deck, 1, (deck, index) => {
 		chosen = deck.cards[index];
-	}, predicate, false, true, title);
+	}, predicate, false, false, title);
 	if (chosen) await board.toHand(chosen, player.deck);
 }
 async function ncReplayFromDeck(player, name) {
@@ -468,13 +468,13 @@ async function ncReplayFromDeck(player, name) {
 ncRegister("nc_pair", "Pair", "When both characters are on your side, each has ×2 power.", {}, "bond");
 
 ncRegister("nc_cleaver", "Cleave",
-	"On entry, if the opponent's ordinary units in this row total at least 10, destroy the strongest of them.",
+	"On entry, if the opponent's row (Heroes included) totals at least 10, destroy its strongest ordinary units. Heroes are never destroyed.",
 	{ placed: async (card, row) => {
 		const enemyRow = board.getRow(card, row.type, card.holder.opponent());
 		const units = enemyRow.cards.filter(c => c.isUnit() && !c.hero);
 		if (!units.length) return;
-		const total = units.reduce((sum, c) => sum + ncPower(c), 0);
-		if (total < 10) return;
+		// The threshold counts the whole row, Heroes too; only ordinary units die.
+		if (enemyRow.total < 10) return;
 		const max = Math.max(...units.map(ncPower));
 		await ncDestroy(units.filter(c => ncPower(c) === max));
 	} }, "scorch");
@@ -496,22 +496,10 @@ ncRegister("nc_take_control", "Take Control",
 		await ncFinishSpecial(card, row);
 	} }, "decoy");
 
+// Stays in the row's horn slot until the round ends (effect: Row.updateState).
 ncRegister("nc_adrenaline_converter", "Adrenaline Converter",
 	"×2 to ordinary units in your row until the end of the round.",
-	{ placed: async (card, row) => {
-		const player = card.owner || card.holder;
-		const target = ncSideRows(player).includes(row) ? row : await ncChooseOwnRow(player, card, "Choose a row to buff");
-		if (target) {
-			target.effects.horn++;
-			target.updateScore();
-			game.roundEnd.push(() => {
-				target.effects.horn = Math.max(0, target.effects.horn - 1);
-				target.updateScore();
-				return true;
-			});
-		}
-		await ncFinishSpecial(card, row);
-	} }, "horn");
+	{}, "horn");
 
 ncRegister("nc_cyberpsychosis", "Cyberpsychosis",
 	"Destroy the strongest ordinary units on the entire board.",
@@ -565,12 +553,11 @@ ncLeader("nc_leader_row_buff", "Row Buff",
 		await row.leaderHorn();
 	}, "horn");
 ncLeader("nc_leader_row_cleave", "Cleave Row",
-	"If the opponent's ordinary units in the chosen row total at least 10, destroy the strongest of them.",
+	"If the opponent's chosen row (Heroes included) totals at least 10, destroy its strongest ordinary units. Heroes are never destroyed.",
 	async (leader, player) => {
 		const row = board.getRow(leader, leader.ncRow, player.opponent());
 		const units = row.cards.filter(c => c.isUnit() && !c.hero);
-		const total = units.reduce((sum, c) => sum + ncPower(c), 0);
-		if (total < 10 || !units.length) return;
+		if (row.total < 10 || !units.length) return;
 		const max = Math.max(...units.map(ncPower));
 		await ncDestroy(units.filter(c => ncPower(c) === max));
 	}, "scorch");
@@ -589,7 +576,7 @@ ncLeader("nc_leader_revive_hand", "Revive to Hand",
 		await ui.queueCarousel(player.grave, 1, async (grave, index) => {
 			const card = grave.cards[index];
 			if (card && ncIsOrdinary(card)) await board.toHand(card, grave);
-		}, ncIsOrdinary, false, true, "Take a unit from your graveyard");
+		}, ncIsOrdinary, false, false, "Take a unit from your graveyard");
 	}, "medic");
 ncLeader("nc_leader_peek_hand", "Peek Hand",
 	"Look at 3 random cards in your opponent's hand.",
@@ -607,7 +594,7 @@ ncLeader("nc_leader_peek_deck", "Peek Deck",
 		let chosen = null;
 		await ui.queueCarousel(player.deck, 1, (deck, index) => {
 			chosen = deck.cards[index];
-		}, c => c.ncPeek, false, true, "Choose 1 of the top 3 cards");
+		}, c => c.ncPeek, false, false, "Choose 1 of the top 3 cards");
 		top.forEach(c => delete c.ncPeek);
 		if (chosen) await board.toHand(chosen, player.deck);
 		for (const c of top) {
@@ -623,9 +610,8 @@ ncLeader("nc_leader_cancel", "Cancel Leader",
 	"Cancel your opponent's unused leader ability.",
 	async (leader, player) => {
 		const op = player.opponent();
+		// Only mark it used; wiping the leader's ability would also break a restarted game.
 		op.leaderAvailable = false;
-		op.leader.activated = [];
-		op.leader.placed = [];
 		if (op.controller !== undefined) op.disableLeader();
 	}, "clear");
 ncLeader("nc_leader_weather_or_clear", "Weather or Clear",
@@ -1016,7 +1002,7 @@ function ncAIWeightSpecial(card) {
 			// Never burn the card when there is nothing to swap.
 			return ncSideUnits(card.holder, c => ncIsOrdinary(c) || c.abilities.includes("spy")).length ? 25 : 0;
 		case "nc_adrenaline_converter":
-			return myRows.some(r => r.cards.some(ncIsOrdinary)) ? 18 : 0;
+			return myRows.some(r => r.special === null && r.cards.some(ncIsOrdinary)) ? 18 : 0;
 		case "nc_cyberpsychosis": {
 			const units = scorchUnits();
 			return units.length ? 12 + Math.max(...units.map(c => c.power)) : 0;
