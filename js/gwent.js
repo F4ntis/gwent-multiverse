@@ -7,7 +7,7 @@ const DURATION_CARD_PLACEMENT = 1000;
 const DUR_FADE_STEP = 10;
 
 // Bumped whenever local artwork/CSS/JS changes so Brave cannot serve stale files.
-const GC_ASSET_VERSION = "20261206d";
+const GC_ASSET_VERSION = "20261206h";
 
 const CLICK_EVENT_SFX = () => AudioManager.playSFX('ui_card');
 
@@ -831,7 +831,8 @@ class Player {
 	
 	// Enable access to leader ability and toggles leader visuals to on state
 	enableLeader() {
-		this.leaderAvailable = this.leader.activated.length > 0;
+		const pokerMode = typeof game !== "undefined" && game && game.pokerMode;
+		this.leaderAvailable = this.leader.activated.length > 0 && !pokerMode;
 		let elem = this.elem_leader.cloneNode(true);
 		this.elem_leader.parentNode.replaceChild(elem, this.elem_leader);
 		this.elem_leader = elem;
@@ -839,7 +840,7 @@ class Player {
 		this.elem_leader.children[0].classList.remove("fade");
 		this.elem_leader.children[1].classList.remove("hide");
 		
-		if (this.id === 0 && this.leader.activated.length > 0){
+		if (this.id === 0 && this.leaderAvailable){
 			this.elem_leader.addEventListener("click", 
 				async () => await ui.viewCard(this.leader, async () => {
 					AudioManager.playSFX('open');
@@ -1082,6 +1083,9 @@ class Deck extends CardContainer {
 	
 	// Populates a this deck with a list of card data and associated those cards with the owner of this deck.
 	initialize(card_data_list, player){
+		// Poker mode: decks contain units only (no weather, no special cards).
+		if (typeof game !== "undefined" && game && game.pokerMode)
+			card_data_list = card_data_list.filter(c => c.deck !== "weather" && c.deck !== "special" && c.row !== "weather");
 		for (let i=0; i<card_data_list.length; ++i) {
 			let card = new Card(card_data_list[i], player);
 			this.addCardRandom(card);
@@ -1569,6 +1573,9 @@ class Row extends CardContainer {
 	
 	// Applies a local scorch effect to this row
 	async scorch() {
+		// Poker mode: Scorch burns a card of the opponent's best combo instead.
+		if (game.pokerMode && typeof window.pokerScorch === "function")
+			return await window.pokerScorch(this);
 		// Recalculate instead of relying on this.total: a placed Scorch card
 		// triggers before Row.addCard() refreshes the row score.
 		if (this.calcScore() < 10)
@@ -1979,7 +1986,11 @@ class Game {
 	initPlayers(p1, p2){
 		let l1 = ability_dict[p1.leader.abilities[0]];
 		let l2 = ability_dict[p2.leader.abilities[0]];
-		if (l1 === ability_dict["emhyr_whiteflame"] || l2 === ability_dict["emhyr_whiteflame"]){
+		if (this.pokerMode) {
+			// Poker mode: leaders are artwork only, with no active or passive ability.
+			p1.disableLeader();
+			p2.disableLeader();
+		} else if (l1 === ability_dict["emhyr_whiteflame"] || l2 === ability_dict["emhyr_whiteflame"]){
 			p1.disableLeader();
 			p2.disableLeader();
 		} else {
