@@ -101,13 +101,38 @@
             if (!game.pokerMode) return super.determineAgileRow(card);
             const close = board.getRow(card, "close", card.holder);
             const ranged = board.getRow(card, "ranged", card.holder);
-            const score = row => row.calcCardScore(card) + this.rowDelta(card, row);
+            const score = row => row.calcCardScore(card) * 0.25 + this.duelGain(card, row) * 2 + this.rowDelta(card, row) * 0.6;
             const a = score(close), b = score(ranged);
             return a > b ? close : b > a ? ranged : (gameRandom() > 0.5 ? close : ranged);
         }
 
+        // Value of a row duel from my side: win/lose dominates, hand rank and power
+        // margin shape the rest.
+        duelValue(mine, theirs) {
+            const r = pokerCompare(mine, theirs);
+            return r * 12 + (mine.order - theirs.order) * 2.5 + Math.max(-10, Math.min(10, mine.power - theirs.power)) * 0.15;
+        }
+
+        // How much a card improves the duel of the row it lands in (or of the
+        // enemy row, for a spy).
+        duelGain(card, row) {
+            const idx = board.row.indexOf(row);
+            const opposite = board.row[5 - idx];
+            const power = c => c === card ? row.calcCardScore(card) : (c.power || 0);
+            const rowIsMine = this.ownRows().includes(row);
+            const mineCards = rowIsMine ? row.cards : opposite.cards;
+            const theirCards = rowIsMine ? opposite.cards : row.cards;
+            const enemy = this.player.opponent();
+            const eval2 = (extra) => {
+                const m = pokerRowStrength(rowIsMine && extra ? mineCards.concat([card]) : mineCards, this.player, power);
+                const t = pokerRowStrength(!rowIsMine && extra ? theirCards.concat([card]) : theirCards, enemy, power);
+                return this.duelValue(m, t);
+            };
+            return eval2(true) - eval2(false);
+        }
+
         weightCard(card, max, data) {
-            // The old poker delta must not be added on top of this bot's own.
+            // The old bonus-based delta must not be added on top of this bot's own.
             const old = window.pokerWeightDelta;
             window.pokerWeightDelta = null;
             let base;
@@ -121,22 +146,28 @@
                     ? this.determineAgileRow(card)
                     : board.getRow(card, card.row, this.player);
                 if (!row) return base;
-                const delta = isSpy ? this.spyBlock(row) : this.rowDelta(card, row);
-                // Keep a tiny weight so the bot never runs out of legal plays.
-                return Math.max(0.1, base + delta * 1.5);
+                const gain = this.duelGain(card, row);
+                const build = isSpy ? 0 : this.rowDelta(card, row) * 0.6;
+                // Raw power matters little now; hands and row duels decide the round.
+                const spyDraw = isSpy ? 6 : 0;
+                return Math.max(0.1, base * 0.25 + gain * 2 + build + spyDraw);
             } catch (e) {
                 console.warn("poker AI weight failed", e);
                 return base;
             }
         }
 
-        // Do not pass while a row is close to a combo and the hand can finish it.
+        // Pass only when the row duels are won; never while behind on rows.
         weightPass() {
-            const base = super.weightPass();
-            if (!game.pokerMode || !base) return base;
-            const open = this.ownRows().some(r => r.cards.length >= 2 && r.cards.length < SIZE() &&
-                r.cards.every(c => this.isMine(c)) && this.handPool(r, null).length > 0);
-            return open ? base * 0.1 : base;
+            if (!game.pokerMode || !board.pokerMode()) return super.weightPass();
+            if (this.player.health === 1) return 0;
+            const me = this.player, op = me.opponent();
+            const dif = board.pokerDif() * (me === player_me ? 1 : -1);
+            if (dif <= 0) return 0;
+            const rowsAhead = Math.round(dif / 1000);
+            // Ahead by two rows with fewer cards left than the opponent: bank the round.
+            if (rowsAhead >= 2 && op.hand.cards.length - me.hand.cards.length > 1) return 60;
+            return rowsAhead >= 2 ? 15 : 4;
         }
 
         // Starting-hand swap: drop the card that fits no pair or run.
