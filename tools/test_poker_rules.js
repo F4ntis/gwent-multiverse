@@ -47,7 +47,6 @@ const cases = [
     ["TWO_PAIR", [5, 5, 3, 3, 7], 4],
     ["TRIPS", [5, 5, 5, 2, 7], 7],
     ["STRAIGHT", [2, 3, 4, 5, 6], 9],
-    ["FLUSH", [2, 4, 6, 8, 10], 10],
     ["FULL_HOUSE", [5, 5, 5, 3, 3], 12],
     ["QUADS", [5, 5, 5, 5, 3], 15]
 ];
@@ -68,6 +67,12 @@ check("ZERO", [zeroPower.handRank, zeroPower.bonus], ["NONE", 0],
 const status = getRowStatus(row([1, 2, 3, 4, 5, 6]), config);
 check("OVERFLOW", [status.isFull, status.isOverflow, status.activeHand], [false, true, null],
     "6 cards are an overflow with no active hand");
+
+const pairSameFaction = evaluateRow(row([2, 2, 6, 8, 10], "realms"), config);
+check("FLUSH_FACTION", [pairSameFaction.handRank, pairSameFaction.bonus], ["FLUSH", 10],
+    "five cards of one faction -> FLUSH +10");
+const mixedNoCombo = evaluateRow(row([2, 4, 6, 8, 10]), config);
+check("MIXED_NONE", mixedNoCombo.handRank, "NONE", "five mixed factions, different powers -> no combo");
 
 const categoryConfig = Object.assign({}, config, { flushRule: "category" });
 const categoryFlush = evaluateRow(row([2, 4, 6, 8, 10], "realms"), categoryConfig);
