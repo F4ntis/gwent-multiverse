@@ -138,7 +138,12 @@
             let base;
             try { base = super.weightCard(card, max, data); }
             finally { window.pokerWeightDelta = old; }
-            if (!isUnit(card) || card.abilities.includes("scorch") || card.abilities.includes("cyber_scorch"))
+            if (card.abilities.some(a => a.startsWith("scorch") || a === "cyber_scorch")) {
+                // Poker Scorch burns a card from the enemy's best combo.
+                const v = typeof pokerScorchValue === "function" ? pokerScorchValue(this.player) : 0;
+                return v > 0 ? v : 0.1;
+            }
+            if (!isUnit(card))
                 return base;
             try {
                 const isSpy = card.abilities.includes("spy");
