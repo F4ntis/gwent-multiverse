@@ -162,6 +162,56 @@
             }
         }
 
+        // ---- Decision core -------------------------------------------------
+        // The bot picks the single best play by value instead of rolling dice over
+        // weights, and passes when no play is worth its card. Cards are scarce
+        // (10 cards for up to 3 rounds), so every play has a cost.
+        tune() {
+            return Object.assign({
+                cardCost: 2, powerCost: 0.3, build: 0.6, spy: 4,
+                holdLead: 2, winningPass: 3, losingPass: 0
+            }, window.POKER_BOT_TUNE || {});
+        }
+
+        optionScore(card, max, data) {
+            const t = this.tune();
+            if (card.abilities.some(a => a.startsWith("scorch") || a === "cyber_scorch")) {
+                const v = typeof pokerScorchValue === "function" ? pokerScorchValue(this.player) : 0;
+                return v > 0 ? v - t.cardCost : -99;
+            }
+            if (!isUnit(card)) {
+                const w = super.weightCard(card, max, data);
+                return Math.min(6, w * 0.2) - t.cardCost;
+            }
+            const isSpy = card.abilities.includes("spy");
+            const row = card.row === "agile" ? this.determineAgileRow(card) : board.getRow(card, card.row, this.player);
+            if (!row) return -99;
+            const gain = this.duelGain(card, row);
+            const build = isSpy ? 0 : this.rowDelta(card, row) * t.build;
+            const cost = t.cardCost + t.powerCost * card.basePower - (isSpy ? t.spy : 0);
+            return gain + build - cost;
+        }
+
+        async startTurn(player, runId = game.runId) {
+            if (!game.pokerMode || !board.pokerMode()) return super.startTurn(player, runId);
+            if (!game.isCurrentRun(runId) || game.currPlayer !== player) return;
+            const t = this.tune();
+            const opp = player.opponent();
+            if (opp.passed && player.winning) { await player.passRound(runId); return; }
+            const max = this.getMaximums(), data = this.getBoardData();
+            let best = null;
+            for (const card of player.hand.cards) {
+                let s;
+                try { s = this.optionScore(card, max, data); } catch (e) { s = -50; }
+                if (!best || s > best.s || (s === best.s && gameRandom() < 0.5)) best = { card, s };
+            }
+            let threshold = player.winning ? t.winningPass + (opp.passed ? 0 : t.holdLead) : t.losingPass;
+            // Last life: never give a round away while there is still a useful play.
+            if (player.health === 1) threshold = Math.min(threshold, -5);
+            if (!best || best.s <= threshold) { await player.passRound(runId); return; }
+            await this.playCard(best.card, max, data);
+        }
+
         // Pass only when the row duels are won; never while behind on rows.
         weightPass() {
             if (!game.pokerMode || !board.pokerMode()) return super.weightPass();
