@@ -7,7 +7,7 @@
 
     window.POKER_CONFIG = Object.freeze({
         mode: "poker",
-        flushRule: "unique_power",   // "unique_power" | "category"
+        flushRule: "category",       // "unique_power" | "category"
         exactRowSize: 5,
         bonuses: Object.freeze({
             POKER: 18,
@@ -26,7 +26,7 @@
             POKER: "SAME-FACTION RUN",
             QUADS: "4 OF A KIND",
             FULL_HOUSE: "FULL HOUSE",
-            FLUSH: "5 DIFFERENT POWERS",
+            FLUSH: "5 FROM ONE FACTION",
             STRAIGHT: "5 IN A ROW",
             TRIPS: "3 OF A KIND",
             TWO_PAIR: "TWO PAIRS",
@@ -38,7 +38,7 @@
             POKER: "Five powers in a row, all from the same faction.",
             QUADS: "Four cards with the same power.",
             FULL_HOUSE: "Three cards with the same power plus a pair.",
-            FLUSH: "Five different powers that are not in a row.",
+            FLUSH: "Five cards from the same faction (any powers).",
             STRAIGHT: "Five powers in a row, for example 2-3-4-5-6.",
             TRIPS: "Three cards with the same power.",
             TWO_PAIR: "Two different pairs, for example 6-6-3-3-9.",
