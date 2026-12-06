@@ -44,7 +44,7 @@
             '<table><thead><tr><th>Combo</th><th>How to make it</th><th>Bonus</th></tr></thead><tbody>';
         for (const key of keys) {
             if (bonuses[key] === undefined) continue;
-            html += '<tr><td>' + (labels[key] || key) + '</td><td>' +
+            html += '<tr data-rank="' + key + '"><td>' + (labels[key] || key) + '</td><td>' +
                 (descriptions[key] || fallbackDescriptions[key] || "") +
                 '</td><td>+' + bonuses[key] + '</td></tr>';
         }
@@ -81,6 +81,7 @@
         if (existing) existing.remove();
         const el = document.createElement("div");
         el.className = "poker-hand-announce";
+        el.dataset.rank = hand.handRank;
         el.textContent = hand.label + " +" + hand.bonus;
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 1900);
@@ -254,6 +255,7 @@
         game.reset();
         player_me = new Player(0, "Player 1", meDeck);
         player_op = new Player(1, "Player 2", opDeck);
+        if (typeof ControllerPokerAI === "function") player_op.controller = new ControllerPokerAI(player_op);
         game.startGame();
         return true;
     }
