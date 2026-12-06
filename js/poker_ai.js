@@ -22,7 +22,7 @@
         try {
             const rowCards = row.cards;
             const ownNow = rowCards.filter(c =>
-                c.holder === player || c.owner === player);
+                (c.owner || c.holder) === player);
             const hasIntruder = rowCards.length !== ownNow.length;
 
             // 1) Delta bonusu dla własnego rzędu
@@ -32,7 +32,7 @@
                     : 0;
                 const simCards = rowCards.concat([card]);
                 const ownSim = simCards.filter(c =>
-                    c.holder === player || c.owner === player);
+                    (c.owner || c.holder) === player);
                 const hasIntruderSim = simCards.length !== ownSim.length;
                 const afterBonus = (!hasIntruderSim &&
                     simCards.length === config.exactRowSize)
