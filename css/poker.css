@@ -1,0 +1,258 @@
+/* ======================== Gwint-Poker: styles ======================== */
+
+/* Poker row badge (shown next to row-score) */
+.poker-row-badge {
+  display: inline-block;
+  min-width: 6.5vw;
+  max-width: 26vw;
+  height: auto;
+  line-height: 1.15;
+  padding: 0.35vw 0.7vw;
+  text-align: center;
+  font-size: clamp(8px, 0.95vw, 15px);
+  font-weight: 700;
+  border-radius: 0.4vw;
+  margin-left: 0.5vw;
+  align-self: center;
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Incomplete row (0-4 cards) */
+.poker-row-badge.is-partial {
+  background: rgba(255, 255, 255, 0.08);
+  color: #888;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* Full row with a poker hand */
+.poker-row-badge.is-full {
+  background: linear-gradient(135deg, #ffd700, #ff8c00);
+  color: #000;
+  box-shadow: 0 0 0.4vw rgba(255, 215, 0, 0.7);
+  animation: pokerPulse 1.5s ease-in-out infinite;
+}
+
+/* Full row without a hand */
+.poker-row-badge.is-none {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ccc;
+}
+
+/* Overloaded row (6+ cards) */
+.poker-row-badge.is-overflow {
+  background: #4a1a1a;
+  color: #ff6b6b;
+  border: 1px solid #ff6b6b;
+}
+
+/* Blocked row (enemy spy / intruder) */
+.poker-row-badge.is-blocked {
+  background: #4a3a1a;
+  color: #f4a460;
+  border: 1px solid #f4a460;
+}
+
+@keyframes pokerPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.03); }
+}
+
+/* Poker cheat sheet */
+.poker-cheatsheet {
+  position: fixed;
+  top: 12vw;
+  right: 1vw;
+  width: 26vw;
+  max-height: 70vh;
+  background: rgba(10, 12, 10, 0.95);
+  border: 2px solid #ffd700;
+  border-radius: 0.6vw;
+  padding: 1.2vw;
+  z-index: 1000;
+  font-family: 'Cinzel', serif;
+  color: #e0e0e0;
+  overflow-y: auto;
+  box-shadow: 0 0 1vw rgba(255, 215, 0, 0.4);
+}
+
+.poker-cheatsheet[hidden] {
+  display: none;
+}
+
+.poker-cheatsheet header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8vw;
+  margin-bottom: 0.8vw;
+  border-bottom: 1px solid #ffd700;
+  padding-bottom: 0.4vw;
+}
+
+.poker-cheatsheet h2 {
+  margin: 0;
+  font-size: 1.4vw;
+  color: #ffd700;
+  text-align: center;
+  flex: 1;
+}
+
+.poker-cheatsheet-close {
+  background: none;
+  border: none;
+  color: #ffd700;
+  font-size: 1.4vw;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.poker-cheatsheet-close:hover {
+  color: #fff3b0;
+}
+
+.poker-cheatsheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1vw;
+}
+
+.poker-cheatsheet th {
+  color: #ffd700;
+  font-weight: 700;
+}
+
+.poker-cheatsheet th, .poker-cheatsheet td {
+  padding: 0.4vw;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+}
+
+.poker-cheatsheet-intro {
+  margin: 0 0 0.8vw;
+  font-size: 0.95vw;
+  line-height: 1.4;
+  color: #ddd;
+}
+
+.poker-cheatsheet-example {
+  margin: 0.8vw 0 0;
+  font-size: 0.85vw;
+  line-height: 1.4;
+  color: #ffd700;
+}
+
+.poker-cheatsheet-note {
+  margin: 0.8vw 0 0;
+  font-size: 0.85vw;
+  line-height: 1.35;
+  color: #aaa;
+}
+
+/* Cheat sheet toggle button */
+.poker-help-btn {
+  position: fixed;
+  top: 8vw;
+  right: 1vw;
+  width: 3vw;
+  height: 3vw;
+  background: rgba(255, 215, 0, 0.15);
+  border: 1px solid #ffd700;
+  border-radius: 50%;
+  color: #ffd700;
+  font-size: 1.6vw;
+  font-weight: 700;
+  text-align: center;
+  line-height: 3vw;
+  cursor: pointer;
+  z-index: 950;
+  user-select: none;
+}
+
+.poker-help-btn:hover {
+  background: rgba(255, 215, 0, 0.3);
+}
+
+/* Combo announcement animation */
+.poker-hand-announce {
+  position: fixed;
+  top: 25vw;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Cinzel', serif;
+  font-size: 3vw;
+  font-weight: 800;
+  color: #ffd700;
+  text-shadow: 0 0 0.6vw rgba(0, 0, 0, 0.8), 0 0 1.2vw rgba(255, 215, 0, 0.6);
+  z-index: 2000;
+  pointer-events: none;
+  animation: pokerAnnounce 1.8s ease-in-out forwards;
+}
+
+@keyframes pokerAnnounce {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  20% { opacity: 1; transform: translateX(-50%) scale(1.1); }
+  80% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) scale(0.8); }
+}
+
+/* Small screens: keep the rules readable instead of shrinking them with vw. */
+@media (max-width: 900px) {
+  .poker-cheatsheet {
+    top: 12vh;
+    right: 4vw;
+    width: min(92vw, 430px);
+    max-height: 72vh;
+    padding: 14px;
+    border-radius: 8px;
+  }
+
+  .poker-cheatsheet h2 {
+    font-size: 18px;
+  }
+
+  .poker-cheatsheet-intro {
+    font-size: 13px;
+  }
+
+  .poker-cheatsheet table {
+    font-size: 12px;
+  }
+
+  .poker-cheatsheet th,
+  .poker-cheatsheet td {
+    padding: 6px;
+  }
+
+  .poker-cheatsheet-example,
+  .poker-cheatsheet-note {
+    font-size: 12px;
+  }
+
+  .poker-help-btn {
+    top: 8vh;
+    right: 4vw;
+    width: 42px;
+    height: 42px;
+    font-size: 22px;
+    line-height: 42px;
+  }
+
+  .poker-row-badge {
+    min-width: 0;
+    max-width: 32vw;
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+
+  .poker-hand-announce {
+    top: 25vh;
+    font-size: 28px;
+  }
+}
