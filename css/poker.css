@@ -63,121 +63,121 @@
 }
 
 /* Poker cheat sheet */
-.poker-cheatsheet {
+.poker-help-btn {
   position: fixed;
-  top: 12vw;
-  right: 1vw;
-  width: 26vw;
-  max-height: 70vh;
-  background: rgba(10, 12, 10, 0.95);
-  border: 2px solid #ffd700;
-  border-radius: 0.6vw;
-  padding: 1.2vw;
-  z-index: 1000;
-  font-family: 'Cinzel', serif;
-  color: #e0e0e0;
-  overflow-y: auto;
-  box-shadow: 0 0 1vw rgba(255, 215, 0, 0.4);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(36px, 3.2vw, 48px);
+  height: clamp(36px, 3.2vw, 48px);
+  padding: 0;
+  border: 2px solid #d4af37;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #4a3716, #14100a 72%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), inset 0 0 8px rgba(212, 175, 55, 0.25);
+  color: #ffd75e;
+  font: 800 clamp(20px, 2vw, 30px)/1 Georgia, 'Times New Roman', serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.poker-cheatsheet[hidden] {
-  display: none;
+.poker-help-btn:hover,
+.poker-help-btn.is-open {
+  transform: scale(1.08);
+  box-shadow: 0 0 14px rgba(255, 215, 94, 0.6), inset 0 0 8px rgba(212, 175, 55, 0.4);
 }
+
+.poker-help-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.poker-cheatsheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.poker-cheatsheet-backdrop[hidden] { display: none; }
+
+.poker-cheatsheet {
+  position: fixed;
+  z-index: 970;
+  box-sizing: border-box;
+  width: min(380px, 34vw);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  background: linear-gradient(180deg, rgba(34, 25, 14, 0.97), rgba(10, 8, 5, 0.97));
+  border: 1px solid #d4af37;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+  color: #e8dcc0;
+  font: 600 15px/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+
+.poker-cheatsheet[hidden] { display: none; }
 
 .poker-cheatsheet header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.8vw;
-  margin-bottom: 0.8vw;
-  border-bottom: 1px solid #ffd700;
-  padding-bottom: 0.4vw;
+  justify-content: space-between;
+  margin-bottom: 6px;
 }
 
 .poker-cheatsheet h2 {
   margin: 0;
-  font-size: 1.4vw;
-  color: #ffd700;
-  text-align: center;
-  flex: 1;
+  color: #ffd75e;
+  font-size: 19px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .poker-cheatsheet-close {
-  background: none;
-  border: none;
-  color: #ffd700;
-  font-size: 1.4vw;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: #d4af37;
+  font-size: 20px;
   line-height: 1;
+  cursor: pointer;
 }
 
-.poker-cheatsheet-close:hover {
-  color: #fff3b0;
-}
-
-.poker-cheatsheet table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 1vw;
-}
-
-.poker-cheatsheet th {
-  color: #ffd700;
-  font-weight: 700;
-}
-
-.poker-cheatsheet th, .poker-cheatsheet td {
-  padding: 0.4vw;
-  text-align: left;
-  border-bottom: 1px solid rgba(255, 215, 0, 0.2);
-}
+.poker-cheatsheet-close:hover { color: #fff3b0; }
 
 .poker-cheatsheet-intro {
-  margin: 0 0 0.8vw;
-  font-size: 0.95vw;
-  line-height: 1.4;
-  color: #ddd;
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #d8ccb0;
 }
 
-.poker-cheatsheet-example {
-  margin: 0.8vw 0 0;
-  font-size: 0.85vw;
-  line-height: 1.4;
-  color: #ffd700;
+.poker-combo {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.16);
 }
 
-.poker-cheatsheet-note {
-  margin: 0.8vw 0 0;
-  font-size: 0.85vw;
-  line-height: 1.35;
-  color: #aaa;
+.poker-combo-name { font-weight: 800; letter-spacing: 0.03em; }
+.poker-combo-rank { color: #ffd75e; font-weight: 800; }
+.poker-combo-desc { grid-column: 1 / -1; font-size: 13px; font-weight: 500; color: #cfc3a6; }
+
+.poker-cheatsheet-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #cfc3a6;
 }
 
-/* Cheat sheet toggle button */
-.poker-help-btn {
-  position: fixed;
-  top: 8vw;
-  right: 1vw;
-  width: 3vw;
-  height: 3vw;
-  background: rgba(255, 215, 0, 0.15);
-  border: 1px solid #ffd700;
-  border-radius: 50%;
-  color: #ffd700;
-  font-size: 1.6vw;
-  font-weight: 700;
-  text-align: center;
-  line-height: 3vw;
-  cursor: pointer;
-  z-index: 950;
-  user-select: none;
-}
-
-.poker-help-btn:hover {
-  background: rgba(255, 215, 0, 0.3);
-}
+.poker-cheatsheet-notes li + li { margin-top: 3px; }
 
 /* Combo announcement animation */
 .poker-hand-announce {
@@ -203,46 +203,20 @@
 }
 
 /* Small screens: keep the rules readable instead of shrinking them with vw. */
-@media (max-width: 900px) {
+@media (max-width: 900px), (pointer: coarse) {
+  .poker-help-btn { width: 42px; height: 42px; font-size: 24px; }
+
   .poker-cheatsheet {
-    top: 12vh;
-    right: 4vw;
-    width: min(92vw, 430px);
-    max-height: 72vh;
-    padding: 14px;
-    border-radius: 8px;
+    top: 50%;
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    width: min(440px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    font-size: 16px;
   }
 
-  .poker-cheatsheet h2 {
-    font-size: 18px;
-  }
-
-  .poker-cheatsheet-intro {
-    font-size: 13px;
-  }
-
-  .poker-cheatsheet table {
-    font-size: 12px;
-  }
-
-  .poker-cheatsheet th,
-  .poker-cheatsheet td {
-    padding: 6px;
-  }
-
-  .poker-cheatsheet-example,
-  .poker-cheatsheet-note {
-    font-size: 12px;
-  }
-
-  .poker-help-btn {
-    top: 8vh;
-    right: 4vw;
-    width: 42px;
-    height: 42px;
-    font-size: 22px;
-    line-height: 42px;
-  }
+  .poker-combo { padding: 7px 0; }
 
   .poker-row-badge {
     min-width: 0;
@@ -284,10 +258,12 @@
   color: var(--pk-POKER);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-POKER);
 }
-.poker-cheatsheet tr[data-rank="POKER"] td:first-child {
+.poker-combo[data-rank="POKER"] .poker-combo-name {
   color: var(--pk-POKER);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-POKER);
+}
+.poker-combo[data-rank="POKER"] {
+  border-left: 4px solid var(--pk-POKER);
+  padding-left: 8px;
 }
 [data-poker-rank="QUADS"] {
   outline: 0.18vw solid var(--pk-QUADS);
@@ -304,10 +280,12 @@
   color: var(--pk-QUADS);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-QUADS);
 }
-.poker-cheatsheet tr[data-rank="QUADS"] td:first-child {
+.poker-combo[data-rank="QUADS"] .poker-combo-name {
   color: var(--pk-QUADS);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-QUADS);
+}
+.poker-combo[data-rank="QUADS"] {
+  border-left: 4px solid var(--pk-QUADS);
+  padding-left: 8px;
 }
 [data-poker-rank="FULL_HOUSE"] {
   outline: 0.18vw solid var(--pk-FULL_HOUSE);
@@ -324,10 +302,12 @@
   color: var(--pk-FULL_HOUSE);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-FULL_HOUSE);
 }
-.poker-cheatsheet tr[data-rank="FULL_HOUSE"] td:first-child {
+.poker-combo[data-rank="FULL_HOUSE"] .poker-combo-name {
   color: var(--pk-FULL_HOUSE);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-FULL_HOUSE);
+}
+.poker-combo[data-rank="FULL_HOUSE"] {
+  border-left: 4px solid var(--pk-FULL_HOUSE);
+  padding-left: 8px;
 }
 [data-poker-rank="FLUSH"] {
   outline: 0.18vw solid var(--pk-FLUSH);
@@ -344,10 +324,12 @@
   color: var(--pk-FLUSH);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-FLUSH);
 }
-.poker-cheatsheet tr[data-rank="FLUSH"] td:first-child {
+.poker-combo[data-rank="FLUSH"] .poker-combo-name {
   color: var(--pk-FLUSH);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-FLUSH);
+}
+.poker-combo[data-rank="FLUSH"] {
+  border-left: 4px solid var(--pk-FLUSH);
+  padding-left: 8px;
 }
 [data-poker-rank="STRAIGHT"] {
   outline: 0.18vw solid var(--pk-STRAIGHT);
@@ -364,10 +346,12 @@
   color: var(--pk-STRAIGHT);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-STRAIGHT);
 }
-.poker-cheatsheet tr[data-rank="STRAIGHT"] td:first-child {
+.poker-combo[data-rank="STRAIGHT"] .poker-combo-name {
   color: var(--pk-STRAIGHT);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-STRAIGHT);
+}
+.poker-combo[data-rank="STRAIGHT"] {
+  border-left: 4px solid var(--pk-STRAIGHT);
+  padding-left: 8px;
 }
 [data-poker-rank="TRIPS"] {
   outline: 0.18vw solid var(--pk-TRIPS);
@@ -384,10 +368,12 @@
   color: var(--pk-TRIPS);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-TRIPS);
 }
-.poker-cheatsheet tr[data-rank="TRIPS"] td:first-child {
+.poker-combo[data-rank="TRIPS"] .poker-combo-name {
   color: var(--pk-TRIPS);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-TRIPS);
+}
+.poker-combo[data-rank="TRIPS"] {
+  border-left: 4px solid var(--pk-TRIPS);
+  padding-left: 8px;
 }
 [data-poker-rank="TWO_PAIR"] {
   outline: 0.18vw solid var(--pk-TWO_PAIR);
@@ -404,10 +390,12 @@
   color: var(--pk-TWO_PAIR);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-TWO_PAIR);
 }
-.poker-cheatsheet tr[data-rank="TWO_PAIR"] td:first-child {
+.poker-combo[data-rank="TWO_PAIR"] .poker-combo-name {
   color: var(--pk-TWO_PAIR);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-TWO_PAIR);
+}
+.poker-combo[data-rank="TWO_PAIR"] {
+  border-left: 4px solid var(--pk-TWO_PAIR);
+  padding-left: 8px;
 }
 [data-poker-rank="PAIR"] {
   outline: 0.18vw solid var(--pk-PAIR);
@@ -424,10 +412,12 @@
   color: var(--pk-PAIR);
   text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-PAIR);
 }
-.poker-cheatsheet tr[data-rank="PAIR"] td:first-child {
+.poker-combo[data-rank="PAIR"] .poker-combo-name {
   color: var(--pk-PAIR);
-  font-weight: 800;
-  border-left: 0.3em solid var(--pk-PAIR);
+}
+.poker-combo[data-rank="PAIR"] {
+  border-left: 4px solid var(--pk-PAIR);
+  padding-left: 8px;
 }
 
 /* Showdown: result of each row duel, shown next to the combo badge. */
