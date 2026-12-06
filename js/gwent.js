@@ -1399,12 +1399,11 @@ class Row extends CardContainer {
 			if (ownCards.length === pokerConfig.exactRowSize) {
 				try {
 					pokerState.hand = evaluateRow(ownCards, pokerConfig);
-					let bonus = Number(pokerState.hand?.bonus) || 0;
-					if (pokerState.spies > 0) {
-						bonus = Math.floor(bonus / 2);
-						pokerState.hand = Object.assign({}, pokerState.hand, { bonus, halved: true });
-					}
-					total += bonus;
+					// Showdown scoring: the hand decides the row duel, it adds no power.
+					if (pokerState.spies > 0)
+						pokerState.hand = Object.assign({}, pokerState.hand, { halved: true });
+					if (pokerConfig.scoring !== "showdown")
+						total += Number(pokerState.hand?.bonus) || 0;
 				} catch (e) {
 					pokerState.hand = null;
 				}
@@ -1452,9 +1451,9 @@ class Row extends CardContainer {
 			} else {
 				badge.classList.add("is-full");
 				badge.dataset.rank = pokerState.hand.handRank;
-				badge.textContent = `${pokerState.hand.label} +${pokerState.hand.bonus}` + (pokerState.hand.halved ? " (½ spy)" : "");
+				badge.textContent = pokerState.hand.label + (pokerState.hand.halved ? " (spy -1)" : "");
 				badge.title = (config.descriptions?.[pokerState.hand.handRank] || "") +
-					(pokerState.hand.halved ? " An enemy spy in this row halves the bonus." : "");
+					(pokerState.hand.halved ? " An enemy spy in this row lowers the hand by one step." : "");
 			}
 		} else {
 			badge.classList.add("is-partial");
@@ -1816,9 +1815,36 @@ class Board {
 	
 	// Updates which player currently is in the lead
 	updateLeader() {
-		let dif = player_me.total - player_op.total;
+		const dif = this.pokerMode() ? this.pokerDif() : player_me.total - player_op.total;
 		player_me.setWinning(dif > 0);
 		player_op.setWinning(dif < 0);
+	}
+
+	pokerMode() {
+		return !!(game.pokerMode && typeof pokerRowStrength === "function" && player_me && player_op && this.row.length === 6);
+	}
+
+	// Poker showdown: row k of mine duels the opposite row. Returns row results
+	// from my point of view (1 win, 0 tie, -1 loss).
+	pokerDuels() {
+		return [0, 1, 2].map(k => {
+			const mine = this.row[3 + k], theirs = this.row[2 - k];
+			const a = pokerRowStrength(mine.cards, player_me), b = pokerRowStrength(theirs.cards, player_op);
+			return { me: mine, op: theirs, a, b, result: (mine.cards.length || theirs.cards.length) ? pokerCompare(a, b) : 0 };
+		});
+	}
+
+	// Positive when I am ahead: rows won first, total power only breaks a tie.
+	pokerDif() {
+		const duels = this.pokerDuels();
+		duels.forEach(d => {
+			const mark = d.result > 0 ? "win" : d.result < 0 ? "lose" : "tie";
+			const other = d.result > 0 ? "lose" : d.result < 0 ? "win" : "tie";
+			if (d.me.elem_parent) d.me.elem_parent.dataset.pokerDuel = mark;
+			if (d.op.elem_parent) d.op.elem_parent.dataset.pokerDuel = other;
+		});
+		const wins = duels.reduce((n, d) => n + d.result, 0);
+		return wins !== 0 ? wins * 1000 : player_me.total - player_op.total;
 	}
 
 	async clearRound()
@@ -2259,7 +2285,7 @@ class Game {
 	// Ends the round and may end the game. Determines final scores and the round winner.
 	async endRound(runId = this.runId) {
 		if (!this.isCurrentRun(runId)) return;
-		let dif = player_me.total - player_op.total;
+		let dif = board.pokerMode() ? board.pokerDif() : player_me.total - player_op.total;
 		if (dif === 0) {
 			const winsTiesMe = factions[player_me.deck.faction]?.winsTies === true;
 			const winsTiesOp = factions[player_op.deck.faction]?.winsTies === true;
