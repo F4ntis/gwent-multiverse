@@ -55,7 +55,8 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link rel="icon" type="image/png" href="icona.png">
 	<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
-	<link rel="stylesheet" type="text/css" href="style.css?v=20261205c" />
+	<link rel="stylesheet" type="text/css" href="style.css?v=20261206d" />
+	<link rel="stylesheet" type="text/css" href="css/poker.css?v=20261206d" />
 </head>
 
 <body class="menu-open start-open">
@@ -364,6 +365,20 @@
 					<span class="mode-cta">Start Draft</span>
 				</button>
 			</div>
+			<!-- Poker Mode -->
+			<div class="mode-group">
+				<button id="mode-poker" class="mode-card" type="button">
+					<div class="mode-art mode-art-shields" aria-hidden="true">
+						<img class="art-slot" src="img/icons/card_row_close.png" alt="" />
+						<img class="art-slot" src="img/icons/card_row_ranged.png" alt="" />
+						<img class="art-slot" src="img/icons/card_row_siege.png" alt="" />
+					</div>
+					<span class="mode-badge">Row Combos</span>
+					<span class="mode-title">Poker Mode</span>
+					<span class="mode-desc">Jump straight in with a mixed deck built from cards across every collection. Fill a row with 5 cards to earn combo bonuses like pairs, runs and full houses.</span>
+					<span class="mode-cta">Start Random Game</span>
+				</button>
+			</div>
 		</div>
 	</div>
 </section>
@@ -633,20 +648,67 @@
 	<p>Popular search terms: gwint online, gwent online, gwent multiverse, gwint multiverse, gwint karciana, gwent card game, play gwent online, zagraj w gwinta, darmowy gwint, the witcher 3 gwent, cyberpunk 2077 card game, night city card game, multiverse draft, gwint draft, gwent draft, free card game, gra karciana online.</p>
 </section>
 
-<script type="text/javascript" src="js/common.js?v=20261205c"></script>
-<script type="text/javascript" src="js/cards.js?v=20261205c"></script>
-<script type="text/javascript" src="js/decks.js?v=20261205c"></script>
-<script type="text/javascript" src="js/abilities.js?v=20261205c"></script>
-<script type="text/javascript" src="js/factions.js?v=20261205c"></script>
-<script type="text/javascript" src="js/cyberpunk.js?v=20261205c"></script>
-<script type="text/javascript" src="js/nightcity_rules.js?v=20261205c"></script>
-<script type="text/javascript" src="js/nightcity_data.js?v=20261205c"></script>
-<script type="text/javascript" src="js/nightcity.js?v=20261205c"></script>
-<script type="text/javascript" src="js/starwars_data.js?v=20261205c"></script>
-<script type="text/javascript" src="js/starwars.js?v=20261205c"></script>
-<script type="text/javascript" src="js/draft_pools.js?v=20261205c"></script>
-<script type="text/javascript" src="js/gwent.js?v=20261205c"></script>
+<script type="text/javascript" src="js/common.js?v=20261206d"></script>
+<script type="text/javascript" src="js/cards.js?v=20261206d"></script>
+<script type="text/javascript" src="js/decks.js?v=20261206d"></script>
+<script type="text/javascript" src="js/abilities.js?v=20261206d"></script>
+<script type="text/javascript" src="js/factions.js?v=20261206d"></script>
+<script type="text/javascript" src="js/cyberpunk.js?v=20261206d"></script>
+<script type="text/javascript" src="js/nightcity_rules.js?v=20261206d"></script>
+<script type="text/javascript" src="js/nightcity_data.js?v=20261206d"></script>
+<script type="text/javascript" src="js/nightcity.js?v=20261206d"></script>
+<script type="text/javascript" src="js/starwars_data.js?v=20261206d"></script>
+<script type="text/javascript" src="js/starwars.js?v=20261206d"></script>
+<script type="text/javascript" src="js/draft_pools.js?v=20261206d"></script>
+<script type="text/javascript" src="js/poker_config.js?v=20261206d"></script>
+<script type="text/javascript" src="js/poker_rules.js?v=20261206d"></script>
+<script type="text/javascript" src="js/poker_ai.js?v=20261206d"></script>
+<script type="text/javascript" src="js/poker_ui.js?v=20261206d"></script>
+<script type="text/javascript" src="js/gwent.js?v=20261206d"></script>
+
+<script type="text/javascript">
+// Poker mode menu wiring.
+document.addEventListener('DOMContentLoaded', function () {
+    var pokerBtn = document.getElementById('mode-poker');
+    var classicBtn = document.getElementById('mode-classic');
+
+    if (classicBtn) {
+        classicBtn.addEventListener('click', function () {
+            if (typeof window.deactivatePokerMode === 'function') window.deactivatePokerMode();
+            else {
+                try { localStorage.setItem('gm_mode', 'classic'); } catch (e) {}
+                if (typeof game !== 'undefined') game.pokerMode = false;
+            }
+        }, { capture: true });
+    }
+
+    var draftBtn = document.getElementById('mode-draft');
+    if (draftBtn) {
+        draftBtn.addEventListener('click', function () {
+            if (typeof window.deactivatePokerMode === 'function') window.deactivatePokerMode();
+        }, { capture: true });
+    }
+
+    if (!pokerBtn) return;
+    pokerBtn.addEventListener('click', function () {
+        // Poker mode has no deck selection: start at once with random decks.
+        if (typeof window.startPokerGame === 'function' && window.startPokerGame()) {
+            return;
+        }
+        // Fallback for an older poker_ui.js: enter poker and show faction
+        // selection instead of leaving the menu button inert.
+        if (typeof window.activatePokerMode === 'function') window.activatePokerMode();
+        else {
+            try { localStorage.setItem('gm_mode', 'poker'); } catch (e) {}
+            if (typeof game !== 'undefined') game.pokerMode = true;
+        }
+        var ss = document.getElementById('start-screen');
+        if (ss) ss.classList.add('hide');
+        var fs = document.getElementById('faction-select-screen');
+        if (fs) fs.classList.remove('hide');
+    });
+});
+</script>
 </body>
 
 </html>
-
