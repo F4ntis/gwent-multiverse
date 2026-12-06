@@ -114,6 +114,8 @@ var ability_dict = {
 			await board.toGrave(card, card.holder.hand);
 		},
 		placed: async (card) => {
+			if (game.pokerMode && typeof window.pokerScorchSide === "function")
+				return await window.pokerScorchSide(card.holder.opponent());
 			// Global Scorch: strongest ordinary unit(s) anywhere on the board.
 			// The source card is excluded without mutating row order, and all
 			// ties are destroyed. Effective power is recalculated because this
