@@ -7,7 +7,7 @@ const DURATION_CARD_PLACEMENT = 1000;
 const DUR_FADE_STEP = 10;
 
 // Bumped whenever local artwork/CSS/JS changes so Brave cannot serve stale files.
-const GC_ASSET_VERSION = "20261204a";
+const GC_ASSET_VERSION = "20261206d";
 
 const CLICK_EVENT_SFX = () => AudioManager.playSFX('ui_card');
 
@@ -70,17 +70,27 @@ class ControllerAI {
 	
 	// Collects data about card with the hightest power on the board
 	getMaximums(){
-		let rmax = board.row.map(r =>  ({row: r, cards: r.cards.filter(c => c.isUnit()).reduce( (a,c) => 
-			(!a.length|| a[0].power < c.power) ? [c] : a[0].power === c.power ? a.concat([c]) : a
-		, []) }) );
+		let rmax = board.row.map(r => {
+			const powerOf = c => r.calcCardScore(c);
+			return {
+				row: r,
+				cards: r.cards.filter(c => c.isUnit()).reduce( (a, c) => {
+					if (!a.length) return [c];
+					const current = powerOf(a[0]);
+					const next = powerOf(c);
+					return next > current ? [c] : next === current ? a.concat([c]) : a;
+				}, [])
+			};
+		});
+		const rowMax = r => r.cards.length ? Math.max(...r.cards.map(c => r.row.calcCardScore(c))) : 0;
 		
-		let max = rmax.filter((r,i) => r.cards.length && i < 3).reduce((a,r) => Math.max(a, r.cards[0].power), 0);
-		let max_me = rmax.filter((r,i) => i < 3 && r.cards.length && r.cards[0].power === max).reduce((a,r) => 
+		let max = rmax.filter((r,i) => r.cards.length && i < 3).reduce((a,r) => Math.max(a, rowMax(r)), 0);
+		let max_me = rmax.filter((r,i) => i < 3 && r.cards.length && rowMax(r) === max).reduce((a,r) => 
 			a.concat(r.cards.map(c => ({row:r, card:c})))
 		, []);
 		
-		max = rmax.filter((r,i) => r.cards.length && i > 2).reduce((a,r) => Math.max(a, r.cards[0].power), 0);
-		let max_op = rmax.filter((r,i) => i > 2 && r.cards.length && r.cards[0].power === max).reduce((a,r) => 
+		max = rmax.filter((r,i) => r.cards.length && i > 2).reduce((a,r) => Math.max(a, rowMax(r)), 0);
+		let max_op = rmax.filter((r,i) => i > 2 && r.cards.length && rowMax(r) === max).reduce((a,r) => 
 			a.concat(r.cards.map(c => ({row:r, card:c})))
 		, []);
 		
@@ -373,10 +383,12 @@ class ControllerAI {
 	// Assigns a weight for how likely the controller will use a scorch-row card
 	weightScorchRow(card, max, row_name) {
 		let index = 3 + (row_name==="close" ? 0 : row_name==="ranged" ? 1 : 2);
-		if (board.row[index].total < 10)
+		const row = board.row[index];
+		// Fresh effective total: row.total is stale while the triggering card is
+		// still being placed, and raw card.power ignores weather/Morale/buffs.
+		if (row.calcScore() < 10)
 			return 0;
-		let score = max.rmax[index].cards.reduce((a,c) => a + c.power, 0);
-		return score;
+		return row.maxUnits().reduce((a, c) => a + row.calcCardScore(c), 0);
 	}
 	
 	// Calculates a weight for how likely the conroller will use horn on this row
@@ -398,7 +410,11 @@ class ControllerAI {
 		if (!card.isSpecial())
 			dif[0] -= row.calcCardScore(card);
 		row.updateState(card, false);
-		return dif[1] - dif[0];
+		let delta = dif[1] - dif[0];
+		if (typeof pokerWeightDelta === "function") {
+			try { delta += Number(pokerWeightDelta(card, row, this.player)) || 0; } catch (e) { /* ignore */ }
+		}
+		return delta;
 	}
 	
 	// Calculates the weight for playing a weather card
@@ -487,8 +503,12 @@ class ControllerAI {
 		
 		if (card.abilities) {
 			if (card.abilities.includes("scorch") || card.abilities.includes("cyber_scorch")) {
-				let power_op = max.op.length ? max.op[0].card.power : 0;
-				let power_me = max.me.length ? max.me[0].card.power : 0;
+				// Effective power, not stale card.power: weather/Morale/Bond/buffs
+				// change what Scorch actually destroys.
+				const scorchPowerOf = c => typeof scorchPower === "function"
+					? scorchPower(c) : (Number(c && c.power) || 0);
+				let power_op = max.op.length ? scorchPowerOf(max.op[0].card) : 0;
+				let power_me = max.me.length ? scorchPowerOf(max.me[0].card) : 0;
 				let total_op = power_op * max.op.length;
 				let total_me = power_me * max.me.length;
 				return power_me > power_op ? 0 : power_me < power_op ? total_op : Math.max(0, total_op - total_me);
@@ -512,6 +532,10 @@ class ControllerAI {
 		else
 			row = board.getRow(card, card.row === "agile" ? "close" : card.row, this.player);
 		let score = row.calcCardScore(card);
+		// Poker mode: include combo delta for normal unit placements.
+		if (typeof pokerWeightDelta === "function" && !card.isSpecial() && card.row !== "weather" && !card.abilities.includes("scorch") && !card.abilities.includes("cyber_scorch")) {
+			try { score += Number(pokerWeightDelta(card, row, this.player)) || 0; } catch (e) { /* ignore */ }
+		}
 		switch(card.abilities[card.abilities.length -1])
 		{
 			case "bond": 
@@ -533,7 +557,13 @@ class ControllerAI {
 			case "avenger": case "avenger_kambi":
 				return score + ability_dict[card.abilities[card.abilities.length -1]].weight();
 		}
-		
+
+		// Poker mode can strongly discourage overflowing a full row. Keep a tiny
+		// positive weight for a card that still has power so the AI never runs out
+		// of legal plays and passes its turn by accident.
+		if (game.pokerMode && score <= 0 && row.calcCardScore(card) > 0)
+			score = 0.1;
+
 		return score;
 	}
 	
@@ -983,6 +1013,7 @@ class CardContainer {
 			while(this.elem.firstChild)
 				this.elem.removeChild(this.elem.firstChild);
 		this.cards = [];
+		this._lastPokerRank = null;
 	}
 	
 }
@@ -1350,12 +1381,87 @@ class Row extends CardContainer {
 		for (let card of this.cards) {
 			total += this.cardScore(card);
 		}
+		// Poker mode: row bonus is applied to row total (not to individual card power).
+		const pokerState = { active: false, hand: null, count: this.cards.length, ownCount: 0, blocked: false, overflow: false };
+		const pokerConfig = (typeof POKER_CONFIG !== "undefined") ? POKER_CONFIG : null;
+		if (game.pokerMode && pokerConfig && typeof evaluateRow === "function") {
+			pokerState.active = true;
+			const player = this.elem_parent.parentElement.id === "field-op" ? player_op : player_me;
+			const rowCards = this.cards;
+			const ownCards = rowCards.filter(c => c && (c.holder === player || c.owner === player));
+			pokerState.ownCount = ownCards.length;
+			pokerState.count = rowCards.length;
+			pokerState.blocked = rowCards.length !== ownCards.length;
+			pokerState.overflow = rowCards.length > pokerConfig.exactRowSize;
+			if (!pokerState.blocked && ownCards.length === pokerConfig.exactRowSize && rowCards.length === pokerConfig.exactRowSize) {
+				try {
+					pokerState.hand = evaluateRow(ownCards, pokerConfig);
+					total += Number(pokerState.hand?.bonus) || 0;
+				} catch (e) {
+					pokerState.hand = null;
+				}
+			}
+		}
 		let player = this.elem_parent.parentElement.id === "field-op" ? player_op : player_me;
 		player.updateTotal(total - this.total);
 		this.total = total;
 		this.elem_parent.getElementsByClassName("row-score")[0].innerHTML = this.total;
+		// Poker mode: row badge.
+		this._renderPokerBadge(pokerState);
 		// Re-align score circles after each update (defensive)
 		if (typeof alignRowScores === "function") alignRowScores();
+	}
+
+	// Render or update the poker badge next to the row score.
+	_renderPokerBadge(pokerState) {
+		const rowScore = this.elem_parent?.getElementsByClassName("row-score")[0];
+		if (!rowScore || !rowScore.parentElement) return;
+		const oldBadge = rowScore.parentElement.querySelector(".poker-row-badge");
+		if (oldBadge) oldBadge.remove();
+		if (!pokerState || !pokerState.active) return;
+
+		const config = (typeof POKER_CONFIG !== "undefined") ? POKER_CONFIG : { exactRowSize: 5, labels: {}, descriptions: {} };
+		const badge = document.createElement("span");
+		badge.className = "poker-row-badge";
+
+		if (pokerState.blocked) {
+			badge.classList.add("is-blocked");
+			badge.textContent = "BLOCKED";
+			badge.title = "An enemy spy in this row blocks the combo bonus.";
+		} else if (pokerState.overflow) {
+			badge.classList.add("is-overflow");
+			badge.textContent = `${pokerState.count}/${config.exactRowSize}`;
+			badge.title = "This row has more than 5 cards, so it earns no combo bonus.";
+		} else if (pokerState.hand) {
+			if (pokerState.hand.handRank === "NONE") {
+				badge.classList.add("is-none");
+				badge.textContent = pokerState.hand.label || "NO COMBO";
+				badge.title = config.descriptions?.[pokerState.hand.handRank] || "No matching powers and no run.";
+			} else {
+				badge.classList.add("is-full");
+				badge.textContent = `${pokerState.hand.label} +${pokerState.hand.bonus}`;
+				badge.title = config.descriptions?.[pokerState.hand.handRank] || "";
+			}
+		} else {
+			badge.classList.add("is-partial");
+			badge.textContent = `${pokerState.ownCount}/${config.exactRowSize}`;
+			badge.title = "Add cards until this row has exactly 5 friendly cards.";
+		}
+
+		// Announce a newly formed combo once per row state.
+		const rank = pokerState.hand && pokerState.hand.handRank !== "NONE"
+			? pokerState.hand.handRank : null;
+		if (rank) {
+			if (this._lastPokerRank !== rank) {
+				this._lastPokerRank = rank;
+				if (typeof window.announcePokerHand === "function")
+					window.announcePokerHand(pokerState.hand);
+			}
+		} else {
+			this._lastPokerRank = null;
+		}
+
+		rowScore.parentElement.appendChild(badge);
 	}
 	
 	// Calculates and set the card's current power
@@ -1439,11 +1545,15 @@ class Row extends CardContainer {
 	
 	// Applies a local scorch effect to this row
 	async scorch() {
-		if (this.total >= 10)
-			await Promise.all( this.maxUnits().map( async c => {
-				await c.animate("scorch", true, false);
-				await board.toGrave(c, this);
-			}));
+		// Recalculate instead of relying on this.total: a placed Scorch card
+		// triggers before Row.addCard() refreshes the row score.
+		if (this.calcScore() < 10)
+			return;
+		const targets = this.maxUnits();
+		await Promise.all(targets.map(async c => {
+			await c.animate("scorch", true, false);
+			await board.toGrave(c, this);
+		}));
 	}
 	
 	// Removes all cards and effects from this row
@@ -1454,16 +1564,23 @@ class Row extends CardContainer {
 		await Promise.all(toGrave.map(async c => await board.toGrave(c, this)));
 	}
 
-	// Returns all regular unit cards with the heighest power
+	// Returns all regular unit cards with the highest effective power
 	maxUnits(){
 		let max = [];
+		let maxPower = -1;
 		for (let i=0; i<this.cards.length; ++i){
 			let card = this.cards[i];
 			if (!card.isUnit())
 				continue;
-			if (!max[0] || max[0].power < card.power)
+			// Use fresh effective power so weather, Morale, Pair/Bond and row
+			// buffs are respected and placement timing cannot leave it stale.
+			const power = this.calcCardScore(card);
+			if (!max.length || power > maxPower)
+			{
 				max = [card];
-			else if (max[0].power === card.power)
+				maxPower = power;
+			}
+			else if (power === maxPower)
 				max.push(card);
 		}
 		return max;
@@ -1633,8 +1750,8 @@ class Board {
 		if (isString(dest))
 			dest = this.getRow(card, dest);
 		await translateTo(card, source ? source : null, dest);
-		const playedFromHand = card.collection === "cyberpunk" && dest instanceof Row &&
-			source === card.holder.hand;
+		const playedFromHand = (card.collection === "cyberpunk" || card.collection === "starwars") &&
+			dest instanceof Row && source === card.holder.hand;
 		const preserveBoardState = source instanceof Row && dest instanceof Row;
 		if (playedFromHand) card.playedFromHand = true;
 		if (preserveBoardState) card.preserveBoardState = true;
@@ -1711,6 +1828,12 @@ class Game {
 		// abandoned game can no longer drive the current one.
 		this.runId = 0;
 		this.randomGenerator = null;
+		// Restore poker mode from session preference; default to classic.
+		try {
+			this.pokerMode = localStorage?.getItem("gm_mode") === "poker";
+		} catch (e) {
+			this.pokerMode = false;
+		}
 		this.reset();
 	}
 
@@ -1771,6 +1894,7 @@ class Game {
 		
 		this.randomRespawn = false;
 		this.doubleSpyPower = false;
+		// Keep pokerMode across resets/rematches; it's controlled by menu/UI.
 
 		this.placedEffectsActive = false; //TODO replace with propper game state
 		
@@ -2178,6 +2302,11 @@ class Game {
 			}
 		}
 		let endScreen = document.getElementById("end-screen");
+		// Poker mode has no deck builder, so make the end-screen actions match.
+		if (this.customize_elem)
+			this.customize_elem.textContent = this.pokerMode ? "Main Menu" : "Customize";
+		if (this.newGame_elem)
+			this.newGame_elem.textContent = this.pokerMode ? "New Random Game" : "New Game";
 		let rows = endScreen.getElementsByTagName("tr");
 		rows[1].children[0].innerHTML = player_me.name;
 		rows[2].children[0].innerHTML = player_op.name;
@@ -2212,12 +2341,14 @@ class Game {
 	exitGame()
 	{
 		AudioManager.playSFX('warning');
-		const msg = this.isDraftMode
+		// Poker mode has no deck builder, so Exit always goes to the main menu.
+		const toMainMenu = this.isDraftMode || this.pokerMode;
+		const msg = toMainMenu
 			? "This will return you to the main menu."
 			: "This will return you to the deck customization menu.";
 		ui.popup(
 			"Resume", ()=>{},
-			"Exit", ()=> this.isDraftMode ? this.returnToStartMenu() : this.returnToCustomization(),
+			"Exit", ()=> toMainMenu ? this.returnToStartMenu() : this.returnToCustomization(),
 			"Quit current game?", msg
 		); 
 	}
@@ -2233,12 +2364,19 @@ class Game {
 		document.getElementById("start-screen").classList.remove("hide");
 		document.body.classList.add("menu-open", "start-open");
 		document.body.classList.remove("draft-open");
+		// The poker help button belongs to a match, not to the main menu.
+		if (typeof window.hidePokerCheatSheet === "function") window.hidePokerCheatSheet();
 		AudioManager.playSFX('menu_opening');
 		this.setState(GameState.CUSTOMIZE);
 	}
 	
 	// Returns the client to the deck customization screen (or Draft screen in draft mode)
 	returnToCustomization(){
+		// Poker mode never shows deck customization; go back to the main menu.
+		if (this.pokerMode && !this.isDraftMode) {
+			this.returnToStartMenu();
+			return;
+		}
 		this.reset();
 		player_me.reset();
 		player_op.reset();
@@ -2259,6 +2397,12 @@ class Game {
 
 	newOpponentGame()
 	{
+		// Poker mode always restarts with fresh random decks for both sides.
+		if (this.pokerMode && typeof window.startPokerGame === "function") {
+			this.endScreen.classList.add("hide");
+			window.startPokerGame();
+			return;
+		}
 		this.reset();
 		player_me.reset();
 		if (this.isDraftMode && typeof draftManager !== "undefined") {
