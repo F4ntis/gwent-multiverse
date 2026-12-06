@@ -1418,6 +1418,10 @@ class Row extends CardContainer {
 		if (!rowScore || !rowScore.parentElement) return;
 		const oldBadge = rowScore.parentElement.querySelector(".poker-row-badge");
 		if (oldBadge) oldBadge.remove();
+		// Row highlight: colour depends on the combo currently made in this row.
+		const hl = pokerState && pokerState.active && pokerState.hand && pokerState.hand.handRank !== "NONE"
+			? pokerState.hand.handRank : null;
+		if (hl) this.elem.dataset.pokerRank = hl; else delete this.elem.dataset.pokerRank;
 		if (!pokerState || !pokerState.active) return;
 
 		const config = (typeof POKER_CONFIG !== "undefined") ? POKER_CONFIG : { exactRowSize: 5, labels: {}, descriptions: {} };
@@ -1439,6 +1443,7 @@ class Row extends CardContainer {
 				badge.title = config.descriptions?.[pokerState.hand.handRank] || "No matching powers and no run.";
 			} else {
 				badge.classList.add("is-full");
+				badge.dataset.rank = pokerState.hand.handRank;
 				badge.textContent = `${pokerState.hand.label} +${pokerState.hand.bonus}`;
 				badge.title = config.descriptions?.[pokerState.hand.handRank] || "";
 			}
