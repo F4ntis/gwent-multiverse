@@ -356,4 +356,5 @@
     window.deactivatePokerMode = deactivatePokerMode;
     window.announcePokerHand = announcePokerHand;
     window.startPokerGame = startPokerGame;
+    window.randomPokerDeck = randomPokerDeck;
 })();
