@@ -1388,15 +1388,23 @@ class Row extends CardContainer {
 			pokerState.active = true;
 			const player = this.elem_parent.parentElement.id === "field-op" ? player_op : player_me;
 			const rowCards = this.cards;
-			const ownCards = rowCards.filter(c => c && (c.holder === player || c.owner === player));
+			const ownCards = rowCards.filter(c => c && (c.owner || c.holder) === player);
 			pokerState.ownCount = ownCards.length;
 			pokerState.count = rowCards.length;
-			pokerState.blocked = rowCards.length !== ownCards.length;
-			pokerState.overflow = rowCards.length > pokerConfig.exactRowSize;
-			if (!pokerState.blocked && ownCards.length === pokerConfig.exactRowSize && rowCards.length === pokerConfig.exactRowSize) {
+			// Enemy spies sit in the row but take no slot; each row with a spy gets
+			// only half of its combo bonus instead of being blocked.
+			pokerState.spies = rowCards.length - ownCards.length;
+			pokerState.blocked = false;
+			pokerState.overflow = ownCards.length > pokerConfig.exactRowSize;
+			if (ownCards.length === pokerConfig.exactRowSize) {
 				try {
 					pokerState.hand = evaluateRow(ownCards, pokerConfig);
-					total += Number(pokerState.hand?.bonus) || 0;
+					let bonus = Number(pokerState.hand?.bonus) || 0;
+					if (pokerState.spies > 0) {
+						bonus = Math.floor(bonus / 2);
+						pokerState.hand = Object.assign({}, pokerState.hand, { bonus, halved: true });
+					}
+					total += bonus;
 				} catch (e) {
 					pokerState.hand = null;
 				}
@@ -1434,7 +1442,7 @@ class Row extends CardContainer {
 			badge.title = "An enemy spy in this row blocks the combo bonus.";
 		} else if (pokerState.overflow) {
 			badge.classList.add("is-overflow");
-			badge.textContent = `${pokerState.count}/${config.exactRowSize}`;
+			badge.textContent = `${pokerState.ownCount}/${config.exactRowSize}`;
 			badge.title = "This row has more than 5 cards, so it earns no combo bonus.";
 		} else if (pokerState.hand) {
 			if (pokerState.hand.handRank === "NONE") {
@@ -1444,13 +1452,25 @@ class Row extends CardContainer {
 			} else {
 				badge.classList.add("is-full");
 				badge.dataset.rank = pokerState.hand.handRank;
-				badge.textContent = `${pokerState.hand.label} +${pokerState.hand.bonus}`;
-				badge.title = config.descriptions?.[pokerState.hand.handRank] || "";
+				badge.textContent = `${pokerState.hand.label} +${pokerState.hand.bonus}` + (pokerState.hand.halved ? " (½ spy)" : "");
+				badge.title = (config.descriptions?.[pokerState.hand.handRank] || "") +
+					(pokerState.hand.halved ? " An enemy spy in this row halves the bonus." : "");
 			}
 		} else {
 			badge.classList.add("is-partial");
-			badge.textContent = `${pokerState.ownCount}/${config.exactRowSize}`;
-			badge.title = "Add cards until this row has exactly 5 friendly cards.";
+			// Hint what the cards so far would give once the row has 5 cards.
+			let hint = "";
+			try {
+				const counts = {};
+				this.cards.filter(c => c && c.basePower > 0 && (c.owner || c.holder) === (this.elem_parent.parentElement.id === "field-op" ? player_op : player_me))
+					.forEach(c => counts[c.basePower] = (counts[c.basePower] || 0) + 1);
+				const v = Object.values(counts).sort((a, b) => b - a);
+				const key = v[0] >= 4 ? "QUADS" : v[0] === 3 && v[1] === 2 ? "FULL_HOUSE" : v[0] === 3 ? "TRIPS"
+					: v[0] === 2 && v[1] === 2 ? "TWO_PAIR" : v[0] === 2 ? "PAIR" : "";
+				if (key && config.labels?.[key]) hint = " · " + config.labels[key];
+			} catch (e) { /* hint is optional */ }
+			badge.textContent = `${pokerState.ownCount}/${config.exactRowSize}${hint}`;
+			badge.title = "The bonus counts once this row has exactly 5 friendly cards.";
 		}
 
 		// Announce a newly formed combo once per row state.
