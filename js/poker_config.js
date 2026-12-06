@@ -7,6 +7,7 @@
 
     window.POKER_CONFIG = Object.freeze({
         mode: "poker",
+        scoring: "showdown",         // each row duels the opposite row; hands beat power
         flushRule: "category",       // "unique_power" | "category"
         exactRowSize: 5,
         bonuses: Object.freeze({
