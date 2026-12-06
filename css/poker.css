@@ -429,3 +429,12 @@
   font-weight: 800;
   border-left: 0.3em solid var(--pk-PAIR);
 }
+
+/* Showdown: result of each row duel, shown next to the combo badge. */
+.poker-row-badge::after {
+  margin-left: 0.4em; padding: 0 0.35em; border-radius: 0.3em;
+  background: rgba(0, 0, 0, 0.75);
+}
+[data-poker-duel="win"] .poker-row-badge::after { content: "WIN"; color: #3ddc84; }
+[data-poker-duel="lose"] .poker-row-badge::after { content: "LOSE"; color: #ff6b6b; }
+[data-poker-duel="tie"] .poker-row-badge::after { content: "TIE"; color: #ddd; }
