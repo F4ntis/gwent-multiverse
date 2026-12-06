@@ -39,23 +39,22 @@
 
         let html = '<header><h2>Row Combos</h2>' +
             '<button class="poker-cheatsheet-close" aria-label="Close">✕</button></header>' +
-            '<p class="poker-cheatsheet-intro">Fill one of your rows with exactly 5 cards. ' +
-            'If their powers make a combo below, that row earns bonus points.</p>' +
-            '<table><thead><tr><th>Combo</th><th>How to make it</th><th>Bonus</th></tr></thead><tbody>';
+            '<p class="poker-cheatsheet-intro">Each of your rows duels the row opposite it. ' +
+            'The better combo wins the row; equal combos are decided by the row\'s power. ' +
+            'Win 2 of 3 rows to win the round. Points only break ties.</p>' +
+            '<table><thead><tr><th>Combo</th><th>How to make it</th><th>Rank</th></tr></thead><tbody>';
         for (const key of keys) {
             if (bonuses[key] === undefined) continue;
             html += '<tr data-rank="' + key + '"><td>' + (labels[key] || key) + '</td><td>' +
                 (descriptions[key] || fallbackDescriptions[key] || "") +
-                '</td><td>+' + bonuses[key] + '</td></tr>';
+                '</td><td>' + (keys.length - keys.indexOf(key)) + '</td></tr>';
         }
         html += '</tbody></table>';
-        html += '<p class="poker-cheatsheet-example"><strong>Examples:</strong> ' +
-            'powers 6-6-4-3-2 are ONE PAIR (+2). ' +
-            'Powers 2-3-4-5-6 are 5 IN A ROW (+9). ' +
-            'Powers 5-5-5-3-3 are a FULL HOUSE (+12).</p>';
-        html += '<p class="poker-cheatsheet-note">The bonus only works when the row has exactly ' +
-            '5 friendly cards. A 6th card removes the bonus. Enemy spies in the row halve it. ' +
-            'Cards with 0 power take up a slot but do not count toward a combo.</p>';
+        html += '<p class="poker-cheatsheet-example"><strong>Rank 8 beats 1.</strong> ' +
+            'Pairs, three and four of a kind count with any number of cards in the row. ' +
+            'Straight, flush and full house need exactly 5 cards.</p>';
+        html += '<p class="poker-cheatsheet-note">A 6th card cancels the combo. An enemy spy in the row ' +
+            'lowers its combo by one step. Cards with 0 power take up a slot but do not count toward a combo.</p>';
         panel.innerHTML = html;
 
         document.body.appendChild(btn);
@@ -82,7 +81,7 @@
         const el = document.createElement("div");
         el.className = "poker-hand-announce";
         el.dataset.rank = hand.handRank;
-        el.textContent = hand.label + " +" + hand.bonus;
+        el.textContent = hand.label;
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 1900);
     }
