@@ -138,6 +138,48 @@
         "TRIPS", "TWO_PAIR", "PAIR"
     ];
 
+    // ---- Showdown: every row duels the opposite row; hands decide, power breaks ties.
+    const RANK_ORDER = ["NONE", "PAIR", "TWO_PAIR", "TRIPS", "STRAIGHT", "FLUSH",
+        "FULL_HOUSE", "QUADS", "POKER"];
+
+    function ownerOf(card) { return card.owner || card.holder; }
+
+    // Strength of one row for `player`. Rows with fewer than 5 own cards only
+    // count matching powers (pair, two pair, three or four of a kind); straight,
+    // flush and full house need all 5. Enemy spies lower the hand by one step.
+    function pokerRowStrength(cards, player, powerOf, config) {
+        config = config || window.POKER_CONFIG;
+        powerOf = powerOf || (c => c.power || 0);
+        const own = cards.filter(c => c && ownerOf(c) === player);
+        const spies = cards.length - own.length;
+        let rank = "NONE";
+        if (own.length === config.exactRowSize) {
+            try { rank = evaluateRow(own, config).handRank; } catch (e) { rank = "NONE"; }
+        } else if (own.length < config.exactRowSize) {
+            const counts = {};
+            for (const c of own) if (c.basePower > 0) counts[c.basePower] = (counts[c.basePower] || 0) + 1;
+            const v = Object.values(counts).sort((a, b) => b - a);
+            rank = v[0] >= 4 ? "QUADS" : v[0] === 3 ? "TRIPS"
+                : v[0] === 2 && v[1] === 2 ? "TWO_PAIR" : v[0] === 2 ? "PAIR" : "NONE";
+        }
+        let order = RANK_ORDER.indexOf(rank);
+        if (spies > 0) order = Math.max(0, order - 1);
+        return {
+            rank: RANK_ORDER[order], order, spies, count: own.length,
+            power: own.reduce((sum, c) => sum + powerOf(c), 0)
+        };
+    }
+
+    // 1 if a wins the row, -1 if b wins, 0 if equal (hand first, then power).
+    function pokerCompare(a, b) {
+        if (a.order !== b.order) return a.order > b.order ? 1 : -1;
+        if (a.power !== b.power) return a.power > b.power ? 1 : -1;
+        return 0;
+    }
+
+    window.POKER_RANK_ORDER = RANK_ORDER;
+    window.pokerRowStrength = pokerRowStrength;
+    window.pokerCompare = pokerCompare;
     window.evaluateRow = evaluateRow;
     window.getRowStatus = getRowStatus;
     window.POKER_HANDS = POKER_HANDS;
