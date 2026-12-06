@@ -43,7 +43,7 @@
             return this.player === player_me ? board.row.slice(3) : board.row.slice(0, 3);
         }
 
-        isMine(c) { return c && (c.holder === this.player || c.owner === this.player); }
+        isMine(c) { return c && (c.owner || c.holder) === this.player; }
 
         // Expected row bonus: the best combo reachable with `cards` plus cards from
         // `pool`, discounted by how many extra cards are still needed.
@@ -74,8 +74,7 @@
         // Value change of the row's combo prospects if `card` is added to it.
         rowDelta(card, row) {
             const size = SIZE();
-            const cards = row.cards;
-            if (cards.some(c => !this.isMine(c))) return 0;            // blocked by a spy
+            const cards = row.cards.filter(c => this.isMine(c));        // enemy spies take no slot
             const pool = this.handPool(row, card);
             const before = cards.length > size ? 0 : this.potential(cards, pool.concat([card]));
             const after = this.potential(cards.concat([card]), pool);
@@ -90,10 +89,11 @@
         // Value of putting a spy into the enemy row (blocking its combo).
         spyBlock(row) {
             const size = SIZE();
-            const cards = row.cards;
-            if (cards.some(c => this.isMine(c))) return 0;             // already blocked
-            if (cards.length === size) return bonusOf(cards) * 1.5;
-            if (cards.length === size - 1) return bonusOf(cards.concat(cards.slice(0, 1))) > 0 ? 4 : 1;
+            if (row.cards.some(c => this.isMine(c))) return 0;           // row already has my spy
+            const cards = row.cards.filter(c => !this.isMine(c));
+            // A spy only halves a finished combo, so it is worth half the bonus.
+            if (cards.length === size) return bonusOf(cards) * 0.6;
+            if (cards.length === size - 1) return partialBonus(cards) > 0 ? 2 : 0;
             return 0;
         }
 
