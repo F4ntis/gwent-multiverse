@@ -30,7 +30,7 @@
             POKER: "Five powers in a row, all from the same faction.",
             QUADS: "Four cards with the same power.",
             FULL_HOUSE: "Three cards with the same power plus a pair.",
-            FLUSH: "Five different powers that are not in a row.",
+            FLUSH: "Five cards from the same faction (any powers).",
             STRAIGHT: "Five powers in a row, for example 2-3-4-5-6.",
             TRIPS: "Three cards with the same power.",
             TWO_PAIR: "Two different pairs.",
@@ -54,7 +54,7 @@
             'Powers 2-3-4-5-6 are 5 IN A ROW (+9). ' +
             'Powers 5-5-5-3-3 are a FULL HOUSE (+12).</p>';
         html += '<p class="poker-cheatsheet-note">The bonus only works when the row has exactly ' +
-            '5 friendly cards. A 6th card removes the bonus. An enemy spy in the row blocks it. ' +
+            '5 friendly cards. A 6th card removes the bonus. Enemy spies in the row halve it. ' +
             'Cards with 0 power take up a slot but do not count toward a combo.</p>';
         panel.innerHTML = html;
 
@@ -158,7 +158,9 @@
         const deck = JSON.parse(source[gameRandomInt(source.length)]);
         deck.cards = (deck.cards || []).map(c => Array.isArray(c)
             ? { index: c[0], count: c[1] }
-            : c);
+            : c)
+            // Weather is not part of Poker mode.
+            .filter(c => { const d = card_dict[c.index]; return !(d && (d.deck === "weather" || d.row === "weather")); });
         const leaders = card_dict.filter(c => c.row === "leader" && c.deck === deck.faction);
         deck.leader = leaders.length
             ? leaders[gameRandomInt(leaders.length)]
@@ -192,7 +194,7 @@
             }
             if (POKER_UNIT_ROWS.has(card.row))
                 units[collection].push(index);
-            else if (card.deck === "special" || card.deck === "weather" || card.row === "weather")
+            else if (card.deck === "special" && card.row !== "weather")
                 specials.push(index);
         });
 
