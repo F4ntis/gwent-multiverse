@@ -256,3 +256,176 @@
     font-size: 28px;
   }
 }
+
+/* ---- Combo colours: one per hand, used by the row glow, badge, announcement
+   and cheat sheet. Change a colour here to change it everywhere. ---- */
+:root {
+  --pk-POKER: #ff3df0;
+  --pk-QUADS: #ff4d4d;
+  --pk-FULL_HOUSE: #ff9f1c;
+  --pk-FLUSH: #35e0ff;
+  --pk-STRAIGHT: #4d8dff;
+  --pk-TRIPS: #3ddc84;
+  --pk-TWO_PAIR: #b6e82e;
+  --pk-PAIR: #f2e55c;
+}
+[data-poker-rank="POKER"] {
+  outline: 0.18vw solid var(--pk-POKER);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-POKER), 0 0 1vw var(--pk-POKER);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="POKER"] {
+  background: var(--pk-POKER);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-POKER);
+}
+.poker-hand-announce[data-rank="POKER"] {
+  color: var(--pk-POKER);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-POKER);
+}
+.poker-cheatsheet tr[data-rank="POKER"] td:first-child {
+  color: var(--pk-POKER);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-POKER);
+}
+[data-poker-rank="QUADS"] {
+  outline: 0.18vw solid var(--pk-QUADS);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-QUADS), 0 0 1vw var(--pk-QUADS);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="QUADS"] {
+  background: var(--pk-QUADS);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-QUADS);
+}
+.poker-hand-announce[data-rank="QUADS"] {
+  color: var(--pk-QUADS);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-QUADS);
+}
+.poker-cheatsheet tr[data-rank="QUADS"] td:first-child {
+  color: var(--pk-QUADS);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-QUADS);
+}
+[data-poker-rank="FULL_HOUSE"] {
+  outline: 0.18vw solid var(--pk-FULL_HOUSE);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-FULL_HOUSE), 0 0 1vw var(--pk-FULL_HOUSE);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="FULL_HOUSE"] {
+  background: var(--pk-FULL_HOUSE);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-FULL_HOUSE);
+}
+.poker-hand-announce[data-rank="FULL_HOUSE"] {
+  color: var(--pk-FULL_HOUSE);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-FULL_HOUSE);
+}
+.poker-cheatsheet tr[data-rank="FULL_HOUSE"] td:first-child {
+  color: var(--pk-FULL_HOUSE);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-FULL_HOUSE);
+}
+[data-poker-rank="FLUSH"] {
+  outline: 0.18vw solid var(--pk-FLUSH);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-FLUSH), 0 0 1vw var(--pk-FLUSH);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="FLUSH"] {
+  background: var(--pk-FLUSH);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-FLUSH);
+}
+.poker-hand-announce[data-rank="FLUSH"] {
+  color: var(--pk-FLUSH);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-FLUSH);
+}
+.poker-cheatsheet tr[data-rank="FLUSH"] td:first-child {
+  color: var(--pk-FLUSH);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-FLUSH);
+}
+[data-poker-rank="STRAIGHT"] {
+  outline: 0.18vw solid var(--pk-STRAIGHT);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-STRAIGHT), 0 0 1vw var(--pk-STRAIGHT);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="STRAIGHT"] {
+  background: var(--pk-STRAIGHT);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-STRAIGHT);
+}
+.poker-hand-announce[data-rank="STRAIGHT"] {
+  color: var(--pk-STRAIGHT);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-STRAIGHT);
+}
+.poker-cheatsheet tr[data-rank="STRAIGHT"] td:first-child {
+  color: var(--pk-STRAIGHT);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-STRAIGHT);
+}
+[data-poker-rank="TRIPS"] {
+  outline: 0.18vw solid var(--pk-TRIPS);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-TRIPS), 0 0 1vw var(--pk-TRIPS);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="TRIPS"] {
+  background: var(--pk-TRIPS);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-TRIPS);
+}
+.poker-hand-announce[data-rank="TRIPS"] {
+  color: var(--pk-TRIPS);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-TRIPS);
+}
+.poker-cheatsheet tr[data-rank="TRIPS"] td:first-child {
+  color: var(--pk-TRIPS);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-TRIPS);
+}
+[data-poker-rank="TWO_PAIR"] {
+  outline: 0.18vw solid var(--pk-TWO_PAIR);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-TWO_PAIR), 0 0 1vw var(--pk-TWO_PAIR);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="TWO_PAIR"] {
+  background: var(--pk-TWO_PAIR);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-TWO_PAIR);
+}
+.poker-hand-announce[data-rank="TWO_PAIR"] {
+  color: var(--pk-TWO_PAIR);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-TWO_PAIR);
+}
+.poker-cheatsheet tr[data-rank="TWO_PAIR"] td:first-child {
+  color: var(--pk-TWO_PAIR);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-TWO_PAIR);
+}
+[data-poker-rank="PAIR"] {
+  outline: 0.18vw solid var(--pk-PAIR);
+  outline-offset: -0.18vw;
+  box-shadow: inset 0 0 1.6vw var(--pk-PAIR), 0 0 1vw var(--pk-PAIR);
+  border-radius: 0.4vw;
+}
+.poker-row-badge.is-full[data-rank="PAIR"] {
+  background: var(--pk-PAIR);
+  color: #000;
+  box-shadow: 0 0 0.6vw var(--pk-PAIR);
+}
+.poker-hand-announce[data-rank="PAIR"] {
+  color: var(--pk-PAIR);
+  text-shadow: 0 0 0.6vw rgba(0,0,0,.85), 0 0 1.4vw var(--pk-PAIR);
+}
+.poker-cheatsheet tr[data-rank="PAIR"] td:first-child {
+  color: var(--pk-PAIR);
+  font-weight: 800;
+  border-left: 0.3em solid var(--pk-PAIR);
+}
