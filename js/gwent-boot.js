@@ -1,0 +1,444 @@
+const eventManager = new EventManager(); 
+let userInteracted = false;
+var ui = new UI();
+var board = new Board();
+var weather = new Weather();
+var game = new Game();
+var player_me, player_op;
+
+function buildOnlineClassicDeck(selection) {
+	const api = window.GwentOnlineClassic;
+	if (!api || typeof api.buildDeck !== "function") {
+		throw new Error("The Classic online deck validator is not loaded.");
+	}
+	return api.buildDeck(selection, card_dict, factions);
+}
+
+function onlineRestoreDeckFromSnapshot(options, userId) {
+	const publicPlayer = (options.state.players || []).find(player => player && player.userId === userId);
+	if (!publicPlayer || typeof publicPlayer.faction !== "string" || typeof publicPlayer.leader !== "string") {
+		throw new Error("The saved match does not contain a deck for this player.");
+	}
+	const leaderIndex = card_dict.findIndex(card =>
+		card.row === "leader" && card.deck === publicPlayer.faction && card.name === publicPlayer.leader);
+	if (leaderIndex < 0) throw new Error("The saved match contains an unknown leader.");
+	const names = [];
+	const seatPrivate = onlineRestoreSeatPrivate(options.privateState, userId, options.room.userId);
+	if (seatPrivate) {
+		if (Array.isArray(seatPrivate.hand)) names.push(...seatPrivate.hand);
+		if (Array.isArray(seatPrivate.deckOrder)) names.push(...seatPrivate.deckOrder);
+	}
+	(publicPlayer.graveyard || []).forEach(card => names.push(card.name));
+	(options.state.rows || []).forEach(row => {
+		if (row.special && row.special.ownerUserId === userId) names.push(row.special.name);
+		(row.cards || []).forEach(card => {
+			if (card.ownerUserId === userId) names.push(card.name);
+		});
+	});
+	(options.state.weather || []).forEach(card => {
+		if (card.ownerUserId === userId) names.push(card.name);
+	});
+	const counts = new Map();
+	names.forEach(name => {
+		let index = card_dict.findIndex(card => card.name === name && card.row !== "leader" &&
+			(card.deck === publicPlayer.faction || ["neutral", "special", "weather"].includes(card.deck)));
+		if (index < 0) index = card_dict.findIndex(card => card.name === name && card.row !== "leader");
+		if (index < 0) throw new Error("The saved match contains an unknown card: " + name + ".");
+		counts.set(index, (counts.get(index) || 0) + 1);
+	});
+	const cards = [];
+	counts.forEach((count, index) => cards.push({ index: index, count: count }));
+	if (!cards.length) throw new Error("The saved match does not contain a deck for this player.");
+	return { faction: publicPlayer.faction, leader: card_dict[leaderIndex], cards: cards };
+}
+
+function onlineRestoreDeckForUser(options, userId) {
+	try {
+		if (options.state.mode === "draft") {
+			const draftManager = window.GwentOnlineDraftManager;
+			if (draftManager && typeof draftManager.deckForOnlineUser === "function") {
+				return draftManager.deckForOnlineUser(userId);
+			}
+		} else {
+			const selections = Array.isArray(options.selections) ? options.selections : [];
+			const entry = selections.find(selection => selection && selection.userId === userId);
+			const selection = entry && entry.selection ? entry.selection : entry;
+			if (selection) return buildOnlineClassicDeck(selection);
+		}
+	} catch (error) {
+		// A reload can lose the local draft object or a stale selection. The
+		// committed public/private snapshot still has enough data to rebuild it.
+	}
+	return onlineRestoreDeckFromSnapshot(options, userId);
+}
+
+function onlineRestoreSeatPrivate(privateState, userId, localUserId) {
+	if (!privateState) return null;
+	if (privateState.seats && privateState.seats[userId]) return privateState.seats[userId];
+	if (!privateState.seats && userId === localUserId) return privateState;
+	return null;
+}
+
+function onlineRestoreTakeCard(pool, serialized, fallbackFaction) {
+	const preferredFaction = serialized.faction || fallbackFaction;
+	let index = pool.findIndex(card => card.name === serialized.name &&
+		(!preferredFaction || card.faction === preferredFaction));
+	if (index < 0 && preferredFaction && serialized.faction) {
+		index = pool.findIndex(card => card.name === serialized.name && card.faction === fallbackFaction);
+	}
+	if (index < 0) {
+		index = pool.findIndex(card => card.name === serialized.name);
+	}
+	if (index < 0) {
+		throw new Error("The saved match contains an unknown card: " + serialized.name + ".");
+	}
+	return pool.splice(index, 1)[0];
+}
+
+function onlineRestoreCardState(card, serialized, playersByUserId) {
+	if (!card) return;
+	if (Number.isFinite(serialized.basePower)) card.basePower = serialized.basePower;
+	if (Number.isFinite(serialized.damage)) card.damage = serialized.damage;
+	if (Number.isFinite(serialized.dynamicBonus)) card.dynamicBonus = serialized.dynamicBonus;
+	if (Number.isFinite(serialized.power)) card.power = serialized.power;
+	if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId])
+		card.owner = playersByUserId[serialized.ownerUserId];
+	if (serialized.holderUserId && playersByUserId[serialized.holderUserId])
+		card.holder = playersByUserId[serialized.holderUserId];
+	if (typeof card.setPower === "function") card.setPower(card.power);
+}
+
+function onlineRestoreAddCard(container, card, index) {
+	if (!card) return;
+	CardContainer.prototype.addCard.call(container, card, index);
+	if (typeof container.resize === "function") container.resize();
+}
+
+window.GwentRestoreOnlineMatch = async function (options) {
+	if (!options || !options.room || !options.sync || !options.state || !options.privateState) {
+		throw new Error("The online match cannot be restored.");
+	}
+	const room = options.room;
+	const state = options.state;
+	if (state.mode !== "classic" && state.mode !== "draft") {
+		throw new Error("The saved match has an unsupported mode.");
+	}
+	const hostUserId = state.seatUsers && state.seatUsers.me
+		? state.seatUsers.me
+		: room.hostUserId;
+	const guestUserId = state.seatUsers && state.seatUsers.op
+		? state.seatUsers.op
+		: room.guestUserId;
+	if (!hostUserId || !guestUserId || !room.userId ||
+		![hostUserId, guestUserId].includes(room.userId)) {
+		throw new Error("You are not a participant in this match.");
+	}
+	const seatUsers = { me: hostUserId, op: guestUserId };
+	const hostDeck = onlineRestoreDeckForUser(options, hostUserId);
+	const guestDeck = onlineRestoreDeckForUser(options, guestUserId);
+
+	// Invalidate any game loop still running from before the reload without
+	// clearing the online match context that has not been rebuilt yet.
+	game.runId = (game.runId || 0) + 1;
+	game.endingTurn = false;
+	game.pendingEndTurn = false;
+	game.placedEffectsActive = false;
+	game.cyberMedicDepth = 0;
+	game.roundDamage = 0;
+	if (typeof ui !== "undefined" && typeof ui.cancelRedraw === "function") ui.cancelRedraw();
+	weather.reset();
+	board.row.forEach(row => row.reset());
+	if (typeof player_me !== "undefined" && player_me) player_me.reset();
+	if (typeof player_op !== "undefined" && player_op) player_op.reset();
+
+	game.isDraftMode = state.mode === "draft";
+	player_me = new Player(0, "Player 1", { faction: hostDeck.faction, leader: hostDeck.leader, cards: [] });
+	player_op = new Player(1, "Player 2", { faction: guestDeck.faction, leader: guestDeck.leader, cards: [] });
+	player_op.controller = new GwentRemoteController(player_op, guestUserId, game);
+	const playersByUserId = { [hostUserId]: player_me, [guestUserId]: player_op };
+	const pools = {
+		[hostUserId]: Card.getCardsFromIdCounts(hostDeck.cards, player_me),
+		[guestUserId]: Card.getCardsFromIdCounts(guestDeck.cards, player_op)
+	};
+
+	const publicByUserId = {};
+	(state.players || []).forEach(publicPlayer => {
+		if (publicPlayer && publicPlayer.userId) publicByUserId[publicPlayer.userId] = publicPlayer;
+	});
+	[player_me, player_op].forEach(player => {
+		const userId = player === player_me ? hostUserId : guestUserId;
+		const publicPlayer = publicByUserId[userId];
+		if (!publicPlayer) return;
+		player.health = Number.isFinite(publicPlayer.health) ? publicPlayer.health : 2;
+		player.total = Number.isFinite(publicPlayer.total) ? publicPlayer.total : 0;
+		player.setPassed(Boolean(publicPlayer.passed));
+		if (publicPlayer.leaderAvailable) {
+			player.enableLeader();
+		} else {
+			player.disableLeader();
+		}
+		document.getElementById("score-total-" + player.tag).children[0].innerHTML = player.total;
+		for (let gem = 1; gem <= 2; ++gem) {
+			document.getElementById("gem" + gem + "-" + player.tag)
+				.classList.toggle("gem-on", gem <= player.health);
+		}
+	});
+
+	// Row scoring adds into the players' running totals; start from zero so the
+	// snapshot can be rebuilt without double counting.
+	player_me.total = 0;
+	player_op.total = 0;
+	(state.rows || []).forEach((rowState, index) => {
+		const row = board.row[index];
+		if (!row || !rowState) return;
+		row.total = 0;
+		row.effects = {
+			weather: Boolean(rowState.effects && rowState.effects.weather),
+			halfWeather: Boolean(rowState.effects && rowState.effects.halfWeather),
+			bond: rowState.effects && rowState.effects.bond ? Object.assign({}, rowState.effects.bond) : {},
+			morale: rowState.effects && Number.isFinite(rowState.effects.morale) ? rowState.effects.morale : 0,
+			horn: rowState.effects && Number.isFinite(rowState.effects.horn) ? rowState.effects.horn : 0,
+			mardroeme: rowState.effects && Number.isFinite(rowState.effects.mardroeme) ? rowState.effects.mardroeme : 0
+		};
+		(rowState.cards || []).forEach(serialized => {
+			const ownerId = serialized.ownerUserId || rowState.sideUserId || hostUserId;
+			const owner = playersByUserId[ownerId] || player_me;
+			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], serialized, owner.deck.faction);
+			onlineRestoreCardState(card, serialized, playersByUserId);
+			card.elem.classList.add("noclick");
+			onlineRestoreAddCard(row, card);
+		});
+		if (rowState.special) {
+			const ownerId = rowState.special.ownerUserId || rowState.sideUserId || hostUserId;
+			const owner = playersByUserId[ownerId] || player_me;
+			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], rowState.special, owner.deck.faction);
+			onlineRestoreCardState(card, rowState.special, playersByUserId);
+			row.special = card;
+			row.elem_special.appendChild(card.elem);
+			card.elem.classList.add("noclick");
+		}
+		row.updateScore();
+	});
+
+	(state.weather || []).forEach(serialized => {
+		const owner = playersByUserId[serialized.ownerUserId] || player_me;
+		const ownerId = owner === player_me ? hostUserId : guestUserId;
+		const card = onlineRestoreTakeCard(pools[ownerId], serialized, owner.deck.faction);
+		onlineRestoreCardState(card, serialized, playersByUserId);
+		card.elem.classList.add("noclick");
+		onlineRestoreAddCard(weather, card);
+		const abilities = typeof swIsSW === "function" && swIsSW(card) &&
+			typeof swWeatherAbilities === "function"
+			? swWeatherAbilities(card)
+			: typeof ncWeatherAbilities === "function"
+				? ncWeatherAbilities(card)
+				: card.abilities;
+		abilities.forEach(ability => {
+			if (weather.types[ability]) weather.types[ability].count++;
+			weather.types[ability]?.rows.forEach(row => {
+				const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
+				if (overlay) overlay.classList.add(ability);
+			});
+		});
+	});
+
+	[player_me, player_op].forEach(player => {
+		const userId = player === player_me ? hostUserId : guestUserId;
+		const publicPlayer = publicByUserId[userId] || {};
+		const privatePlayer = onlineRestoreSeatPrivate(options.privateState, userId, room.userId);
+		const pool = pools[userId];
+		player.grave.reset();
+		player.hand.reset();
+		player.deck.reset();
+		(publicPlayer.graveyard || []).forEach(serialized => {
+			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction);
+			onlineRestoreCardState(card, serialized, playersByUserId);
+			card.elem.classList.add("noclick");
+			onlineRestoreAddCard(player.grave, card);
+		});
+		(privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : []).forEach(name => {
+			const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction);
+			onlineRestoreAddCard(player.hand, card);
+		});
+		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckOrder)
+			? privatePlayer.deckOrder
+			: null;
+		if (deckOrder) {
+			deckOrder.forEach(name => {
+				const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction);
+				onlineRestoreAddCard(player.deck, card);
+			});
+		}
+		const handCount = Number.isInteger(publicPlayer.handCount) ? publicPlayer.handCount : player.hand.cards.length;
+		const deckCount = Number.isInteger(publicPlayer.deckCount) ? publicPlayer.deckCount : player.deck.cards.length;
+		while (player.hand.cards.length < handCount && pool.length) {
+			onlineRestoreAddCard(player.hand, pool.shift());
+		}
+		while (player.deck.cards.length < deckCount && pool.length) {
+			onlineRestoreAddCard(player.deck, pool.shift());
+		}
+		pool.forEach(card => onlineRestoreAddCard(player.deck, card));
+	});
+
+	const roundHistory = Array.isArray(options.privateState.roundHistory)
+		? options.privateState.roundHistory.map(round => ({
+			winner: round.winnerUserId ? playersByUserId[round.winnerUserId] || null : null,
+			score_me: Number.isFinite(round.scoreMe) ? round.scoreMe : 0,
+			score_op: Number.isFinite(round.scoreOp) ? round.scoreOp : 0
+		}))
+		: [];
+	game.roundHistory = roundHistory;
+	game.lastRoundWinner = roundHistory.length ? roundHistory[roundHistory.length - 1].winner : null;
+	game.roundCount = Number.isSafeInteger(state.round) ? state.round : 1;
+	game.firstPlayer = playersByUserId[state.firstPlayerUserId] || null;
+	game.currPlayer = playersByUserId[state.currentTurnUserId] || null;
+	if (state.redraw && typeof state.redraw === "object") {
+		game.onlineRedraw = Object.assign({}, state.redraw);
+	} else {
+		delete game.onlineRedraw;
+	}
+	if (state.choice && typeof state.choice === "object") {
+		game.onlineChoice = Object.assign({}, state.choice);
+	} else {
+		delete game.onlineChoice;
+	}
+	const restoredRandomState = Number.isInteger(options.privateState.randomState)
+		? options.privateState.randomState
+		: state.randomState;
+	if (Number.isInteger(restoredRandomState)) {
+		game.restoreRandomState(restoredRandomState);
+	} else {
+		game.randomGenerator = null;
+	}
+	board.updateLeader();
+	[player_me, player_op].forEach(player => {
+		player.total = 0;
+	});
+	board.row.forEach((row, index) => {
+		const rowState = state.rows[index];
+		if (!rowState) return;
+		row.total = 0;
+		row.updateScore();
+	});
+	[player_me, player_op].forEach(player => {
+		const userId = player === player_me ? hostUserId : guestUserId;
+		const publicPlayer = publicByUserId[userId];
+		if (!publicPlayer || !Number.isFinite(publicPlayer.total)) return;
+		player.total = publicPlayer.total;
+		document.getElementById("score-total-" + player.tag).children[0].innerHTML = player.total;
+	});
+	board.updateLeader();
+
+	game.onlineMatchContext = {
+		mode: state.mode,
+		game: game,
+		board: board,
+		me: player_me,
+		op: player_op,
+		seatUsers: seatUsers,
+		weather: weather
+	};
+	game.onlineMatchStarted = true;
+	game.onlineStartActionId = null;
+	game.activeOnlineActionId = null;
+	try {
+		options.sync.attachRemoteController(guestUserId, player_op.controller, game.onlineMatchContext);
+	} catch (error) {
+		if (!/already attached/i.test(error.message || "")) throw error;
+	}
+	if (game.onlineRedraw && game.onlineRedraw.userId === guestUserId &&
+		room.userId === guestUserId && !player_op.controller.redrawWaiter) {
+		player_op.controller.requestRedraw(
+			player_op.hand.cards,
+			Number.isInteger(game.onlineRedraw.limit) ? game.onlineRedraw.limit : 2
+		).catch(error => window.GwentOnline && window.GwentOnline.reportError(error));
+	}
+
+	document.getElementById("deck-customization").classList.add("hide");
+	document.getElementById("start-screen").classList.add("hide");
+	document.getElementById("draft-screen").classList.add("hide");
+	document.body.classList.remove("menu-open", "start-open", "draft-open");
+	ui.enablePlayer(room.userId === hostUserId && game.currPlayer === player_me);
+};
+
+window.GwentStartOnlineClassic = async function (options) {
+	if (!options || !options.room || !options.sync ||
+		options.room.game_mode !== "classic" ||
+		options.room.host_user_id !== window.GwentOnline.getRoom().userId ||
+		!options.room.guest_user_id ||
+		options.sync !== window.GwentOnline.getMatchSync()) {
+		throw new Error("The current user cannot start this Classic room.");
+	}
+	const selections = new Map(options.selections.map(selection => [selection.userId, selection.selection]));
+	if (selections.size !== 2 || !selections.has(options.room.host_user_id) ||
+		!selections.has(options.room.guest_user_id)) {
+		throw new Error("Both room participants must submit a deck before the match starts.");
+	}
+	const hostDeck = buildOnlineClassicDeck(selections.get(options.room.host_user_id));
+	const guestDeck = buildOnlineClassicDeck(selections.get(options.room.guest_user_id));
+
+	game.reset();
+	game.isDraftMode = false;
+	player_me = new Player(0, "Player 1", hostDeck);
+	player_op = new Player(1, "Player 2", guestDeck);
+	player_op.controller = new GwentRemoteController(player_op, options.room.guest_user_id, game);
+	game.onlineMatchContext = {
+		mode: "classic",
+		game: game,
+		board: board,
+		me: player_me,
+		op: player_op,
+		seatUsers: {
+			me: options.room.host_user_id,
+			op: options.room.guest_user_id
+		},
+		weather: weather
+	};
+	options.sync.attachRemoteController(
+		options.room.guest_user_id,
+		player_op.controller,
+		game.onlineMatchContext
+	);
+	game.onlineMatchStarted = false;
+	document.getElementById("deck-customization").classList.add("hide");
+	document.getElementById("start-screen").classList.add("hide");
+	document.body.classList.remove("menu-open", "start-open", "draft-open");
+	await game.startGame();
+};
+
+AudioManager.init();
+
+ui.enablePlayer(false);
+let dm = new DeckMaker();
+let draftManager = new DraftManager();
+window.GwentOnlineDraftManager = draftManager;
+
+document.getElementById("mode-classic").addEventListener("click", () => {
+	game.isDraftMode = false;
+	AudioManager.playSFX('menu_opening');
+	document.getElementById("start-screen").classList.add("hide");
+	// Show faction select instead of going directly to deck-customization
+	FactionSelectScreen.show();
+	document.body.classList.remove("menu-open", "start-open", "draft-open");
+});
+document.getElementById("mode-classic").addEventListener("mouseenter", CLICK_EVENT_SFX);
+
+document.getElementById("mode-draft").addEventListener("click", () => {
+	AudioManager.playSFX('menu_opening');
+	document.getElementById("start-screen").classList.add("hide");
+	document.getElementById("draft-screen").classList.remove("hide");
+	document.body.classList.add("menu-open", "draft-open");
+	document.body.classList.remove("start-open");
+	draftManager.startNewDraft();
+});
+document.getElementById("mode-draft").addEventListener("mouseenter", CLICK_EVENT_SFX);
+
+document.getElementById("back-to-menu").addEventListener("click", () => {
+	AudioManager.playSFX('menu_opening');
+	document.getElementById("deck-customization").classList.add("hide");
+	document.getElementById("start-screen").classList.remove("hide");
+	document.body.classList.add("menu-open", "start-open");
+	document.body.classList.remove("draft-open");
+});
+document.getElementById("back-to-menu").addEventListener("mouseenter", CLICK_EVENT_SFX);
+

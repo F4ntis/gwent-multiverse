@@ -1,0 +1,649 @@
+class AudioManager
+{
+	static source = {};
+	// Every sound instance that has been played, cached or one-shot, is kept
+	// here so the slider can change its volume even while it is playing.
+	static active = new Set();
+	static known = new WeakSet();
+
+	static init()
+	{
+		[
+			'turn_me', 'turn_op', "ui_card", 'ui_card_bank', 'open', 'draw',
+			'clear', 'fog', 'frost', 'rain', 
+			'horn', 'spy', 'medic', 'morale', 'scorch', 'bond', 'decoy', "mardroeme",
+			'hero', 'common_close', 'common_ranged', 'common_siege'
+		].forEach(s => AudioManager.source[s] = getAudio(s));
+		AudioManager.applyVolume();
+	}
+
+	// Applies the saved volume to cached sounds and to sounds already playing.
+	static applyVolume()
+	{
+		const volume = Settings.sfxVolume.get() / 100;
+		const apply = a => {
+			if (a && typeof a.volume === "number") a.volume = volume;
+		};
+		Object.values(AudioManager.source).forEach(apply);
+		AudioManager.active.forEach(apply);
+	}
+
+	// Registers an Audio instance so later slider changes affect it too.
+	static track(audio)
+	{
+		if (!audio || typeof audio.volume !== "number") return audio;
+		AudioManager.active.add(audio);
+		audio.volume = Settings.sfxVolume.get() / 100;
+		if (!AudioManager.known.has(audio)) {
+			AudioManager.known.add(audio);
+			audio.addEventListener("ended", () => AudioManager.active.delete(audio), { once: true });
+		}
+		return audio;
+	}
+
+	// Used when the sound toggle is switched off: silence sounds already playing.
+	static stopAll()
+	{
+		AudioManager.active.forEach(a => {
+			try { a.pause(); a.currentTime = 0; } catch (e) { /* not loaded */ }
+		});
+		AudioManager.active.clear();
+		Object.values(AudioManager.source).forEach(a => {
+			try { a.pause(); a.currentTime = 0; } catch (e) { /* not loaded */ }
+		});
+	}
+
+	static async play(key, waitTime = -1, forceWait = false)
+	{
+		if (AudioManager.source[key])
+		{
+			const audio = AudioManager.track(AudioManager.source[key]);
+			if (!audio)
+				return;
+			if (audio instanceof Audio)
+			{
+				const isPlaying = audio.currentTime > 0 && !audio.paused && !audio.ended 
+				if (isPlaying)
+				{
+					audio.pause();
+					audio.currentTime = 0;
+				}
+				if (waitTime === -1 || (!forceWait && waitTime >= audio.duration * 1000))
+					return await asyncAudio(audio);
+				else
+				{
+					audio.play();
+					return await sleep(waitTime);
+				}
+			}
+		}
+		else
+		{
+			return await playAudio(key)
+		}
+	}
+
+	static async playSFX(key, waitTime = -1, forceWait = false)
+	{
+		if (Settings.soundEffects.isEnabled())
+		{
+			return await AudioManager.play(key, waitTime, forceWait);
+		}
+	}
+}
+
+class AudioCycle
+{
+	constructor(...paths)
+	{
+		this.sources = [];
+		this.index = 0;
+		for (let i = 0; i < paths.length; ++i)
+		{
+			this.sources.push(AudioManager.track(getAudio(paths[i])));
+		}
+	}
+
+	play()
+	{
+		const audio = this.sources[this.index];
+		AudioManager.track(audio);
+		audio.play().then(() => {
+			audio.pause();
+			audio.currentTime = 0;
+		});
+		this.index = (this.index + 1) % this.sources.length;
+	}
+
+	pause()
+	{
+		this.sources.forEach(a => a.pause());
+	}
+}
+
+class ToggleOption
+{
+	constructor(key, enableByDefault = true, action = ()=>{})
+	{
+		this.key = key;
+		const saved = localStorage?.getItem(this.key);
+		this.enabled = (saved !== null && saved !== undefined) ? saved==="true" : enableByDefault;
+		this.action = action;
+	}
+	isEnabled() { return this.enabled; }
+	setEnabled(enable)
+	{
+		if (this.enabled === enable)
+		{
+			return;
+		}
+		this.enabled = enable;
+		if (localStorage)
+		{
+			localStorage.setItem(this.key, this.enabled);
+		}
+		this.action(this.enabled);
+	}
+	enable() { this.setEnabled(true); }
+	disable() { this.setEnabled(false); }
+	toggle() { this.setEnabled(!this.enabled); }
+}
+
+class SavedObject
+{
+	constructor(key, defaultValue = {}, action = ()=>{})
+	{
+		this.key = key;
+		const saved = localStorage?.getItem(this.key);
+		if (typeof defaultValue === "string" || defaultValue instanceof String)
+			defaultValue = JSON.parse(defaultValue);
+		this.obj = (saved !== null && saved !== undefined) ? JSON.parse(saved) : defaultValue;
+		this.action = action;
+	}
+	get()
+	{
+		return this.obj;
+	}
+	set(newObj)
+	{
+		if (!this.key)
+		{
+			return;
+		}
+		if (newObj === null || newObj === undefined)
+		{
+			newObj = {};
+		}
+		localStorage?.setItem(this.key, JSON.stringify(newObj));
+		if (this.action)
+			this.action(this.obj);
+	}
+	clear()
+	{
+		this.obj = {};
+		localStorage?.removeItem(this.key);
+	}
+}
+
+class SavedDeck extends SavedObject
+{
+	constructor(key, defaultValue = {}, action = ()=>{})
+	{
+		super(key, defaultValue, action);
+	}
+	get()
+	{
+		const temp_deck = {...super.get()};
+		if (temp_deck.cards)
+		{
+			temp_deck.cards = temp_deck.cards.map(c => ({index: c[0], count: c[1]}) );
+		}
+		return temp_deck;
+	}
+	set(newObj)
+	{
+		const temp_deck = {...newObj};
+		temp_deck.cards = newObj.cards.map(c => [c.index, c.count]);
+		super.set(temp_deck);
+	}
+	setCards(cards)
+	{
+		const deck = super.get();
+		deck.cards = cards.map(c => [c.index, c.count]);
+		super.set(deck);
+	}
+	setLeader(leader)
+	{
+		const deck = super.get();
+		deck.leader = leader.index;
+		super.set(deck);
+	}
+}
+
+class SavedString
+{
+	constructor(key, defaultValue = "", action = ()=>{})
+	{
+		this.key = key;
+		let saved = localStorage?.getItem(this.key);
+		if (saved === null || saved === undefined)
+			saved = defaultValue;
+		this.value = saved;
+		this.action = action;
+	}
+	get() { return this.value; }
+	set(newValue)
+	{
+		if (this.value === newValue)
+			return;
+		this.value = newValue;
+		localStorage?.setItem(this.key, newValue);
+		if (this.action)
+			this.action(this.value);
+	}
+}
+
+class SavedNumber
+{
+	constructor(key, defaultValue = 0, action = ()=>{})
+	{
+		this.key = key;
+		this.action = action;
+		const saved = localStorage?.getItem(key);
+		const parsed = saved === null || saved === undefined ? NaN : Number(saved);
+		this.value = Number.isFinite(parsed) ? parsed : defaultValue;
+	}
+	get() { return this.value; }
+	set(newValue)
+	{
+		const number = clamp(0, 100, Math.round(Number(newValue) || 0));
+		if (this.value === number) return;
+		this.value = number;
+		localStorage?.setItem(this.key, String(number));
+		this.action(number);
+	}
+}
+
+class Settings
+{
+	static music = new ToggleOption("gc-music", true);
+	static notifications = new ToggleOption("gc-notifications", true);
+	static soundEffects = new ToggleOption("gc-sound-effects", true);
+	static musicVolume = new SavedNumber("gc-music-volume", 70);
+	static sfxVolume = new SavedNumber("gc-sound-volume", 80);
+	static lastFaction = new SavedString("gc-last-faction", "realms"); 
+	static realmsDeck = new SavedDeck("gc-deck-realms", premade_deck[0]);
+	static nilfgaardDeck = new SavedDeck("gc-deck-nilfgaard", premade_deck[2]);
+	static monstersDeck = new SavedDeck("gc-deck-monsters", premade_deck[4]);
+	static scoiataelDeck = new SavedDeck("gc-deck-scoiatael", premade_deck[6]);
+	static skelligesDeck = new SavedDeck("gc-deck-skellige", premade_deck[8]);
+	static arasakaDeck = new SavedDeck("gc-deck-arasaka", cyberpunk_default_decks.arasaka);
+	static militechDeck = new SavedDeck("gc-deck-militech", cyberpunk_default_decks.militech);
+	static edgerunnersDeck = new SavedDeck("gc-deck-edgerunners", cyberpunk_default_decks.edgerunners);
+	static afterlifeDeck = new SavedDeck("gc-deck-afterlife", cyberpunk_default_decks.afterlife);
+	static nightcityDeck = new SavedDeck("gc-deck-nightcity", cyberpunk_default_decks.nightcity);
+	static nomadsDeck = new SavedDeck("gc-deck-nomads", cyberpunk_default_decks.nomads);
+	static ncCrewDeck = new SavedDeck("gc-deck-nc-crew-v3", nightcity_default_decks.nc_crew);
+	static ncEdgerunnersDeck = new SavedDeck("gc-deck-nc-edgerunners-v2", nightcity_default_decks.nc_edgerunners);
+	static ncCorpsDeck = new SavedDeck("gc-deck-nc-corps-v2", nightcity_default_decks.nc_corps);
+	static ncGangsDeck = new SavedDeck("gc-deck-nc-gangs-v2", nightcity_default_decks.nc_gangs);
+	static ncLegendsDeck = new SavedDeck("gc-deck-nc-legends-v2", nightcity_default_decks.nc_legends);
+	static swRebelsDeck = new SavedDeck("gc-deck-sw-rebels-v1", starwars_default_decks.sw_rebels);
+	static swEmpireDeck = new SavedDeck("gc-deck-sw-empire-v1", starwars_default_decks.sw_empire);
+	static swClonesDeck = new SavedDeck("gc-deck-sw-clones-v1", starwars_default_decks.sw_clones);
+	static swHuntersDeck = new SavedDeck("gc-deck-sw-hunters-v1", starwars_default_decks.sw_hunters);
+	static swDroidsDeck = new SavedDeck("gc-deck-sw-droids-v1", starwars_default_decks.sw_droids);
+	static brothelDeck = new SavedDeck("gc-deck-brothel-v1", nightcity_default_decks.brothel);
+	static opponentDeckCustom = new SavedDeck("gc-deck-opponent-custom");
+	
+	static getFactionSettings(factionName)
+	{
+		switch(factionName) {
+			case "realms":
+				return Settings.realmsDeck;
+			case "nilfgaard":
+				return Settings.nilfgaardDeck;
+			case "monsters":
+				return Settings.monstersDeck;
+			case "scoiatael":
+				return Settings.scoiataelDeck;
+			case "skellige":
+				return Settings.skelligesDeck;
+			case "arasaka":
+				return Settings.arasakaDeck;
+			case "militech":
+				return Settings.militechDeck;
+			case "edgerunners":
+				return Settings.edgerunnersDeck;
+			case "afterlife":
+				return Settings.afterlifeDeck;
+			case "nightcity":
+				return Settings.nightcityDeck;
+			case "nomads":
+				return Settings.nomadsDeck;
+			case "nc_crew":
+				return Settings.ncCrewDeck;
+			case "nc_edgerunners":
+				return Settings.ncEdgerunnersDeck;
+			case "nc_corps":
+				return Settings.ncCorpsDeck;
+			case "nc_gangs":
+				return Settings.ncGangsDeck;
+			case "nc_legends":
+				return Settings.ncLegendsDeck;
+			case "sw_rebels":
+				return Settings.swRebelsDeck;
+			case "sw_empire":
+				return Settings.swEmpireDeck;
+			case "sw_clones":
+				return Settings.swClonesDeck;
+			case "sw_hunters":
+				return Settings.swHuntersDeck;
+			case "sw_droids":
+				return Settings.swDroidsDeck;
+			case "brothel":
+				return Settings.brothelDeck;
+		}
+		return null;
+	}
+}
+
+class GameEvent
+{
+	constructor(id, signature)
+	{
+		this.id = id;
+		this.signature = signature;
+		if (!signature)
+		{
+			throw "Must pass in a signature as an array of param names";
+		}
+	}
+	bind(listenter)
+	{
+		window.addEventListener(this.id, listenter);
+	}
+	unbind(listenter)
+	{
+		window.removeEventListener(this.id, listenter);
+	}
+	dispatch(...params)
+	{
+		const detail = {};
+		for (let i = 0; i < params.length && i < this.signature.length; i++)
+		{
+			detail[this.signature[i]] = params[i];
+		}
+		window.dispatchEvent(new CustomEvent(this.id, {detail: detail}));
+	}
+}
+
+class EventManager 
+{
+	static rowSelected;
+	static previewCancelled;
+
+	constructor()
+	{
+		EventManager.rowSelected = new GameEvent("row-selected", ['row', 'player'])
+		EventManager.previewCancelled = new GameEvent("preview-cancelled", []);
+		EventManager.gameOpened = new GameEvent("game-opened", []);
+		EventManager.customizationOpened = new GameEvent('customize-opened', []);
+		EventManager.roundPassed = new GameEvent('round-passed', ['player', 'round']);
+		EventManager.roundStarted = new GameEvent('round-started', ['round', 'starting-player']);
+		EventManager.roundEnded = new GameEvent('round-started', ['round', 'points-me', 'points-op']);
+		EventManager.gameStateChanged = new GameEvent('game-state-changed', ['oldState', 'newState']);
+	}
+}
+
+// Translates a card between two containers
+async function translateTo(card, container_source, container_dest){
+	if (!container_dest || !container_source)
+		return;
+	if (container_dest === player_op.hand && container_source === player_op.deck)
+		return;
+	
+	let elem = card.elem;
+	let source = !container_source ? card.elem : getSourceElem(card, container_source, container_dest);
+	let dest = getDestinationElem(card, container_source, container_dest);
+	if (!isInDocument(elem))
+		source.appendChild(elem);
+	let x = trueOffsetLeft(dest) - trueOffsetLeft(elem) +dest.offsetWidth/2 - elem.offsetWidth;
+	let y = trueOffsetTop(dest) - trueOffsetTop(elem) +dest.offsetHeight/2 - elem.offsetHeight/2;
+	if (container_dest instanceof Row && container_dest.cards.length !== 0 && !card.isSpecial() ){
+		x += (container_dest.getSortedIndex(card) === container_dest.cards.length) ? elem.offsetWidth/2 : -elem.offsetWidth/2;
+	}
+	if (card.holder.controller instanceof ControllerAI)
+		x += elem.offsetWidth/2;
+	if (container_source instanceof Row && container_dest instanceof Grave && !card.isSpecial()) {
+		let mid = trueOffset(container_source.elem, true) + container_source.elem.offsetWidth/2;
+		x += trueOffset(elem, true) - mid;
+	}
+	if (container_source instanceof Row && container_dest === player_me.hand)
+		y *= 7/8;
+	await translate(elem, x, y);
+	
+	// Returns true if the element is visible in the viewport
+	function isInDocument(elem){
+		return elem.getBoundingClientRect().width !== 0;
+	}
+	
+	// Returns the true offset of a nested element in the viewport
+	function trueOffset(elem, left){
+		let total =0
+		let curr = elem;
+		while (curr){
+			total += (left ? curr.offsetLeft : curr.offsetTop);
+			curr = curr.parentElement;
+		}
+		return total;
+	}
+	function trueOffsetLeft(elem) {	return trueOffset(elem, true); }
+	function trueOffsetTop(elem) { return trueOffset(elem, false); }
+	
+	// Returns the source container's element to transition from
+	function getSourceElem(card, source, dest){
+		if (source instanceof HandAI)
+			return source.hidden_elem;
+		if (source instanceof Deck)
+			return source.elem.children[source.elem.children.length-2];
+		return source.elem;
+	}
+
+	// Returns the destination container's element to transition to
+	function getDestinationElem(card, source, dest){
+		if (dest instanceof HandAI)
+			return dest.hidden_elem;
+		if (card.isSpecial() && dest instanceof Row)
+			return dest.elem_special;
+		if (dest instanceof Row || dest instanceof Hand || dest instanceof Weather){
+			if (dest.cards.length === 0)
+				return dest.elem;
+			let index = dest.getSortedIndex(card);
+			let dcard = dest.cards[index === dest.cards.length ? index-1 : index];
+			return dcard.elem;
+		}
+		return dest.elem;
+	}
+}
+
+// Translates an element by x from the left and y from the top
+async function translate(elem, x, y){
+	let vw100 = 100 / document.getElementById("dimensions").offsetWidth;
+	x*=vw100;
+	y*=vw100 ;
+	elem.style.transform = "translate(" + x + "vw, " + y + "vw)";
+	let margin = elem.style.marginLeft;
+	elem.style.marginRight = -elem.offsetWidth*vw100 + "vw";
+	elem.style.marginLeft = "";
+	await sleep(499);
+	elem.style.transform = "";
+	elem.style.position = "";
+	elem.style.marginLeft = margin;
+	elem.style.marginRight = margin;
+}
+
+// Fades out an element until hidden over the duration
+async function fadeOut(elem, duration) {
+	await fade(false, elem, duration);
+}
+
+// Fades in an element until opaque over the duration
+async function fadeIn(elem, duration){
+	await fade(true, elem, duration);
+}
+
+// Fades an element over a duration 
+async function fade(fadeIn, elem, dur){
+	if (!elem)
+		return;
+	return new Promise(res => {
+		const startingOpacity = toInteger(elem.style.opacity);
+		const endOpacity = fadeIn ? 1 : 0;
+		const startTime = Date.now();
+		const endTime = startTime + dur;
+		if (fadeIn)
+			elem.classList.remove('hide');
+		const timer = setInterval(() => {
+			const currTime = Date.now();
+			const op = clamp(startingOpacity, endOpacity, map(startTime, endTime, startingOpacity, endOpacity, currTime));
+			elem.style.opacity = op;
+			if (op === endOpacity)
+			{
+				clearInterval(timer);
+				if (!fadeIn)
+					elem.classList.add('hide');
+				res();
+			}
+		}, DUR_FADE_STEP);
+	});
+}
+
+//      Get Image paths   
+// Appends a version to local images so cache-busting follows every asset.
+function assetURL(path) {
+	if (!path || !String(path).startsWith("img/")) return path;
+	return path + (String(path).includes("?") ? "&" : "?") + "v=" + GC_ASSET_VERSION;
+}
+function iconURL(name, ext = "png"){
+	return imgURL("icons/" + name, ext);
+}
+function largeURL(name, ext="jpg"){
+	return imgURL("lg/" + name, ext) 
+}
+function smallURL(name, ext="jpg"){
+	return imgURL("sm/" + name, ext);
+}
+function imgURL(path, ext) {
+	return "url('" + assetURL("img/" + path + "." + ext) + "')";
+}
+
+function setCardArtwork(elem, card, size = "large") {
+	if (!elem || !card) return;
+	// Invalidate any older image probe before choosing the new artwork.
+	const token = String(Number(elem.dataset.artToken || 0) + 1);
+	elem.dataset.artToken = token;
+	if (card.artwork) {
+		// Night City cards may need an explicit small derivative when the large
+		// and small folders use different file-name casing on case-sensitive hosts.
+		const smallArt = (card.filename && String(card.filename).includes("/"))
+			? card.filename
+			: card.artwork.replace("img/lg/", "img/sm/");
+		const artPath = assetURL(size === "small" ? smallArt : card.artwork);
+		elem.style.backgroundImage = `url("${artPath}")`;
+		elem.classList.add("cyber-card-art");
+		elem.classList.remove("no-art");
+		elem.removeAttribute("data-title");
+		const artProbe = new Image();
+		artProbe.onerror = () => {
+			if (elem.dataset.artToken !== token) return;
+			elem.classList.remove("cyber-card-art");
+			elem.style.removeProperty("background-image");
+			elem.classList.add("no-art");
+			elem.setAttribute("data-title", card.name);
+		};
+		artProbe.src = artPath;
+	} else if (card.filename) {
+		elem.classList.remove("cyber-card-art");
+		const faction = card.faction || card.deck;
+		elem.style.backgroundImage = (size === "small" ? smallURL : largeURL)(faction + "_" + card.filename);
+		elem.classList.remove("no-art");
+		elem.removeAttribute("data-title");
+	} else {
+		elem.classList.remove("cyber-card-art");
+		elem.style.removeProperty("background-image");
+		elem.classList.add("no-art");
+		elem.setAttribute("data-title", card.name);
+	}
+}
+
+// get sound effect path
+function audioURL(name, ext = "mp3") {
+	if (typeof name === "string" || name instanceof String)
+	{
+		if (name.includes('.'))
+		{
+			return "sfx/" + name; 
+		}
+	}
+	else if (name['name'])
+	{
+		if (name['ext'])
+		{
+			ext = name['ext'];
+		}
+		name = name['name'];
+	}
+	return "sfx/" + name + "." + ext;
+}
+
+// Get audio instance. The volume is set immediately so one-shot sounds obey
+// the slider from their very first frame (previously they played at 100%).
+function getAudio(name, ext = "mp3")
+{
+	const audio = new Audio(audioURL(name, ext));
+	audio.volume = Settings.sfxVolume.get() / 100;
+	return audio;
+}
+// Play sound effect
+async function playAudio(name, ext = "mp3")
+{
+	return await asyncAudio(AudioManager.track(getAudio(name, ext)));
+}
+
+function asyncAudio(audio)
+{
+	if (!userInteracted || !audio)
+		return
+	AudioManager.track(audio);
+	return new Promise(r => {
+		audio.play();
+		audio.onended = () => {
+			AudioManager.active.delete(audio);
+			r();
+		};
+	});
+}
+
+// Pauses execution until the passed number of milliseconds as expired
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Suspends execution until the predicate condition is met, checking every ms milliseconds
+function sleepUntil(predicate, ms) {
+	// A 0 ms interval pegs the CPU and can make the UI feel frozen.
+	ms = ms || 30;
+	return new Promise(resolve => {
+		let timer = setInterval( function () {
+			if (predicate()) {
+				clearInterval(timer);
+				resolve();
+			}
+		}, ms)
+	});
+}
+
+/*----------------------------------------------------*/
+
+
