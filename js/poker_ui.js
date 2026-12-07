@@ -30,13 +30,13 @@
         const labels = config.labels || {};
         const descriptions = config.descriptions || {};
         const bonuses = config.bonuses || {};
-        const keys = ["POKER", "QUADS", "FULL_HOUSE", "FLUSH", "STRAIGHT", "TRIPS", "TWO_PAIR", "PAIR"];
+        const keys = ["QUADS", "FULL_HOUSE", "FLUSH", "STRAIGHT", "TRIPS", "TWO_PAIR", "PAIR"];
 
         let html = '<header><h2>Row Combos</h2>' +
             '<button type="button" class="poker-cheatsheet-close" aria-label="Close">\u2715</button></header>' +
-            '<p class="poker-cheatsheet-intro">Each of your rows duels the row opposite it. ' +
+            '<p class="poker-cheatsheet-intro">Poker is one showdown: each of your rows duels the row opposite it. ' +
             'The better combo wins the row; equal combos are decided by the row\'s power. ' +
-            'Win 2 of 3 rows to win the round.</p><div class="poker-combo-list">';
+            'Win 2 of 3 rows to win the match.</p><div class="poker-combo-list">';
         for (const key of keys) {
             if (bonuses[key] === undefined) continue;
             html += '<div class="poker-combo" data-rank="' + key + '">' +
@@ -45,8 +45,8 @@
                 '<span class="poker-combo-desc">' + (descriptions[key] || "") + '</span></div>';
         }
         html += '</div><ul class="poker-cheatsheet-notes">' +
-            '<li>Rank 8 beats rank 1. Pairs and 3 or 4 of a kind count with any number of cards in the row; ' +
-            'straight, flush and full house need exactly 5.</li>' +
+            '<li>Top combo beats the one below it. Pairs and 3 or 4 of a kind count with any number of cards in the row; ' +
+            'all-different, run and full house need exactly 5.</li>' +
             '<li>A 6th card cancels the combo. An enemy spy in the row lowers it by one step.</li>' +
             '<li>Scorch burns one card from the best combo on the enemy side. Heroes are immune.</li>' +
             '<li>Cards with 0 power fill a slot but never count toward a combo.</li>' +
@@ -140,7 +140,6 @@
     // entries are hidden and must never leak into a poker deck.
     const POKER_COLLECTIONS = ["witcher3", "cyberpunk", "starwars", "witcher1"];
     const POKER_DECK_SIZE = 30;
-    const POKER_SPECIAL_SLOTS = 0;   // Poker decks have no special or weather cards.
     const POKER_UNIT_ROWS = new Set(["close", "ranged", "siege", "agile"]);
 
     function pokerCollectionOf(card) {
@@ -199,18 +198,27 @@
         return deck;
     }
 
-    // Build a true mixed deck: a random selection of cards from every active
-    // collection (Witcher 3, Cyberpunk/Night City, Star Wars, Witcher 1/Brothel).
-    // This gives far more variety than picking one premade deck per side.
-    function randomPokerDeck() {
+    // A shared, mirrored power recipe keeps both sides equally combo-ready.
+    // Powers 2-8 are the sweet spot for pairs, full houses and runs; four
+    // copies of each (plus two extras) give 30 cards and enough duplicates.
+    function buildPokerRecipe() {
+        const recipe = [];
+        for (let power = 2; power <= 8; power++)
+            for (let i = 0; i < 4; i++) recipe.push(power);
+        recipe.push(5, 7);
+        pokerShuffle(recipe);
+        return recipe;
+    }
+
+    // Build one player's deck from the shared power recipe. Both players get the
+    // same power spread; only the artwork, factions and abilities differ.
+    function randomPokerDeck(recipe) {
         if (typeof card_dict === "undefined" || !Array.isArray(card_dict))
             return randomPremadePokerDeck();
         if (typeof factions === "undefined" || !factions)
             return randomPremadePokerDeck();
 
-        const units = {};
-        POKER_COLLECTIONS.forEach(key => { units[key] = []; });
-        const specials = [];
+        const buckets = new Map(); // power -> [{index, collection, name}]
         const leaders = [];
 
         card_dict.forEach((card, index) => {
@@ -219,42 +227,68 @@
             if (!collection) return;
             const count = Number(card.count);
             if (!Number.isFinite(count) || count <= 0) return;
-            if (card.row === "leader") {
-                leaders.push(index);
-                return;
-            }
-            if (POKER_UNIT_ROWS.has(card.row))
-                units[collection].push(index);
-            else if (card.deck === "special" && card.row !== "weather")
-                specials.push(index);
+            if (card.row === "leader") { leaders.push(index); return; }
+            if (!POKER_UNIT_ROWS.has(card.row)) return;
+            const power = Number(card.basePower ?? card.strength);
+            if (!Number.isFinite(power) || power <= 0 || power > 10) return;
+            // Cards that summon extra units create uncontrolled rows; keep them
+            // out of poker so the 5-card puzzle stays readable.
+            const abilityText = [card.ability,
+                Array.isArray(card.abilities) ? card.abilities.join(" ") : card.abilities]
+                .filter(Boolean).join(" ").toLowerCase();
+            if (abilityText.includes("muster") || abilityText.includes("avenger")) return;
+            if (!buckets.has(power)) buckets.set(power, []);
+            buckets.get(power).push({ index, collection, name: card.name, power });
         });
 
-        const groups = POKER_COLLECTIONS.filter(key => units[key].length);
-        if (!groups.length || !leaders.length)
-            return randomPremadePokerDeck();
+        const powers = [...buckets.keys()].sort((a, b) => a - b);
+        if (!leaders.length || !powers.length) return randomPremadePokerDeck();
+        for (const p of powers) pokerShuffle(buckets.get(p));
 
-        groups.forEach(key => pokerShuffle(units[key]));
-        pokerShuffle(specials);
-
-        // Take one card from every collection in turn, so no single faction can
-        // dominate the deck. Two special/weather cards keep the original flavor.
-        const specialCount = Math.min(POKER_SPECIAL_SLOTS, specials.length);
-        const unitTarget = POKER_DECK_SIZE - specialCount;
+        const plan = (Array.isArray(recipe) && recipe.length) ? recipe.slice() : buildPokerRecipe();
         const chosen = [];
-        let cursor = 0;
-        while (chosen.length < unitTarget && cursor < POKER_DECK_SIZE * 20) {
-            const key = groups[cursor % groups.length];
-            cursor++;
-            const index = units[key].pop();
-            if (index !== undefined) chosen.push(index);
-        }
-        for (let i = 0; i < specialCount; i++) chosen.push(specials[i]);
+        const usedNames = new Set();
+        const usedCollections = [];
 
+        function nearestPower(target) {
+            return powers.reduce((best, p) =>
+                Math.abs(p - target) < Math.abs(best - target) ? p : best, powers[0]);
+        }
+
+        function take(power) {
+            for (const p of [power, nearestPower(power)]) {
+                const list = buckets.get(p);
+                if (!list || !list.length) continue;
+                // Prefer a fresh name, then a collection not used recently.
+                // Repeats are allowed only when the power pool is tiny.
+                const ranked = list.slice().sort((a, b) => {
+                    const au = usedNames.has(a.name) ? 1 : 0;
+                    const bu = usedNames.has(b.name) ? 1 : 0;
+                    if (au !== bu) return au - bu;
+                    return usedCollections.lastIndexOf(a.collection) -
+                        usedCollections.lastIndexOf(b.collection);
+                });
+                const cand = ranked[0];
+                usedNames.add(cand.name);
+                usedCollections.push(cand.collection);
+                chosen.push(cand.index);
+                return true;
+            }
+            return false;
+        }
+
+        for (const power of plan) {
+            if (chosen.length >= POKER_DECK_SIZE) break;
+            take(power);
+        }
+        while (chosen.length < POKER_DECK_SIZE) {
+            if (!take(powers[gameRandomInt(powers.length)])) break;
+        }
         pokerShuffle(chosen);
 
         const leaderIndex = leaders[gameRandomInt(leaders.length)];
         const leader = card_dict[leaderIndex];
-        if (!leader || !factions[leader.deck])
+        if (!leader || !factions[leader.deck] || chosen.length < 25)
             return randomPremadePokerDeck();
 
         return {
@@ -268,8 +302,11 @@
     // No faction screen and no deck builder are involved.
     function startPokerGame() {
         if (typeof game === "undefined" || typeof Player !== "function") return false;
-        const meDeck = randomPokerDeck();
-        const opDeck = randomPokerDeck();
+        // Both sides draw from the same mirrored power recipe so the showdown
+        // is decided by play, not by one deck rolling a better curve.
+        const recipe = buildPokerRecipe();
+        const meDeck = randomPokerDeck(recipe);
+        const opDeck = randomPokerDeck(recipe);
         if (!meDeck || !opDeck || !meDeck.leader || !opDeck.leader) return false;
 
         if (typeof activatePokerMode === "function") activatePokerMode();
@@ -306,7 +343,7 @@
         const rank = strength.rank;
         if (rank === "NONE") return [];
         if (own.length === POKER_CONFIG.exactRowSize &&
-            (rank === "STRAIGHT" || rank === "FLUSH" || rank === "POKER" || rank === "FULL_HOUSE"))
+            (rank === "STRAIGHT" || rank === "FLUSH" || rank === "FULL_HOUSE"))
             return own;
         const counts = {};
         own.forEach(c => { counts[c.basePower] = (counts[c.basePower] || 0) + 1; });
