@@ -66,6 +66,12 @@
 
         // Cards still in hand that could go to the given row.
         handPool(row, exclude) {
+            if (game.pokerMode) {
+                // Any unit may go into any row in poker, so the whole hand is
+                // a valid pool for every row.
+                return this.player.hand.cards.filter(c => c !== exclude && isUnit(c) &&
+                    !c.abilities.includes("spy"));
+            }
             return this.player.hand.cards.filter(c => c !== exclude && isUnit(c) &&
                 !c.abilities.includes("spy") &&
                 (c.row === row.type || (c.row === "agile" && (row.type === "close" || row.type === "ranged"))));
@@ -184,12 +190,47 @@
                 return Math.min(6, w * 0.2) - t.cardCost;
             }
             const isSpy = card.abilities.includes("spy");
-            const row = card.row === "agile" ? this.determineAgileRow(card) : board.getRow(card, card.row, this.player);
-            if (!row) return -99;
-            const gain = this.duelGain(card, row);
-            const build = isSpy ? 0 : this.rowDelta(card, row) * t.build;
             const cost = t.cardCost + t.powerCost * card.basePower - (isSpy ? t.spy : 0);
-            return gain + build - cost;
+            if (isSpy) {
+                const row = board.getRow(card, card.row, this.player);
+                return row ? this.duelGain(card, row) - cost : -99;
+            }
+            // Any unit can go anywhere: score the best of my three rows.
+            const size = SIZE();
+            const rows = this.ownRows().filter(row =>
+                row.cards.filter(c => this.isMine(c)).length < size);
+            if (!rows.length) return -99;
+            let best = -Infinity;
+            for (const row of rows) {
+                const gain = this.duelGain(card, row);
+                const build = this.rowDelta(card, row) * t.build;
+                best = Math.max(best, gain + build);
+            }
+            return best - cost;
+        }
+
+        // Place ordinary units into whichever row gives the best combo/duel
+        // value. Spies and scorches keep their special placement rules.
+        async playCard(card, max, data) {
+            if (!game.pokerMode || !board.pokerMode() || !isUnit(card))
+                return super.playCard(card, max, data);
+            if (card.abilities.includes("spy") ||
+                card.abilities.some(a => a.startsWith("scorch") || a === "cyber_scorch"))
+                return super.playCard(card, max, data);
+            const size = SIZE();
+            const rows = this.ownRows().filter(row =>
+                row.cards.filter(c => this.isMine(c)).length < size);
+            if (!rows.length)
+                return super.playCard(card, max, data);
+            const t = this.tune();
+            let best = null, bestScore = -Infinity;
+            for (const row of rows) {
+                const score = this.duelGain(card, row) +
+                    this.rowDelta(card, row) * t.build +
+                    row.calcCardScore(card) * 0.05;
+                if (score > bestScore) { bestScore = score; best = row; }
+            }
+            await this.player.playCardToRow(card, best);
         }
 
         async startTurn(player, runId = game.runId) {
