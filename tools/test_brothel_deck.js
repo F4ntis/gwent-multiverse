@@ -6,7 +6,17 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const dataPath = path.join(__dirname, "..", "js", "nightcity_data.js");
-const gameSource = fs.readFileSync(path.join(__dirname, "..", "js", "gwent.js"), "utf8");
+const gameSource = [
+  "js/gwent-ai.js",
+  "js/gwent-board.js",
+  "js/gwent-game.js",
+  "js/gwent-ui.js",
+  "js/gwent-deckmaker.js",
+  "js/gwent-systems.js",
+  "js/gwent-draft.js",
+  "js/gwent-boot.js",
+  "js/gwent-screens.js"
+].map(f => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");
 const nightcitySource = fs.readFileSync(path.join(__dirname, "..", "js", "nightcity.js"), "utf8");
 const index = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const styles = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
