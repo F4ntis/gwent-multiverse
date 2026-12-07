@@ -10,7 +10,7 @@
 	<meta http-equiv="Pragma" content="no-cache" />
 	<meta http-equiv="Expires" content="0" />
 	<meta name="author" content="Arun Sundaram, Szymon Turkiewicz (F4ntis)" />
-	<meta name="description" content="Gwent Multiverse (Gwint Multiverse) — darmowa gra karciana w przeglądarce. Gwint online i Gwent online: The Witcher 3 oraz Cyberpunk 2077 Night City. Zbuduj talię, wybierz lidera i zagraj w gwinta przeciwko AI w trybie 1vs1 lub Multiverse Draft. Play Gwent online free, no download." />
+	<meta name="description" content="Gwent Multiverse (Gwint Multiverse) - darmowa gra karciana w przeglądarce. Gwint online i Gwent online: The Witcher 3 oraz Cyberpunk 2077 Night City. Zbuduj talię, wybierz lidera i zagraj w gwinta przeciwko AI w trybie 1vs1 lub Multiverse Draft. Play Gwent online free, no download." />
 	<meta name="theme-color" content="#0b0d0c" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<link rel="canonical" href="https://f4ntis.github.io/gwent-multiverse/" />
@@ -18,15 +18,15 @@
 	<!-- Open Graph / social and bot previews -->
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Gwent Multiverse" />
-	<meta property="og:title" content="Gwent Multiverse — Gwent &amp; Gwint Multiverse Card Game" />
-	<meta property="og:description" content="Play Gwent online / zagraj w gwinta online: The Witcher 3 i Cyberpunk 2077 Night City w jednym darmowym multiverse. Gwent Multiverse — Gwint Multiverse." />
+	<meta property="og:title" content="Gwent Multiverse - Gwent &amp; Gwint Multiverse Card Game" />
+	<meta property="og:description" content="Play Gwent online / zagraj w gwinta online: The Witcher 3 i Cyberpunk 2077 Night City w jednym darmowym multiverse. Gwent Multiverse - Gwint Multiverse." />
 	<meta property="og:image" content="https://f4ntis.github.io/gwent-multiverse/img/logo.png" />
 	<meta property="og:url" content="https://f4ntis.github.io/gwent-multiverse/" />
 	<meta property="og:locale" content="en_US" />
 	<meta property="og:locale:alternate" content="pl_PL" />
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content="Gwent Multiverse — Gwent &amp; Gwint Multiverse Card Game" />
-	<meta name="twitter:description" content="Gwint online i Gwent online — darmowa gra karciana: The Witcher 3 + Cyberpunk 2077 Night City. Play Gwent in browser, no download." />
+	<meta name="twitter:title" content="Gwent Multiverse - Gwent &amp; Gwint Multiverse Card Game" />
+	<meta name="twitter:description" content="Gwint online i Gwent online - darmowa gra karciana: The Witcher 3 + Cyberpunk 2077 Night City. Play Gwent in browser, no download." />
 	<meta name="twitter:image" content="https://f4ntis.github.io/gwent-multiverse/img/logo.png" />
 
 	<script type="application/ld+json">
@@ -55,8 +55,8 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link rel="icon" type="image/png" href="icona.png">
 	<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
-	<link rel="stylesheet" type="text/css" href="style.css?v=20261206i" />
-	<link rel="stylesheet" type="text/css" href="css/poker.css?v=20261206i" />
+	<link rel="stylesheet" href="style.css?v=20261207e" />
+	<link rel="stylesheet" href="css/poker.css?v=20261207e" />
 </head>
 
 <body class="menu-open start-open">
@@ -249,21 +249,16 @@
 			</tbody>
 		</table>
 		<p class="hide">The battle cannot end in a draw. You can play a rematch using the same decks or surrender.</p>
-		<button>Customize</button>
-		<button>Rematch</button>
-		<button>New Game</button>
+		<button type="button">Customize</button>
+		<button type="button">Rematch</button>
+		<button type="button">New Game</button>
 	</section>
 	
-	<section id="deck-selector">
-		
-	</section>
-	
-
 </main>
 
 <section id="portrait-game-notice" role="status" aria-live="polite">
 	<div>
-		<div class="portrait-game-icon" aria-hidden="true"><span>↻</span></div>
+		<div class="portrait-game-icon" aria-hidden="true"><span>&#8635;</span></div>
 		<h1>Rotate your device</h1>
 		<p>The battle board is designed for landscape. Menus and Draft work in portrait.</p>
 	</div>
@@ -361,7 +356,7 @@
 					</div>
 					<span class="mode-badge">Multiverse Arena</span>
 					<span class="mode-title">Draft Mode</span>
-					<span class="mode-desc">Pick 1 of 2 balanced cards each turn — the rejected card goes straight to your opponent!</span>
+					<span class="mode-desc">Pick 1 of 2 balanced cards each turn - the rejected card goes straight to your opponent!</span>
 					<span class="mode-cta">Start Draft</span>
 				</button>
 			</div>
@@ -375,7 +370,7 @@
 					</div>
 					<span class="mode-badge">Row Combos</span>
 					<span class="mode-title">Poker Mode</span>
-					<span class="mode-desc">Jump straight in with a mixed deck built from cards across every collection. Fill a row with 5 cards to earn combo bonuses like pairs, runs and full houses.</span>
+					<span class="mode-desc">One showdown, mixed decks. Place any unit in any row, build the best combos - pairs, runs, full houses - and win the row duels.</span>
 					<span class="mode-cta">Start Random Game</span>
 				</button>
 			</div>
@@ -397,7 +392,7 @@
 							<option value="witcher3">The Witcher 3</option>
 							<option value="cyberpunk">Cyberpunk 2077</option>
 							<option value="starwars">Star Wars</option>
-							<option value="witcher1">The Witcher 1 · Brothel</option>
+							<option value="witcher1">The Witcher 1 - Brothel</option>
 							<option value="mixed">Mix (All Decks)</option>
 						</select>
 					</label>
@@ -473,11 +468,11 @@
 				</div>
 				<div class="draft-stat-box">
 					<span class="draft-stat-label">Your Leader</span>
-					<span id="draft-stat-leader" class="draft-stat-val">—</span>
+					<span id="draft-stat-leader" class="draft-stat-val">-</span>
 				</div>
 				<div class="draft-stat-box">
 					<span class="draft-stat-label">Opponent Leader</span>
-					<span id="draft-stat-op-leader" class="draft-stat-val">—</span>
+					<span id="draft-stat-op-leader" class="draft-stat-val">-</span>
 				</div>
 			</div>
 		</div>
@@ -510,7 +505,7 @@
 	<div id="fs-bg"></div>
 	<div id="fs-content">
 		<div id="fs-header">
-			<button id="fs-back-btn" class="fs-back">← Back</button>
+			<button id="fs-back-btn" class="fs-back" type="button">&#8592; Back</button>
 			<div id="fs-title-wrap">
 				<h1 id="fs-title">Choose Your Deck</h1>
 				<p id="fs-subtitle">Pick a world, then choose a faction deck</p>
@@ -555,7 +550,7 @@
 				<header class="deck-franchise-heading">
 					<div>
 						<h2 id="witcher1-decks-title">The Witcher</h2>
-						<p>Standalone Witcher 1 deck — uses The Witcher 3 neutral, weather and special cards.</p>
+						<p>Standalone Witcher 1 deck - uses The Witcher 3 neutral, weather and special cards.</p>
 					</div>
 				</header>
 				<div id="fs-witcher1-factions">
@@ -603,19 +598,19 @@
 		<p>Hero Cards</p>
 		<p>0</p>
 	</div>
-	<button id="start-game">Start game</button>
+	<button id="start-game" type="button">Start game</button>
 	<div id="opponent-preview" class="center">
 		<div>
 			<p>Oponent's Deck</p>
 		</div>
 		<div class="center">
-			<button id="op-preview-open" class="hide" data-title="View opponent"></button>
+			<button id="op-preview-open" class="hide" type="button" data-title="View opponent"></button>
 			<div id="op-preview-faction" class="hide"></div>
 			<label id="op-preview-leader" for="add-opponent" data-title="Upload opponent">
 				<input type="file" id="add-opponent" style="display:none;"/>
 				<p>Random</p>
 			</label>
-			<button id="op-preview-clear" class="hide" data-title="Clear opponent"></button>
+			<button id="op-preview-clear" class="hide" type="button" data-title="Clear opponent"></button>
 		</div>
 	</div>
 </section>
@@ -641,33 +636,41 @@
 <audio id="background-music" preload="none" aria-hidden="true"></audio>
 
 <!-- Crawlable description for search engines (gwent multiverse / gwint multiverse). -->
-<section id="seo-copy" aria-label="About Gwent Multiverse — Gwint Multiverse">
-	<h2>Gwent Multiverse — Gwint Multiverse — Gwint online i Gwent online</h2>
+<section id="seo-copy" aria-label="About Gwent Multiverse - Gwint Multiverse">
+	<h2>Gwent Multiverse - Gwint Multiverse - Gwint online i Gwent online</h2>
 	<p>Gwent Multiverse is a free browser card game for fans of The Witcher 3 and Cyberpunk 2077. Play Gwent online with Northern Realms, Nilfgaard, Monsters, Scoia'tael and Skellige decks, or enter Night City with Crew, Edgerunners, Corporations, Night City Gangs and Legends &amp; Blackwall. Choose one of four leaders per faction, customize a 22-unit deck and duel the AI in 1 vs 1, or join the Multiverse Draft where every pick matters. No download, no registration: just play gwent in your browser.</p>
-	<p>Szukasz gwint online, gwint multiverse albo gwent multiverse? To darmowa gra karciana w przeglądarce, która łączy Gwint z The Witcher 3 z kartami Cyberpunk 2077 Night City. Zbuduj talię, wybierz lidera i zagraj w gwinta przeciwko komputerowi w trybie 1 na 1 lub Multiverse Draft. Gwint karciana, darmowy gwint, zagraj w gwinta — wszystko bez pobierania.</p>
+	<p>Szukasz gwint online, gwint multiverse albo gwent multiverse? To darmowa gra karciana w przeglądarce, która łączy Gwint z The Witcher 3 z kartami Cyberpunk 2077 Night City. Zbuduj talię, wybierz lidera i zagraj w gwinta przeciwko komputerowi w trybie 1 na 1 lub Multiverse Draft. Gwint karciana, darmowy gwint, zagraj w gwinta - wszystko bez pobierania.</p>
 	<p>Popular search terms: gwint online, gwent online, gwent multiverse, gwint multiverse, gwint karciana, gwent card game, play gwent online, zagraj w gwinta, darmowy gwint, the witcher 3 gwent, cyberpunk 2077 card game, night city card game, multiverse draft, gwint draft, gwent draft, free card game, gra karciana online.</p>
 </section>
 
-<script type="text/javascript" src="js/common.js?v=20261206i"></script>
-<script type="text/javascript" src="js/cards.js?v=20261206i"></script>
-<script type="text/javascript" src="js/decks.js?v=20261206i"></script>
-<script type="text/javascript" src="js/abilities.js?v=20261206i"></script>
-<script type="text/javascript" src="js/factions.js?v=20261206i"></script>
-<script type="text/javascript" src="js/cyberpunk.js?v=20261206i"></script>
-<script type="text/javascript" src="js/nightcity_rules.js?v=20261206i"></script>
-<script type="text/javascript" src="js/nightcity_data.js?v=20261206i"></script>
-<script type="text/javascript" src="js/nightcity.js?v=20261206i"></script>
-<script type="text/javascript" src="js/starwars_data.js?v=20261206i"></script>
-<script type="text/javascript" src="js/starwars.js?v=20261206i"></script>
-<script type="text/javascript" src="js/draft_pools.js?v=20261206i"></script>
-<script type="text/javascript" src="js/poker_config.js?v=20261206i"></script>
-<script type="text/javascript" src="js/poker_rules.js?v=20261206i"></script>
-<script type="text/javascript" src="js/poker_ai.js?v=20261206i"></script>
-<script type="text/javascript" src="js/poker_ui.js?v=20261206i"></script>
-<script type="text/javascript" src="js/gwent.js?v=20261206i"></script>
-<script type="text/javascript" src="js/poker_controller.js?v=20261206i"></script>
+<script src="js/common.js?v=20261207e"></script>
+<script src="js/cards.js?v=20261207e"></script>
+<script src="js/decks.js?v=20261207e"></script>
+<script src="js/abilities.js?v=20261207e"></script>
+<script src="js/factions.js?v=20261207e"></script>
+<script src="js/cyberpunk.js?v=20261207e"></script>
+<script src="js/nightcity_rules.js?v=20261207e"></script>
+<script src="js/nightcity_data.js?v=20261207e"></script>
+<script src="js/nightcity.js?v=20261207e"></script>
+<script src="js/starwars_data.js?v=20261207e"></script>
+<script src="js/starwars.js?v=20261207e"></script>
+<script src="js/draft_pools.js?v=20261207e"></script>
+<script src="js/poker_config.js?v=20261207e"></script>
+<script src="js/poker_rules.js?v=20261207e"></script>
+<script src="js/poker_ai.js?v=20261207e"></script>
+<script src="js/poker_ui.js?v=20261207e"></script>
+<script src="js/gwent-ai.js?v=20261207e"></script>
+<script src="js/gwent-board.js?v=20261207e"></script>
+<script src="js/gwent-game.js?v=20261207e"></script>
+<script src="js/gwent-ui.js?v=20261207e"></script>
+<script src="js/gwent-deckmaker.js?v=20261207e"></script>
+<script src="js/gwent-systems.js?v=20261207e"></script>
+<script src="js/gwent-draft.js?v=20261207e"></script>
+<script src="js/gwent-boot.js?v=20261207e"></script>
+<script src="js/gwent-screens.js?v=20261207e"></script>
+<script src="js/poker_controller.js?v=20261207e"></script>
 
-<script type="text/javascript">
+<script>
 // Poker mode menu wiring.
 document.addEventListener('DOMContentLoaded', function () {
     var pokerBtn = document.getElementById('mode-poker');
