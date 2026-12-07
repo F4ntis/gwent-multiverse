@@ -36,12 +36,12 @@ function objectMap(name) {
 	return map;
 }
 
-function assertArtwork(label, map, name) {
+function assertArtwork(label, map, name, smallMap = {}) {
 	const large = map[name];
 	assert.ok(large, label + " is missing artwork for " + name);
 	assert.match(large, /^img\/lg\/[^/]+\.(jpg|png)$/, label + " artwork must be a local raster image: " + name + " -> " + large);
 	assert.ok(fs.existsSync(path.join(root, large)), label + " large artwork is missing: " + large);
-	const small = large.replace("img/lg/", "img/sm/");
+	const small = smallMap[name] || large.replace("img/lg/", "img/sm/");
 	assert.ok(fs.existsSync(path.join(root, small)), label + " small artwork is missing: " + small);
 }
 
@@ -52,6 +52,7 @@ const artMaps = {
 	gangs: objectMap("ncGangsArt"),
 	legends: objectMap("ncLegendsArt")
 };
+const smallArtMaps = { crew: objectMap("ncCrewArtSmall") };
 const leaderArt = objectMap("ncLeaderArtMap");
 const brothelArt = objectMap("ncBrothelArt");
 const brothelLeaderArt = objectMap("ncBrothelLeaderArt");
@@ -63,7 +64,7 @@ for (const [key, faction] of Object.entries(ncFactions)) {
 	const map = artMaps[key];
 	assert.ok(map, "No artwork map registered for " + label);
 	for (const unit of faction.units) {
-		assertArtwork(label, map, unit[0]);
+		assertArtwork(label, map, unit[0], smallArtMaps[key]);
 		unitCount++;
 	}
 	for (const leader of faction.leaders) {
@@ -119,7 +120,17 @@ for (const name of sharedNames) {
 }
 
 // UI wiring guards for the current build.
-const gwentSource = fs.readFileSync(path.join(root, "js", "gwent.js"), "utf8");
+const gwentSource = [
+  "js/gwent-ai.js",
+  "js/gwent-board.js",
+  "js/gwent-game.js",
+  "js/gwent-ui.js",
+  "js/gwent-deckmaker.js",
+  "js/gwent-systems.js",
+  "js/gwent-draft.js",
+  "js/gwent-boot.js",
+  "js/gwent-screens.js"
+].map(f => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
 assert.ok(!/stats\.hero\s*>\s*4/.test(gwentSource), "Hero copy cap must stay removed");
 assert.ok(/if \(card\.description\) return card\.description;/.test(gwentSource), "Draft must show card-specific leader descriptions");
 assert.ok(/deckScreen\.querySelector\("#card-bank"\)\.scrollTop = 0;/.test(gwentSource), "Changing factions must reset the card collection scroll");
