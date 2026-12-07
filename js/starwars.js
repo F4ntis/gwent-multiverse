@@ -154,7 +154,6 @@ const swLeaderArt = {
 	"Bossk": "img/lg/sw_hunters_bossk_lr.jpg",
 	"Dengar": "img/lg/sw_hunters_dengar_lr.jpg",
 	"Fennec Shand": "img/lg/sw_hunters_fennec_shand_lr.jpg",
-	"Jabba the Hutt": "img/lg/sw_hunters_jabba_the_hutt_lr.jpg",
 	"C-3PO": "img/lg/sw_droids_C3PO_lr.jpg",
 	"IG-88": "img/lg/sw_droids_IG88_lr.jpg",
 	"K-2SO": "img/lg/sw_droids_K2SO_lr.jpg",
@@ -355,7 +354,8 @@ swRegisterAbility("sw_cleaver", "Cleave",
 		const enemyRow = board.getRow(card, row.type, card.holder.opponent());
 		const ordinary = enemyRow.cards.filter(c => c.isUnit() && !c.hero);
 		// The threshold counts the whole row, Heroes too; only ordinary units die.
-		if (enemyRow.total < 10 || !ordinary.length) return;
+		// Fresh calcScore() avoids the stale row.total seen during placement.
+		if (enemyRow.calcScore() < 10 || !ordinary.length) return;
 		const max = Math.max(...ordinary.map(swPower));
 		await swDestroy(ordinary.filter(c => swPower(c) === max));
 	} }, "scorch");
@@ -387,8 +387,8 @@ swRegisterAbility("sw_superlaser", "Superlaser",
 	{ placed: async (card, row) => {
 		const units = scorchUnits();
 		if (units.length) {
-			const max = Math.max(...units.map(c => c.power));
-			await swDestroy(units.filter(c => c.power === max));
+			const max = Math.max(...units.map(c => swPower(c)));
+			await swDestroy(units.filter(c => swPower(c) === max));
 		}
 		await swFinishSpecial(card, row);
 	} }, "scorch");
@@ -454,7 +454,7 @@ swLeader("sw_leader_row_cleave", "Cleave Row",
 	async (leader, player) => {
 		const row = board.getRow(leader, leader.swRow, player.opponent());
 		const units = row.cards.filter(c => c.isUnit() && !c.hero);
-		if (row.total < 10 || !units.length) return;
+		if (row.calcScore() < 10 || !units.length) return;
 		const max = Math.max(...units.map(swPower));
 		await swDestroy(units.filter(c => swPower(c) === max));
 	}, "scorch");
