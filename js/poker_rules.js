@@ -73,7 +73,6 @@
             breakdown: extra ? Object.assign({}, breakdown, extra) : breakdown
         });
 
-        if (straight && sameCategory) return mk("POKER");
         if (groups.four.length === 1) return mk("QUADS", { value: groups.four[0] });
         if (groups.three.length === 1 && groups.two.length === 1) {
             return mk("FULL_HOUSE", { three: groups.three[0], pair: groups.two[0] });
@@ -134,13 +133,13 @@
     }
 
     const POKER_HANDS = [
-        "POKER", "QUADS", "FULL_HOUSE", "FLUSH", "STRAIGHT",
+        "QUADS", "FULL_HOUSE", "FLUSH", "STRAIGHT",
         "TRIPS", "TWO_PAIR", "PAIR"
     ];
 
     // ---- Showdown: every row duels the opposite row; hands decide, power breaks ties.
     const RANK_ORDER = ["NONE", "PAIR", "TWO_PAIR", "TRIPS", "STRAIGHT", "FLUSH",
-        "FULL_HOUSE", "QUADS", "POKER"];
+        "FULL_HOUSE", "QUADS"];
 
     function ownerOf(card) { return card.owner || card.holder; }
 
