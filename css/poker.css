@@ -235,7 +235,7 @@
    and cheat sheet. Change a colour here to change it everywhere. ---- */
 :root {
   --pk-POKER: #ff3df0;
-  --pk-QUADS: #ff4d4d;
+  --pk-QUADS: #ff1a1a;
   --pk-FULL_HOUSE: #ff9f1c;
   --pk-FLUSH: #35e0ff;
   --pk-STRAIGHT: #4d8dff;
@@ -268,7 +268,9 @@
 [data-poker-rank="QUADS"] {
   outline: 0.18vw solid var(--pk-QUADS);
   outline-offset: -0.18vw;
-  box-shadow: inset 0 0 1.6vw var(--pk-QUADS), 0 0 1vw var(--pk-QUADS);
+  outline-width: 0.26vw;
+  background: rgba(255, 26, 26, 0.22);
+  box-shadow: inset 0 0 2.6vw 0.3vw var(--pk-QUADS), 0 0 1.8vw 0.2vw var(--pk-QUADS);
   border-radius: 0.4vw;
 }
 .poker-row-badge.is-full[data-rank="QUADS"] {
@@ -426,5 +428,5 @@
   background: rgba(0, 0, 0, 0.75);
 }
 [data-poker-duel="win"] .poker-row-badge::after { content: "WIN"; color: #3ddc84; }
-[data-poker-duel="lose"] .poker-row-badge::after { content: "LOSE"; color: #ff6b6b; }
+[data-poker-duel="lose"] .poker-row-badge::after { content: "LOSE"; color: #ff2a2a; }
 [data-poker-duel="tie"] .poker-row-badge::after { content: "TIE"; color: #ddd; }
