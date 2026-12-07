@@ -717,7 +717,6 @@ body:has(#toggle-sfx:focus-within) #toggle-notifications { transform: translateX
 #end-screen tbody :first-child th {
 	font-size: .9vw;
 	text-align: center;
-	color: darkslategrey;
 	color: rgb(100,100,100);
 }
 
@@ -885,7 +884,7 @@ main { background-image: url('img/boardtest8.png'); }
 }
 #leader-op .leader-container::after {
 	left: unset;
-	bottom: -2.2vw;;
+	bottom: -2.2vw;
 }
 
 #leader-me {
@@ -893,7 +892,7 @@ main { background-image: url('img/boardtest8.png'); }
 }
 #leader-me .leader-container::after {
 	left: unset;
-	bottom: -2.2vw;;
+	bottom: -2.2vw;
 }
 
 .leader-box.leader-disabled .leader-active > div {
@@ -1263,9 +1262,6 @@ main { background-image: url('img/boardtest8.png'); }
 
 .row-cards {
 	height: 100%;
-	width: 80.65%;
-	left: 19.35%;
-
 	left: 20%;
 	width: 79.7%;
 }
@@ -2719,6 +2715,34 @@ body.draft-open #toggle-notifications {
 
 .mode-card-featured:hover .mode-cta {
 	background: linear-gradient(180deg, rgba(36, 138, 102, 0.8) 0%, rgba(18, 72, 53, 0.95) 100%);
+	color: #fff;
+}
+
+/* Poker mode: red felt accent */
+#mode-poker {
+	background:
+		radial-gradient(ellipse at top, rgba(120, 36, 30, 0.35) 0%, transparent 65%),
+		linear-gradient(180deg, rgba(42, 16, 14, 0.95) 0%, rgba(18, 8, 8, 0.98) 100%);
+	border-color: rgba(210, 84, 72, 0.58);
+	outline-color: rgba(210, 84, 72, 0.2);
+}
+#mode-poker:hover {
+	border-color: #ff7a6a;
+	outline-color: rgba(255, 122, 106, 0.45);
+	box-shadow: 0 16px 38px rgba(0, 0, 0, 0.88), 0 0 30px rgba(210, 70, 60, 0.32), inset 0 0 24px rgba(210, 70, 60, 0.08);
+}
+#mode-poker .mode-badge {
+	border-color: rgba(255, 120, 100, 0.42);
+	background: rgba(150, 36, 30, 0.2);
+	color: #ffb3a8;
+}
+#mode-poker .mode-cta {
+	background: linear-gradient(180deg, rgba(120, 34, 30, 0.55) 0%, rgba(62, 16, 14, 0.82) 100%);
+	border-color: rgba(225, 96, 82, 0.58);
+	color: #ffd2cb;
+}
+#mode-poker:hover .mode-cta {
+	background: linear-gradient(180deg, rgba(170, 48, 42, 0.82) 0%, rgba(92, 24, 20, 0.96) 100%);
 	color: #fff;
 }
 
