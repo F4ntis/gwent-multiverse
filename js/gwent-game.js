@@ -22,7 +22,7 @@ class Game {
 		this.randomGenerator = null;
 		// Restore poker mode from session preference; default to classic.
 		try {
-			this.pokerMode = localStorage?.getItem("gm_mode") === "poker";
+			this.pokerMode = SafeStorage.get("gm_mode") === "poker";
 		} catch (e) {
 			this.pokerMode = false;
 		}
