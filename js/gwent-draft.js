@@ -108,7 +108,7 @@ class DraftManager {
 	}
 
 	// Draft only cards that actually have artwork. The old Cyberpunk entries
-	// (Decoy / Hologram, V â€” Afterlife Legend, etc.) have no image at all.
+	// (Decoy / Hologram, V — Afterlife Legend, etc.) have no image at all.
 	hasDraftArtwork(card) {
 		if (!card) return false;
 		if (card.artwork) return true;
