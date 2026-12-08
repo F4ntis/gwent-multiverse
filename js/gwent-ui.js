@@ -16,7 +16,7 @@ class UI {
 		this.musicStartTimer = null;
 		// The soundtrack is served entirely from the six local MP3 files.
 		this.musicTracks = [
-			{ type: "local", src: "music/belleteyn_night.mp3", name: "Belleteyn Night â€” Songs of the Past" },
+			{ type: "local", src: "music/belleteyn_night.mp3", name: "Belleteyn Night — Songs of the Past" },
 			{ type: "local", src: "music/back_on_the_path.mp3", name: "Back On The Path" },
 			{ type: "local", src: "music/drink_up_theres_more.mp3", name: "Drink Up, There's More!" },
 			{ type: "local", src: "music/the_nightingale.mp3", name: "The Nightingale" },
@@ -587,6 +587,7 @@ class UI {
 		if(!enable) {
 			for (let row of board.row){
 				row.elem.classList.remove("row-selectable");
+				row.elem.classList.remove("poker-row-target");
 				row.elem.classList.remove("noclick");
 				row.elem_special.classList.remove("row-selectable");
 				row.elem_special.classList.remove("noclick");
@@ -619,7 +620,7 @@ class UI {
 			return;
 		}
 		if (card.abilities.includes("nc_take_control") || card.abilities.includes("sw_mind_trick")) {
-			// Pick the unit directly â€” no row highlight and no carousel.
+			// Pick the unit directly — no row highlight and no carousel.
 			for (let r of board.row) {
 				r.elem.classList.remove("row-selectable", "noclick");
 				r.elem_special.classList.remove("row-selectable");
@@ -689,7 +690,8 @@ class UI {
 		
 		// Poker is an allocation puzzle: every unit may be placed in any of your
 		// three rows, so you can build the best 5-card combos instead of being
-		// locked to the card's printed row. Spies keep their sabotage behaviour.
+		// locked to the card's printed row. All own rows stay clickable, but only
+		// the hovered row lights up so the board is not washed in yellow.
 		const pokerAnyRow = typeof game !== "undefined" && game && game.pokerMode &&
 			card.isUnit() && !card.abilities.includes("spy");
 		let currRows;
@@ -705,7 +707,8 @@ class UI {
 		for (let i=0; i<6; i++){
 			let row = board.row[i];
 			if (currRows.includes(row)) {
-				row.elem.classList.add("row-selectable");
+				if (pokerAnyRow) row.elem.classList.add("poker-row-target");
+				else row.elem.classList.add("row-selectable");
 			} else {
 				row.elem.classList.add("noclick");
 			}
