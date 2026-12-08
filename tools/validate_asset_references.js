@@ -13,7 +13,8 @@ for (const name of fs.readdirSync(path.join(root, "js"))) {
 	if (name.endsWith(".js")) scanFiles.push(path.join("js", name));
 }
 for (const name of fs.readdirSync(path.join(root, "tools"))) {
-	if (name.endsWith(".js")) scanFiles.push(path.join("tools", name));
+	// check_art_case.js only mentions an example path in a message.
+	if (name.endsWith(".js") && name !== "check_art_case.js") scanFiles.push(path.join("tools", name));
 }
 
 const missing = new Set();
