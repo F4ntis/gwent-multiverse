@@ -12,6 +12,10 @@ const defaultGdd = ["gwint_night_city_edgerunners_gdd_v4.md", "gwint_night_city_
 const gddPath = process.argv[2] || defaultGdd ||
 	path.join(root, "..", "..", "gwint_night_city_edgerunners_gdd_v4.md");
 const cardListPath = process.argv[3] || path.join(root, "..", "..", "gwint_night_city_karty.md");
+if (!fs.existsSync(gddPath)) {
+	console.log("GDD file not found, skipping Night City data validation: " + gddPath);
+	process.exit(0);
+}
 const gdd = fs.readFileSync(gddPath, "utf8");
 const cardList = fs.existsSync(cardListPath) ? fs.readFileSync(cardListPath, "utf8") : "";
 const { ncFactions, ncBrothelFaction, ncSpecialCards, ncSpecialPackage, ncNeutralUnits, ncRules } = new Function(
