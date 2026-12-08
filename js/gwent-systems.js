@@ -121,12 +121,29 @@ class AudioCycle
 	}
 }
 
+// localStorage can throw (private mode, blocked site data) or hold damaged values.
+// Every saved setting goes through these helpers so the game still starts.
+const SafeStorage = {
+	get(key) {
+		try { return window.localStorage ? window.localStorage.getItem(key) : null; }
+		catch (e) { return null; }
+	},
+	set(key, value) {
+		try { if (window.localStorage) window.localStorage.setItem(key, value); }
+		catch (e) { /* storage unavailable or full: keep the value in memory only */ }
+	},
+	remove(key) {
+		try { if (window.localStorage) window.localStorage.removeItem(key); }
+		catch (e) { /* ignore */ }
+	}
+};
+
 class ToggleOption
 {
 	constructor(key, enableByDefault = true, action = ()=>{})
 	{
 		this.key = key;
-		const saved = localStorage?.getItem(this.key);
+		const saved = SafeStorage.get(this.key);
 		this.enabled = (saved !== null && saved !== undefined) ? saved==="true" : enableByDefault;
 		this.action = action;
 	}
@@ -138,10 +155,7 @@ class ToggleOption
 			return;
 		}
 		this.enabled = enable;
-		if (localStorage)
-		{
-			localStorage.setItem(this.key, this.enabled);
-		}
+		SafeStorage.set(this.key, this.enabled);
 		this.action(this.enabled);
 	}
 	enable() { this.setEnabled(true); }
@@ -154,10 +168,24 @@ class SavedObject
 	constructor(key, defaultValue = {}, action = ()=>{})
 	{
 		this.key = key;
-		const saved = localStorage?.getItem(this.key);
+		const saved = SafeStorage.get(this.key);
 		if (typeof defaultValue === "string" || defaultValue instanceof String)
 			defaultValue = JSON.parse(defaultValue);
-		this.obj = (saved !== null && saved !== undefined) ? JSON.parse(saved) : defaultValue;
+		this.obj = defaultValue;
+		if (saved !== null && saved !== undefined)
+		{
+			try
+			{
+				const parsed = JSON.parse(saved);
+				if (parsed && typeof parsed === "object")
+					this.obj = parsed;
+			}
+			catch (e)
+			{
+				// Damaged save: fall back to the default instead of blocking startup.
+				SafeStorage.remove(this.key);
+			}
+		}
 		this.action = action;
 	}
 	get()
@@ -174,14 +202,14 @@ class SavedObject
 		{
 			newObj = {};
 		}
-		localStorage?.setItem(this.key, JSON.stringify(newObj));
+		SafeStorage.set(this.key, JSON.stringify(newObj));
 		if (this.action)
 			this.action(this.obj);
 	}
 	clear()
 	{
 		this.obj = {};
-		localStorage?.removeItem(this.key);
+		SafeStorage.remove(this.key);
 	}
 }
 
@@ -194,7 +222,7 @@ class SavedDeck extends SavedObject
 	get()
 	{
 		const temp_deck = {...super.get()};
-		if (temp_deck.cards)
+		if (Array.isArray(temp_deck.cards))
 		{
 			temp_deck.cards = temp_deck.cards.map(c => ({index: c[0], count: c[1]}) );
 		}
@@ -225,7 +253,7 @@ class SavedString
 	constructor(key, defaultValue = "", action = ()=>{})
 	{
 		this.key = key;
-		let saved = localStorage?.getItem(this.key);
+		let saved = SafeStorage.get(this.key);
 		if (saved === null || saved === undefined)
 			saved = defaultValue;
 		this.value = saved;
@@ -237,7 +265,7 @@ class SavedString
 		if (this.value === newValue)
 			return;
 		this.value = newValue;
-		localStorage?.setItem(this.key, newValue);
+		SafeStorage.set(this.key, newValue);
 		if (this.action)
 			this.action(this.value);
 	}
@@ -249,7 +277,7 @@ class SavedNumber
 	{
 		this.key = key;
 		this.action = action;
-		const saved = localStorage?.getItem(key);
+		const saved = SafeStorage.get(key);
 		const parsed = saved === null || saved === undefined ? NaN : Number(saved);
 		this.value = Number.isFinite(parsed) ? parsed : defaultValue;
 	}
@@ -259,7 +287,7 @@ class SavedNumber
 		const number = clamp(0, 100, Math.round(Number(newValue) || 0));
 		if (this.value === number) return;
 		this.value = number;
-		localStorage?.setItem(this.key, String(number));
+		SafeStorage.set(this.key, String(number));
 		this.action(number);
 	}
 }
