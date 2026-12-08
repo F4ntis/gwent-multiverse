@@ -171,7 +171,7 @@ const FactionSelectScreen = (() => {
 })();
 
 // =========================================================
-// START MENU ART â€” randomized crests and hero cards
+// START MENU ART — randomized crests and hero cards
 // =========================================================
 const StartMenuArt = (() => {
 	const WITCHER_CRESTS = [
@@ -335,7 +335,7 @@ window.addEventListener("resize", fitBoardToViewport);
 fitBoardToViewport();
 
 /**
-- alignRowScores() â€” pixel-perfect centering of row-score circles.
+- alignRowScores() — pixel-perfect centering of row-score circles.
  *
 - board.jpg (1920Ă—1080) has 6 circles at these Y-centers:
 -   op-siege:  75px
