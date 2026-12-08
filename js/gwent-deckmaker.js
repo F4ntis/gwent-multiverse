@@ -390,7 +390,7 @@ class DeckMaker {
 				}))
 			};
 			statusElem.dataset.kind = "info";
-			statusElem.textContent = "Saving your deck selectionâ€¦";
+			statusElem.textContent = "Saving your deck selection…";
 			window.GwentOnline.saveDeckSelection(selection)
 				.then(() => window.GwentOnline.readDeckSelections())
 				.then(selections => {
