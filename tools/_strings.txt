@@ -1,0 +1,203 @@
+Removes all Weather Cards (Biting Frost, Impenetrable Fog and Torrential Rain) effects. 
+Sets the strength of all Close Combat cards to 1 for both players. 
+Sets the strength of all Ranged Combat cards to 1 for both players. 
+Sets the strength of all Siege Combat cards to 1 for both players. 
+Reduces the Strength of all Range and Siege Units to 1. 
+Not affected by any Special Cards or abilities. 
+Swap with a card on the battlefield to return it to your hand. 
+Doubles the strength of all unit cards in that row. Limited to 1 per row. 
+Triggers transformation of all Berserker cards on the same row. 
+Transforms into a bear when a Mardroeme card is on its row. 
+Discard after playing. Kills the strongest card(s) on the battlefield. 
+Destroy your enemy's strongest Close Combat unit(s) if the combined strength of all his or her Close Combat units is 10 or more. 
+Destroy your enemy's strongest Ranged Combat unit(s) if the combined strength of all his or her Ranged Combat units is 10 or more. 
+Destroys your enemy's strongest Siege Combat unit(s) if the combined strength of all his or her Siege Combat units is 10 or more. 
+Can be placed in either the Close Combat or the Ranged Combat row. Cannot be moved once placed. 
+Find any cards with the same name in your deck and play them instantly. 
+Place on your opponent's battlefield (counts towards your opponent's total) and draw 2 cards from your deck. 
+Choose one card from your discard pile and play it instantly (no Heroes or Special Cards). 
+Adds +1 to all units in the row (excluding itself). 
+Place next to a card with the same name to double the strength of both cards. 
+When this card is removed from the battlefield, it summons a powerful new Unit Card to take its place. 
+Pick an Impenetrable Fog card from your deck and play it instantly.
+Clear any weather effects (resulting from Biting Frost, Torrential Rain or Impenetrable Fog cards) in play.
+Doubles the strength of all your Siege units (unless a Commander's Horn is also present on that row).
+Destroy your enemy's strongest Siege unit(s) if the combined strength of all his or her Siege units is 10 or more.
+Destroy your enemy's strongest Ranged Combat unit(s) if the combined strength of all his or her Ranged Combat units is 10 or more.
+Pick a Torrential Rain card from your deck and play it instantly.
+Look at 3 random cards from your opponent's hand.
+Both players' Leader Abilities are disabled for the match.
+Draw a card from your opponent's discard pile.
+Abilities that restore a unit to the battlefield restore a randomly-chosen unit. Affects both players.
+Double the strength of all your Close Combat units (unless a Commander's horn is 	also present on that row).
+Restore a card from your discard pile to your hand.
+Discard 2 card and draw 1 card of your choice from your deck.
+Pick any weather card from your deck and play it instantly.
+Doubles the strength of all spy cards (affects both players).
+Destroy your enemy's strongest Close Combat unit(s) if the combined strength of all his or her Close Combat units is 10 or more.
+Doubles the strength of all your Ranged Combat units (unless a Commander's Horn is also present on that row).
+Draw an extra card at the beginning of the battle.
+Pick a Biting Frost card from your deck and play it instantly.
+Move agile units to whichever valid row maximizes their strength (don't move units already in optimal row).
+Shuffle all cards from each player's graveyard back into their decks.
+Units only lose half their Strength in bad weather conditions.
+NAME::Clear Weather
+NAME::Biting Frost
+NAME::Impenetrable Fog
+NAME::Torrential Rain
+NAME::Skellige Storm
+NAME::hero
+NAME::Decoy
+NAME::Commander's Horn
+NAME::Mardroeme
+NAME::Berserker
+NAME::Scorch
+NAME::Scorch - Close Combat
+NAME::Scorch - Ranged
+NAME::Scorch - Siege
+NAME::agile
+NAME::muster
+NAME::spy
+NAME::medic
+NAME::Morale
+NAME::Tight Bond
+NAME::Avenger
+NAME::Eredin : Bringer of Death
+Play the Synapse Burnout card from your deck.
+×2 to your Fire Zone row until the end of the round.
+If the opponent's the Net & Gear row (Heroes included) totals at least 10, destroy its strongest ordinary units.
+Discard 2 cards, then take any 1 card from your deck and shuffle your deck.
+Play the Memory Relapse card from your deck.
+×2 to your Streets row until the end of the round.
+If the opponent's the Fire Zone row (Heroes included) totals at least 10, destroy its strongest ordinary units.
+Return 1 ordinary unit (not a Spy) from your graveyard to your hand.
+Play the Towerfall card from your deck.
+×2 to your Net & Gear row until the end of the round.
+If the opponent's the Streets row (Heroes included) totals at least 10, destroy its strongest ordinary units.
+Look at 3 random cards in your opponent's hand.
+Look at the top 3 cards of your deck, draw 1, and put the rest on the bottom.
+Cancel your opponent's unused leader ability.
+Swap an ordinary unit on your side (including a Spy) back to your hand. The replacement token has 0 power.
+×2 to ordinary units in your row until the end of the round.
+Destroy the strongest ordinary units on the entire board.
+Ordinary units in the Streets of both sides have 1 power.
+Same for the Fire Zone.
+Same for the Net & Gear row.
+Remove row effects.
+Play any weather card from your deck, or remove all weather effects.
+Double the strength of non-Hero units in your Close Combat row until the end of the round.
+Revive 1 random unit from your graveyard (no Heroes).
+If the opponent's siege row (Heroes included) totals at least 10, destroy its strongest ordinary units.
+Draw 1 card after winning a round.
+Support: three Morale cards and two pairs.
+At the start of round 3, 2 random ordinary units (not Spies) return from your graveyard to the board.
+Character pairs: three duets that double each other's power.
+Win rounds that end in a draw.
+Bond: two squads of 3 copies.
+After round 1, a random ordinary unit (not a Spy) stays on the board.
+Brotherhood: two groups of 3 copies.
+You decide who starts round 1.
+Mix: one Brotherhood group and one Bond pair.
+Draw 1 card after losing a round.
+A Witcher 1 deck: uses The Witcher 3 neutral, weather and special cards.
+NAME::Crew
+NAME::Rogue Amendiares
+NAME::Regina Jones
+NAME::Mr. Hands
+NAME::Dexter DeShawn
+NAME::Edgerunners
+NAME::Maine
+NAME::Faraday
+NAME::Avida
+NAME::Kiril
+NAME::Corporations
+NAME::Saburo Arasaka
+NAME::Rosalind Myers
+NAME::Yorinobu Arasaka
+NAME::Hanako Arasaka
+NAME::Night City Gangs
+NAME::Sasquatch
+NAME::Jotaro Shobo
+NAME::Padre
+NAME::Wakako Okada
+NAME::Legends & Blackwall
+NAME::Richard Night
+NAME::Mr. Blue Eyes
+NAME::Garry the Prophet
+NAME::Nancy Hartley
+NAME::Brothel
+NAME::Geralt of Rivia
+NAME::Dandelion
+NAME::Zoltan Chivay
+NAME::Vincent Meis
+Play Asteroid Field from your deck.
+Double the strength of your Ranged row until the end of the round.
+If the opponent's Close Combat (Heroes included) totals at least 10, destroy its strongest ordinary units.
+Play Ion Storm from your deck.
+Double the strength of your Siege row until the end of the round.
+If the opponent's Ranged (Heroes included) totals at least 10, destroy its strongest ordinary units.
+Play Sandstorm from your deck.
+If the opponent's Siege (Heroes included) totals at least 10, destroy its strongest ordinary units.
+Swap an ordinary unit on your side (including a Spy) back to your hand.
+Double the strength of ordinary units in your row until the end of the round.
+Ordinary units in Close Combat on both sides have 1 power.
+Ordinary units in Ranged on both sides have 1 power.
+Ordinary units in Siege on both sides have 1 power.
+Remove weather effects.
+Spark of Hope: your Morale cards give +2 instead of +1.
+Morale support and pair synergy.
+Iron Discipline: weather cannot reduce the strength of your ordinary units below 2.
+Bonded troops and resilient board control.
+Brotherhood: once per match, when you play a Brotherhood card, draw 1 card.
+Muster swarms and clone synergy.
+Contract: the first time you play a Spy in a match, draw an extra card.
+Pair hunters and risky spy plays.
+Repair Protocol: rounds 2 and 3 revive a random unit (3 strength or less).
+NAME::Rebels and Jedi
+NAME::Yoda
+NAME::Leia Organa
+NAME::Mace Windu
+NAME::Mon Mothma
+NAME::Empire and Sith
+NAME::Emperor Palpatine
+NAME::Grand Moff Tarkin
+NAME::Admiral Piett
+NAME::General Veers
+NAME::Republic Clones
+NAME::Commander Wolffe
+NAME::Commander Gree
+NAME::Commander Bly
+NAME::Commander Fox
+NAME::Bounty Hunters
+NAME::Bossk
+NAME::Dengar
+NAME::Fennec Shand
+NAME::Black Krrsantan
+NAME::Droids and Machines
+NAME::C-3PO
+NAME::IG-88
+NAME::K-2SO
+NAME::OOM-9
+Control, espionage and discipline. Wins tied rounds.
+Heavy firepower, armor and tactical pressure. Draws a card after a won round.
+Fast tempo and crew synergy. One random ordinary unit survives after round one.
+Flexible crews and recovery. Choose who takes the first turn and redraw up to three cards.
+Crowds, brotherhood and chaos. Recover a random ordinary unit after a lost round.
+Mobile units and row-to-row maneuvering. Draw an extra card at game start.
+NAME::Arasaka
+NAME::Militech
+NAME::Mercenaries & Afterlife
+NAME::Nomads & Badlands
+NAME::EMP interference
+NAME::Network failure
+NAME::Adrenaline Booster
+Draw a card from your deck whenever you win a round.
+Wins any round that ends in a draw.
+Keeps a random Unit Card out after each round.
+Decides who takes first turn.
+2 random cards from the graveyard are placed on the battlefield at the start of the third round.
+NAME::Northern Realms
+NAME::Nilfgaardian Empire
+NAME::Monsters
+NAME::Scoia'tael
+NAME::Skellige
