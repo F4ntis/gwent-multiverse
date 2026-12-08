@@ -281,14 +281,25 @@ const StartMenuArt = (() => {
 			slot.elem.src = initial;
 			slot.bag = shufflePool(slot.pool.filter(src => src !== initial));
 		}
-		slot.pool.forEach(src => { const preload = new Image(); preload.src = src; });
 	});
+
+	// Preloading every hero image at startup cost ~30 MB. Instead each pool is
+	// loaded the first time the player hovers or taps its mode card, so the
+	// shuffle never blinks but the first paint stays light.
+	const preloaded = new WeakSet();
+	function preloadSlots(list) {
+		list.forEach(slot => {
+			if (preloaded.has(slot)) return;
+			preloaded.add(slot);
+			slot.pool.forEach(src => { const preload = new Image(); preload.decoding = "async"; preload.src = src; });
+		});
+	}
 
 	const classic = document.getElementById("mode-classic");
 	const draft = document.getElementById("mode-draft");
-	classic?.addEventListener("mouseenter", () => { startShuffle(slots[0]); startShuffle(slots[1]); startShuffle(slots[2]); });
+	classic?.addEventListener("mouseenter", () => { preloadSlots(slots.slice(0, 3)); startShuffle(slots[0]); startShuffle(slots[1]); startShuffle(slots[2]); });
 	classic?.addEventListener("mouseleave", () => { stopShuffle(slots[0]); stopShuffle(slots[1]); stopShuffle(slots[2]); });
-	draft?.addEventListener("mouseenter", () => { startShuffle(slots[3]); startShuffle(slots[4]); startShuffle(slots[5]); });
+	draft?.addEventListener("mouseenter", () => { preloadSlots(slots.slice(3)); startShuffle(slots[3]); startShuffle(slots[4]); startShuffle(slots[5]); });
 	draft?.addEventListener("mouseleave", () => { stopShuffle(slots[3]); stopShuffle(slots[4]); stopShuffle(slots[5]); });
 
 	return { startShuffle, stopShuffle, slots };
@@ -490,15 +501,20 @@ function initStartBgAnimation() {
 	}
 
 	// Every roughly a minute, eight random card arts fly upward at random speeds.
-	const cardPool = [...new Set(StartMenuArt.slots.flatMap(s => s.pool))]
-		.filter(Boolean)
-		.map(src => { const image = new Image(); image.src = src; return image; });
+	// Only URLs are kept; an image is requested when a card actually flies.
+	const cardPool = [...new Set(StartMenuArt.slots.flatMap(s => s.pool))].filter(Boolean);
+	const flyingImages = new Map();
+	const flyingImage = src => {
+		let image = flyingImages.get(src);
+		if (!image) { image = new Image(); image.src = src; flyingImages.set(src, image); }
+		return image;
+	};
 	const flyingCards = [];
 	let nextCardBurst = performance.now() + 45000 + Math.random() * 30000;
 
 	function spawnCardBurst(w, h) {
 		for (let i = 0; i < 8 && cardPool.length; i++) {
-			const image = cardPool[randomInt(cardPool.length)];
+			const image = flyingImage(cardPool[randomInt(cardPool.length)]);
 			const width = 46 + Math.random() * 34;
 			flyingCards.push({
 				image,
