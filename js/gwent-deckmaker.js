@@ -502,6 +502,16 @@ class DeckMaker {
 	{
 		if (!deck)
 			return null;
+		// Uploaded files can be anything: reject decks that are not well formed
+		// instead of throwing halfway through the import.
+		if (!card_dict[deck.leader] || !Array.isArray(deck.cards) ||
+			!deck.cards.every(c => Array.isArray(c) && Number.isInteger(c[1]) && c[1] > 0)) {
+			if (!silent) {
+				AudioManager.playSFX('warning');
+				alert("Uploaded deck is not valid: it needs a leader and a list of [card id, count] pairs.");
+			}
+			return null;
+		}
 		let warning = "";
 		// verify that leader card is actually a leader and that it's faction matches the deck faction
 		if (card_dict[deck.leader].row !== "leader")
