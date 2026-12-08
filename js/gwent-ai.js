@@ -7,7 +7,7 @@ const DURATION_CARD_PLACEMENT = 1000;
 const DUR_FADE_STEP = 10;
 
 // Bumped whenever local artwork/CSS/JS changes so Brave cannot serve stale files.
-const GC_ASSET_VERSION = "20261207e";
+const GC_ASSET_VERSION = "20261208c";
 
 const CLICK_EVENT_SFX = () => AudioManager.playSFX('ui_card');
 
