@@ -1,0 +1,523 @@
+// js/online.js
+// Peer-to-peer online lobby for Gwent Multiverse.
+//
+// GitHub Pages is a static host, so WebRTC connections are signalled through
+// the public PeerJS broker: only the tiny SDP/ICE handshake passes through it,
+// all game traffic goes directly between the two browsers over a DataChannel.
+// This file owns the room lifecycle, the invite code/link and the deck
+// handshake. The engine snapshot synchronisation lives in the next layer.
+(function () {
+    "use strict";
+
+    const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const CODE_LENGTH = 6;
+    const PEER_PREFIX = "gwentmultiverse-";
+    const PROTOCOL_VERSION = 1;
+
+    const state = {
+        peer: null,
+        conn: null,
+        role: null, // "host" | "guest"
+        room: null,
+        selections: new Map(),
+        hostSelection: null,
+        guestSelection: null,
+        showJoin: false,
+        pendingHostStart: false
+    };
+
+    function $(id) { return document.getElementById(id); }
+
+    function randomCode() {
+        let code = "";
+        const values = new Uint32Array(CODE_LENGTH);
+        if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(values);
+            for (let i = 0; i < CODE_LENGTH; i++)
+                code += CODE_ALPHABET[values[i] % CODE_ALPHABET.length];
+        } else {
+            for (let i = 0; i < CODE_LENGTH; i++)
+                code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+        }
+        return code;
+    }
+
+    function normalizeCode(raw) {
+        if (!raw) return "";
+        let value = String(raw).trim();
+        const hashMatch = value.match(/[#?&]room=([^&]+)/i);
+        if (hashMatch) value = decodeURIComponent(hashMatch[1]);
+        value = value.replace(/^.*\//, "").replace(/[^a-z0-9]/gi, "").toUpperCase();
+        if (value.startsWith("GWENTMULTIVERSE")) value = value.slice("GWENTMULTIVERSE".length);
+        return value.slice(0, CODE_LENGTH);
+    }
+
+    function inviteLink(code) {
+        if (!code) return "";
+        const base = window.location.href.split("#")[0];
+        return base + "#room=" + code;
+    }
+
+    function feedback(message, kind) {
+        const el = $("online-feedback");
+        if (!el) return;
+        el.textContent = message;
+        el.dataset.kind = kind || "info";
+        el.classList.toggle("hide", !message);
+    }
+
+    function deckStatus(message, kind) {
+        const el = $("online-deck-selection-status");
+        if (!el) return;
+        el.textContent = message;
+        el.dataset.kind = kind || "info";
+        el.classList.toggle("hide", !message);
+    }
+
+    function setStatus(status) {
+        if (!state.room) return;
+        state.room.status = status;
+        if (status === "paired") {
+            state.room.host_user_id = state.room.hostUserId;
+            state.room.guest_user_id = state.room.guestUserId;
+            state.room.game_mode = state.room.mode;
+        }
+        render();
+    }
+
+    function createRoom(role) {
+        const localId = (role === "host" ? "host-" : "guest-") +
+            Math.random().toString(36).slice(2, 10);
+        return {
+            mode: "classic",
+            game_mode: "classic",
+            visibility: "private",
+            status: "connecting",
+            userId: localId,
+            hostUserId: role === "host" ? localId : null,
+            guestUserId: role === "guest" ? localId : null,
+            host_user_id: role === "host" ? localId : null,
+            guest_user_id: role === "guest" ? localId : null,
+            code: null
+        };
+    }
+
+    function send(message) {
+        if (!state.conn || !state.conn.open) return false;
+        try {
+            state.conn.send(Object.assign({ v: PROTOCOL_VERSION }, message));
+            return true;
+        } catch (error) {
+            reportError(error);
+            return false;
+        }
+    }
+
+    function broadcastSelections() {
+        if (!state.room) return;
+        const selection = state.room.userId === state.room.hostUserId
+            ? state.hostSelection
+            : state.guestSelection;
+        if (selection) send({ t: "selection", userId: state.room.userId, selection: selection });
+    }
+
+    function handleMessage(message) {
+        if (!message || message.v !== PROTOCOL_VERSION) return;
+        switch (message.t) {
+            case "welcome":
+                if (state.role !== "guest") return;
+                state.room.hostUserId = message.hostUserId;
+                state.room.host_user_id = message.hostUserId;
+                state.room.guestUserId = message.guestUserId;
+                state.room.guest_user_id = message.guestUserId;
+                state.room.userId = message.guestUserId;
+                state.room.code = message.code;
+                setStatus("paired");
+                feedback("Connected to the host.", "success");
+                break;
+            case "selection":
+                if (!message.userId) return;
+                state.selections.set(message.userId, message.selection || null);
+                if (message.userId === state.room.hostUserId) state.hostSelection = message.selection || null;
+                if (message.userId === state.room.guestUserId) state.guestSelection = message.selection || null;
+                render();
+                maybeStartPending();
+                break;
+            case "start":
+                if (state.role !== "guest") return;
+                feedback("The host started the match. Match synchronisation is being prepared…", "info");
+                break;
+            case "bye":
+                feedback("The other player left the room.", "error");
+                disconnect(false);
+                break;
+            default:
+                break;
+        }
+    }
+
+    function attachConnection(conn) {
+        state.conn = conn;
+        conn.on("open", () => {
+            if (!state.room) return;
+            setStatus("paired");
+            feedback("Connected. Choose your deck to get ready.", "success");
+            if (state.role === "host") {
+                send({
+                    t: "welcome",
+                    hostUserId: state.room.hostUserId,
+                    guestUserId: state.room.guestUserId,
+                    code: state.room.code
+                });
+                broadcastSelections();
+            } else {
+                send({ t: "hello", userId: state.room.userId });
+                broadcastSelections();
+            }
+        });
+        conn.on("data", handleMessage);
+        conn.on("close", () => {
+            if (!state.conn) return;
+            state.conn = null;
+            feedback("The connection was closed.", "error");
+            setStatus("waiting");
+        });
+        conn.on("error", error => reportError(error));
+    }
+
+    function makePeer(id) {
+        if (typeof window.Peer !== "function") {
+            feedback("The PeerJS library did not load. Check your connection and reload.", "error");
+            return null;
+        }
+        try {
+            return new window.Peer(id, { debug: 0 });
+        } catch (error) {
+            reportError(error);
+            return null;
+        }
+    }
+
+    function hostRoom() {
+        if (state.peer) return;
+        state.role = "host";
+        state.room = createRoom("host");
+        render();
+        feedback("Creating a room…", "info");
+        const code = randomCode();
+        const peer = makePeer(PEER_PREFIX + code);
+        if (!peer) return;
+        state.peer = peer;
+        peer.on("open", () => {
+            state.room.code = code;
+            setStatus("waiting");
+            feedback("Room created. Share the code or invite link.", "success");
+            render();
+        });
+        peer.on("connection", conn => {
+            if (state.conn) {
+                try { conn.close(); } catch (error) { /* ignore */ }
+                return;
+            }
+            state.room.guestUserId = "guest-" + Math.random().toString(36).slice(2, 10);
+            state.room.guest_user_id = state.room.guestUserId;
+            attachConnection(conn);
+        });
+        peer.on("error", handlePeerError);
+        peer.on("disconnected", () => {
+            if (state.peer && !state.peer.destroyed) state.peer.reconnect();
+        });
+    }
+
+    function joinRoom(rawCode) {
+        if (state.peer) return;
+        const code = normalizeCode(rawCode);
+        if (code.length !== CODE_LENGTH) {
+            feedback("Enter the 6-character room code from your friend.", "error");
+            return;
+        }
+        state.role = "guest";
+        state.room = createRoom("guest");
+        state.room.code = code;
+        render();
+        feedback("Connecting to the room…", "info");
+        const peer = makePeer();
+        if (!peer) return;
+        state.peer = peer;
+        peer.on("open", () => {
+            const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+            attachConnection(conn);
+        });
+        peer.on("error", handlePeerError);
+    }
+
+    function handlePeerError(error) {
+        const type = error && error.type;
+        if (type === "peer-unavailable") {
+            feedback("No room found with that code. Ask your friend to check it.", "error");
+            disconnect(false);
+            return;
+        }
+        if (type === "unavailable-id") {
+            feedback("That room code is already in use. Try creating the room again.", "error");
+            disconnect(false);
+            return;
+        }
+        reportError(error);
+        feedback((error && error.message) || "The connection failed.", "error");
+    }
+
+    function disconnect(closeScreen) {
+        if (state.conn) {
+            try { send({ t: "bye" }); } catch (error) { /* ignore */ }
+            try { state.conn.close(); } catch (error) { /* ignore */ }
+        }
+        if (state.peer) {
+            try { state.peer.destroy(); } catch (error) { /* ignore */ }
+        }
+        state.conn = null;
+        state.peer = null;
+        state.role = null;
+        state.room = null;
+        state.selections.clear();
+        state.hostSelection = null;
+        state.guestSelection = null;
+        state.showJoin = false;
+        state.pendingHostStart = false;
+        deckStatus("", "info");
+        feedback("", "info");
+        render();
+        if (closeScreen) hideOnlineScreen();
+    }
+
+    function maybeStartPending() {
+        if (!state.pendingHostStart) return;
+        if (!canHostStart()) return;
+        startMatch();
+    }
+
+    function canHostStart() {
+        return Boolean(
+            state.role === "host" &&
+            state.room && state.room.status === "paired" &&
+            state.room.hostUserId && state.room.guestUserId &&
+            state.hostSelection && state.guestSelection
+        );
+    }
+
+    function startMatch() {
+        if (!canHostStart()) return;
+        state.pendingHostStart = false;
+        feedback("Match synchronisation is not available in this build yet.", "info");
+    }
+
+    function render() {
+        const screen = $("online-screen");
+        if (!screen) return;
+        const room = state.room;
+        screen.dataset.mode = room ? room.mode : "classic";
+        screen.dataset.visibility = room ? room.visibility : "private";
+
+        const code = room && room.code ? room.code : "";
+        const codeEl = $("online-room-code");
+        if (codeEl) codeEl.textContent = code ? code.slice(0, 3) + "-" + code.slice(3) : "—";
+
+        const linkEl = $("online-invite-link");
+        if (linkEl) linkEl.value = inviteLink(code);
+
+        const copyBtn = $("online-copy-link");
+        if (copyBtn) copyBtn.disabled = !code;
+
+        const joinRow = $("online-join-row");
+        if (joinRow) joinRow.classList.toggle("hide", !state.showJoin || !!room);
+
+        const quick = $("online-quick-actions");
+        if (quick) quick.classList.toggle("hide", !!room);
+
+        const statusEl = $("online-room-status");
+        if (statusEl) {
+            const status = room ? room.status : "idle";
+            const labels = {
+                idle: "Not connected",
+                connecting: "Connecting…",
+                waiting: "Waiting for the other player…",
+                paired: "Both players connected",
+                closed: "Connection closed"
+            };
+            statusEl.textContent = labels[status] || status;
+        }
+
+        const list = $("online-player-list");
+        if (list) {
+            const rows = [];
+            const nameOf = id => id === (room && room.hostUserId) ? "Host" : "Guest";
+            [room && room.hostUserId, room && room.guestUserId].forEach(id => {
+                if (!id) return;
+                const selection = id === room.hostUserId ? state.hostSelection : state.guestSelection;
+                rows.push('<div class="online-room-row"><span>' + nameOf(id) +
+                    '</span><strong>' + (selection ? "Deck ready" : "Choosing deck") + "</strong></div>");
+            });
+            list.innerHTML = rows.join("") || '<p class="online-empty">No players yet.</p>';
+        }
+
+        const choose = $("online-choose-deck");
+        if (choose) choose.disabled = !room || room.status !== "paired";
+
+        const startBtn = $("online-start");
+        if (startBtn) {
+            // Match synchronisation is the next milestone; keep the control
+            // hidden until it can actually start a live match.
+            startBtn.hidden = true;
+            startBtn.disabled = true;
+        }
+        if (state.room && state.room.status === "paired" && canHostStart()) {
+            deckStatus("Both decks are ready. Live match synchronisation arrives in the next milestone.", "success");
+        }
+    }
+
+    function showOnlineScreen(mode, visibility) {
+        const screen = $("online-screen");
+        if (!screen) return;
+        if (state.room) {
+            if (mode) state.room.mode = mode;
+            if (visibility) state.room.visibility = visibility;
+        }
+        screen.classList.remove("hide");
+        ["start-screen", "faction-select-screen", "deck-customization", "draft-screen", "end-screen"]
+            .forEach(id => $(id)?.classList.add("hide"));
+        document.body.classList.remove("start-open", "draft-open", "faction-select-open");
+        document.body.classList.add("menu-open");
+        render();
+    }
+
+    function hideOnlineScreen() {
+        $("online-screen")?.classList.add("hide");
+        $("start-screen")?.classList.remove("hide");
+        document.body.classList.remove("menu-open");
+        document.body.classList.add("start-open");
+    }
+
+    function copyInviteLink() {
+        const input = $("online-invite-link");
+        if (!input || !input.value) return;
+        const done = () => feedback("Invite link copied.", "success");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).then(done).catch(() => {
+                input.select();
+                try { document.execCommand("copy"); done(); } catch (error) { /* ignore */ }
+            });
+        } else {
+            input.select();
+            try { document.execCommand("copy"); done(); } catch (error) { /* ignore */ }
+        }
+    }
+
+    // ---- Public API used by the engine/deck workshop -------------------------
+    const matchSync = {
+        attachRemoteController() { /* wired with the match layer */ },
+        rejectAction() { return Promise.resolve(); }
+    };
+    const api = {
+        open(mode, visibility) {
+            showOnlineScreen(mode || (state.room && state.room.mode) || "classic", visibility);
+        },
+        close() { disconnect(true); },
+        isActive() { return Boolean(state.room); },
+        isConnected() { return Boolean(state.conn && state.conn.open); },
+        getRoom() { return state.room; },
+        getMatchState() { return null; },
+        getMatchSync() {
+            return matchSync;
+        },
+        saveDeckSelection(selection) {
+            if (!state.room) return Promise.resolve();
+            state.selections.set(state.room.userId, selection);
+            if (state.room.userId === state.room.hostUserId) state.hostSelection = selection;
+            else state.guestSelection = selection;
+            send({ t: "selection", userId: state.room.userId, selection: selection });
+            render();
+            return Promise.resolve();
+        },
+        readDeckSelections() {
+            return Promise.resolve(Array.from(state.selections.entries()).map(([userId, selection]) =>
+                ({ userId: userId, selection: selection })));
+        },
+        reportError(error) {
+            console.error("Online:", error);
+            feedback((error && error.message) || String(error) || "Online error.", "error");
+        }
+    };
+
+    const GwentOnlineClassic = {
+        getCardId(card) {
+            return card ? (card.id || card.name) : "";
+        },
+        buildDeck(selection, cards, factions) {
+            if (!selection || !selection.faction) throw new Error("The deck selection is incomplete.");
+            const deck = {
+                faction: selection.faction,
+                cards: []
+            };
+            const leader = (cards || []).find(card =>
+                card.row === "leader" && card.deck === selection.faction && card.name === selection.leader);
+            if (!leader) throw new Error("The selected leader is unknown.");
+            deck.leader = leader;
+            (selection.cards || []).forEach(entry => {
+                if (!entry || !entry.name) return;
+                const index = (cards || []).findIndex(card =>
+                    card.name === entry.name && card.row !== "leader" &&
+                    (card.deck === selection.faction || ["neutral", "special", "weather"].includes(card.deck)));
+                if (index < 0) throw new Error("Unknown card in the deck: " + entry.name + ".");
+                deck.cards.push({ index: index, count: Math.max(1, Number(entry.count) || 1) });
+            });
+            if (!factions || !factions[deck.faction]) throw new Error("Unknown faction.");
+            return deck;
+        }
+    };
+
+    window.GwentOnline = api;
+    window.GwentOnlineClassic = GwentOnlineClassic;
+
+    // ---- DOM wiring ----------------------------------------------------------
+    function init() {
+        $("mode-online")?.addEventListener("click", () => {
+            if (window.AudioManager) AudioManager.playSFX("menu_opening");
+            showOnlineScreen("classic", "private");
+        });
+        $("online-host")?.addEventListener("click", hostRoom);
+        $("online-join")?.addEventListener("click", () => {
+            state.showJoin = true;
+            render();
+            $("online-code")?.focus();
+        });
+        $("online-join-submit")?.addEventListener("click", () => joinRoom($("online-code")?.value));
+        $("online-code")?.addEventListener("keydown", event => {
+            if (event.key === "Enter") joinRoom(event.target.value);
+        });
+        $("online-copy-link")?.addEventListener("click", copyInviteLink);
+        $("online-close")?.addEventListener("click", () => disconnect(true));
+        $("online-choose-deck")?.addEventListener("click", () => {
+            const screen = $("online-screen");
+            screen?.classList.add("hide");
+            $("start-screen")?.classList.add("hide");
+            $("mode-classic")?.click();
+        });
+        $("online-start")?.addEventListener("click", () => {
+            state.pendingHostStart = true;
+            maybeStartPending();
+        });
+
+        const hash = window.location.hash.match(/room=([^&]+)/i);
+        if (hash) {
+            state.showJoin = true;
+            const code = $("online-code");
+            if (code) code.value = normalizeCode(hash[1]);
+        }
+        render();
+    }
+
+    if (document.readyState === "loading")
+        document.addEventListener("DOMContentLoaded", init);
+    else
+        init();
+})();
