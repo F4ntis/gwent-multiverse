@@ -145,7 +145,13 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	game.placedEffectsActive = false;
 	game.cyberMedicDepth = 0;
 	game.roundDamage = 0;
-	if (typeof ui !== "undefined" && typeof ui.cancelRedraw === "function") ui.cancelRedraw();
+	const redrawOpen = typeof document !== "undefined" &&
+		document.getElementById("initial-redraw") &&
+		!document.getElementById("initial-redraw").classList.contains("hide");
+	if (typeof ui !== "undefined" && typeof ui.cancelRedraw === "function" &&
+		!(redrawOpen && state.redraw && state.redraw.userId === room.userId)) {
+		ui.cancelRedraw();
+	}
 	weather.reset();
 	board.row.forEach(row => row.reset());
 	if (typeof player_me !== "undefined" && player_me) player_me.reset();
@@ -355,10 +361,11 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	}
 
 	document.getElementById("deck-customization").classList.add("hide");
+	document.getElementById("faction-select-screen")?.classList.add("hide");
 	document.getElementById("start-screen").classList.add("hide");
 	document.getElementById("draft-screen").classList.add("hide");
 	document.getElementById("online-screen").classList.add("hide");
-	document.body.classList.remove("menu-open", "start-open", "draft-open");
+	document.body.classList.remove("menu-open", "start-open", "draft-open", "faction-select-open");
 	ui.enablePlayer(room.userId === hostUserId && game.currPlayer === player_me);
 };
 
@@ -402,9 +409,10 @@ window.GwentStartOnlineClassic = async function (options) {
 	);
 	game.onlineMatchStarted = false;
 	document.getElementById("deck-customization").classList.add("hide");
+	document.getElementById("faction-select-screen")?.classList.add("hide");
 	document.getElementById("start-screen").classList.add("hide");
 	document.getElementById("online-screen").classList.add("hide");
-	document.body.classList.remove("menu-open", "start-open", "draft-open");
+	document.body.classList.remove("menu-open", "start-open", "draft-open", "faction-select-open");
 	await game.startGame();
 };
 
