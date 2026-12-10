@@ -491,6 +491,9 @@ class UI {
 		const confirm = document.getElementById("initial-redraw-confirm");
 		let used = 0;
 		grid.replaceChildren();
+		// Publish the hand size so CSS can lay out 15-card Poker hands without
+		// overflowing the fixed 10-card classic grid.
+		grid.dataset.cards = String(cards.length);
 
 		const updateSelection = () => {
 			count.textContent = `${limit - used} / ${limit} redraws left`;
