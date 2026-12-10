@@ -12,7 +12,8 @@
         const btn = document.createElement("button");
         btn.className = "poker-help-btn";
         btn.type = "button";
-        btn.setAttribute("aria-label", "Poker combos help");
+        btn.setAttribute("aria-label", "Poker rules");
+        btn.setAttribute("title", "Poker rules");
         btn.setAttribute("aria-expanded", "false");
         btn.innerHTML = '<span aria-hidden="true">?</span>';
 
@@ -32,10 +33,10 @@
         const bonuses = config.bonuses || {};
         const keys = ["QUADS", "FULL_HOUSE", "FLUSH", "STRAIGHT", "TRIPS", "TWO_PAIR", "PAIR"];
 
-        let html = '<header><h2>Row Combos</h2>' +
+        let html = '<header><h2>Poker Rules</h2>' +
             '<button type="button" class="poker-cheatsheet-close" aria-label="Close">\u2715</button></header>' +
             '<p class="poker-cheatsheet-intro">Poker is one showdown: each of your rows duels the row opposite it. ' +
-            'The better combo wins the row; equal combos are decided by the row\'s power. ' +
+            'You may place any unit in any of your three rows. The better combo wins the row; equal combos are decided by the row\'s power. ' +
             'Win 2 of 3 rows to win the match.</p><div class="poker-combo-list">';
         for (const key of keys) {
             if (bonuses[key] === undefined) continue;
@@ -45,12 +46,14 @@
                 '<span class="poker-combo-desc">' + (descriptions[key] || "") + '</span></div>';
         }
         html += '</div><ul class="poker-cheatsheet-notes">' +
+            '<li>Any unit may go into any of your three rows - its printed row does not restrict it. Spies keep their spy rule.</li>' +
             '<li>Top combo beats the one below it. Pairs and 3 or 4 of a kind count with any number of cards in the row; ' +
             'all-different, run and full house need exactly 5.</li>' +
             '<li>A 6th card cancels the combo. An enemy spy in the row lowers it by one step.</li>' +
             '<li>Scorch burns one card from the best combo on the enemy side. Heroes are immune.</li>' +
             '<li>Cards with 0 power fill a slot but never count toward a combo.</li>' +
-            '<li>Decks have no weather or special cards, and leaders have no abilities.</li></ul>';
+            '<li>Decks have no weather or special cards, and leaders have no abilities.</li>' +
+            '<li>Open this panel any time with the ? button in the corner.</li></ul>';
         panel.innerHTML = html;
 
         document.body.appendChild(backdrop);
@@ -61,22 +64,30 @@
 
         // The board scales to the window, so anchor the button to the board's
         // right edge, vertically centred, and keep it a constant tappable size.
+        // On mobile the button is CSS-pinned to the extreme right edge; only its
+        // vertical position is computed here.
         function place() {
             const main = document.querySelector("main");
             if (!main) return;
             const r = main.getBoundingClientRect();
             const size = btn.offsetWidth || 40;
-            const left = Math.max(4, Math.min(r.right, window.innerWidth) - size - Math.max(6, r.width * 0.006));
-            const top = r.top + r.height / 2 - size / 2;
-            btn.style.left = left + "px";
+            const top = r.top + r.height / 2 - size / 2 - Math.max(6, r.height * 0.03);
             btn.style.top = top + "px";
+            if (small()) {
+                btn.style.left = "auto";
+                btn.style.right = "max(4px, env(safe-area-inset-right))";
+            } else {
+                const left = Math.max(4, Math.min(r.right, window.innerWidth) - size - Math.max(6, r.width * 0.006));
+                btn.style.left = left + "px";
+                btn.style.right = "auto";
+            }
             if (panel.hidden) return;
             if (small()) {
                 panel.style.left = panel.style.right = panel.style.top = "";
                 return;
             }
             panel.style.left = "auto";
-            panel.style.right = (window.innerWidth - left + 10) + "px";
+            panel.style.right = (window.innerWidth - parseFloat(btn.style.left) + 10) + "px";
             const h = panel.offsetHeight;
             panel.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, top + size / 2 - h / 2)) + "px";
         }
