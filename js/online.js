@@ -369,6 +369,7 @@
                 closed: "Connection closed"
             };
             statusEl.textContent = labels[status] || status;
+            statusEl.className = status;
         }
 
         const list = $("online-player-list");
@@ -378,8 +379,9 @@
             [room && room.hostUserId, room && room.guestUserId].forEach(id => {
                 if (!id) return;
                 const selection = id === room.hostUserId ? state.hostSelection : state.guestSelection;
+                const ready = selection ? "ready" : "";
                 rows.push('<div class="online-room-row"><span>' + nameOf(id) +
-                    '</span><strong>' + (selection ? "Deck ready" : "Choosing deck") + "</strong></div>");
+                    '</span><strong><span class="status-badge ' + ready + '">' + (selection ? "Deck ready" : "Choosing deck") + "</span></strong></div>");
             });
             list.innerHTML = rows.join("") || '<p class="online-empty">No players yet.</p>';
         }
