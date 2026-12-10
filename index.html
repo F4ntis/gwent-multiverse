@@ -298,6 +298,54 @@
 	</div>
 </section>
 
+<section id="online-screen" class="hide" data-mode="classic" data-visibility="private">
+	<div id="online-panel">
+		<header id="online-header">
+			<div>
+				<h1>Online 1 vs 1</h1>
+				<p id="online-route-description">Direct peer-to-peer match over WebRTC. No game server: cards go straight between the two browsers.</p>
+			</div>
+			<button id="online-close" type="button">Back to menu</button>
+		</header>
+		<div id="online-feedback" role="status" aria-live="polite">Not connected</div>
+		<div id="online-quick-actions">
+			<button id="online-host" type="button">Create room</button>
+			<button id="online-join" type="button">Join room</button>
+		</div>
+		<div id="online-join-row" class="hide">
+			<label for="online-code">Room code</label>
+			<input id="online-code" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="12" placeholder="ABC123" />
+			<button id="online-join-submit" type="button">Connect</button>
+		</div>
+		<div id="online-columns">
+			<div id="online-lobby">
+				<h2>Room</h2>
+				<p id="online-room-code">&mdash;</p>
+				<label class="online-invite-label" for="online-invite-link">Invite link</label>
+				<input id="online-invite-link" type="text" readonly value="" />
+				<div id="online-quick-actions-row">
+					<button id="online-copy-link" type="button" disabled>Copy invite link</button>
+				</div>
+				<p id="online-room-status">Not connected</p>
+				<div id="online-player-list"></div>
+				<p id="online-deck-selection-status" class="hide"></p>
+				<button id="online-choose-deck" type="button" disabled>Choose deck</button>
+				<button id="online-start" type="button" hidden disabled>Start match</button>
+			</div>
+			<div id="online-room-details">
+				<h2>How it works</h2>
+				<ul>
+					<li>One player creates a room and shares the 6-character code or the invite link.</li>
+					<li>The other player joins from the same page; the connection is direct (P2P).</li>
+					<li>Both players pick a deck in the Deck Workshop, then the host starts the match.</li>
+					<li>The public PeerJS broker is used only for the handshake. Cards never touch a game server.</li>
+				</ul>
+				<p class="online-footnote">Beta: the lobby and deck handshake work now; live match synchronisation is the next milestone.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
 <section id="start-screen">
 	<div id="start-video-bg" aria-hidden="true">
 		<div id="start-board-backdrop"></div>
@@ -375,6 +423,10 @@
 				</button>
 			</div>
 		</div>
+		<button id="mode-online" class="mode-online-button" type="button">
+			<span class="mode-online-tag">P2P Beta</span>
+			<span>Play with a friend &middot; Online 1 vs 1</span>
+		</button>
 	</div>
 </section>
 
@@ -644,6 +696,8 @@
 </section>
 
 <script src="js/i18n.js?v=20261208e"></script>
+<script src="js/vendor/peerjs.min.js?v=20261208e"></script>
+<script src="js/online.js?v=20261208e"></script>
 <script src="js/common.js?v=20261208e"></script>
 <script src="js/cards.js?v=20261208e"></script>
 <script src="js/decks.js?v=20261208e"></script>
