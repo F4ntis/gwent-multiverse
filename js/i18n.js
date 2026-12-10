@@ -56,7 +56,7 @@
             "Plansza bitewna jest zaprojektowana poziomo. Menu i Draft działają w pionie.",
 
         // ---- Opening redraw ----------------------------------------------
-        "Choose your opening hand": "Wybierz rękę początkową",
+        "Choose your opening hand": "Wybierz karty startowe",
         "Click a card to redraw it. The new card takes its place and can be redrawn again.":
             "Kliknij kartę, aby ją przerysować. Nowa karta zajmie jej miejsce i może zostać przerysowana ponownie.",
         "Keep hand": "Zatrzymaj rękę",
@@ -77,7 +77,7 @@
         "Row Combos": "Kombinacje rzędów",
         "Poker Mode": "Tryb Poker",
         "One showdown, mixed decks. Place any unit in any row, build the best combos - pairs, runs, full houses - and win the row duels.":
-            "Jedno starcie, wymieszane talie. Umieszczaj dowolną jednostkę w dowolnym rzędzie, twórz najlepsze kombinacje - pary, sekwencje, fulle - i wygrywaj pojedynki rzędów.",
+            "Jedno starcie, wymieszane talie. Umieszczaj dowolną jednostkę w dowolnym rzędzie, twórz najlepsze kombinacje - pary, strity, fulle - i wygrywaj pojedynki rzędów.",
         "Start Random Game": "Zacznij losową grę",
 
         // ---- Draft --------------------------------------------------------
@@ -109,7 +109,7 @@
         "Cards": "Karty",
         "Not chosen yet": "Jeszcze nie wybrano",
         "Pick 1 of 2 leaders": "Wybierz 1 z 2 liderów",
-        "Draft Complete - Ready for Battle!": "Draft ukończony - gotów do bitwy!",
+        "Draft Complete - Ready for Battle!": "Draft ukończony - gotowy do bitwy!",
         "Leader ability.": "Zdolność lidera.",
         "Draft Complete": "Draft ukończony",
         "Choose your Leader": "Wybierz lidera",
@@ -162,7 +162,7 @@
         "Both players are ready. The host can start the match.":
             "Obaj gracze są gotowi. Gospodarz może rozpocząć mecz.",
         "Deck saved. Waiting for the other player to choose.":
-            "Talia zapisana. Czekanie na wybór drugiego gracza.",
+            "Talia zapisana. Oczekiwanie na wybór drugiego gracza.",
         "Could not save your online deck selection.":
             "Nie udało się zapisać wyboru talii online.",
         "Uploaded deck is not formatted correctly!": "Wczytana talia ma nieprawidłowy format!",
@@ -221,7 +221,7 @@
         "Play any weather card from your deck, or remove all weather effects.":
             "Zagraj dowolną kartę pogodową ze swojej talii albo usuń wszystkie efekty pogodowe.",
         "Choose a row effect": "Wybierz efekt rzędu",
-        "Choose a row for Adrenaline Booster": "Wybierz rząd dla Konwertera adrenaliny",
+        "Choose a row for Adrenaline Booster": "Wybierz rząd dla Wzmacniacza adrenaliny",
         "Choose a row to protect from row effects": "Wybierz rząd do ochrony przed efektami rzędu",
         "Choose a unit to swap": "Wybierz jednostkę do zamiany",
         "Choose a weather card": "Wybierz kartę pogodową",
@@ -276,10 +276,10 @@
         "Commander's Horn": "Róg dowódcy",
         "Mardroeme": "Mardroeme",
         "Berserker": "Berserker",
-        "Scorch": "Spalenie",
-        "Scorch - Close Combat": "Spalenie - walka wręcz",
-        "Scorch - Ranged": "Spalenie - dystans",
-        "Scorch - Siege": "Spalenie - oblężenie",
+        "Scorch": "Pożoga",
+        "Scorch - Close Combat": "Pożoga - walka wręcz",
+        "Scorch - Ranged": "Pożoga - dystans",
+        "Scorch - Siege": "Pożoga - oblężenie",
         "muster": "zwołanie",
         "spy": "szpieg",
         "medic": "medyk",
@@ -295,7 +295,7 @@
         "Memory Relapse": "Nawrót pamięci",
         "Towerfall": "Upadek wieży",
         "Adrenaline Converter": "Konwerter adrenaliny",
-        "Adrenaline Booster": "Konwerter adrenaliny",
+        "Adrenaline Booster": "Wzmacniacz adrenaliny",
         "Cyberpsychosis": "Cyberpsychoza",
         "Peace Offering": "Oferta pokoju",
         "Rally Cry": "Okrzyk bojowy",
@@ -329,7 +329,7 @@
         "Transforms into a bear when a Mardroeme card is on its row.":
             "Zmienia się w niedźwiedzia, gdy w jego rzędzie znajduje się karta Mardroeme.",
         "Discard after playing. Kills the strongest card(s) on the battlefield.":
-            "Odrzucana po zagraniu. Zabija najsilniejszą kartę (karty) na polu bitwy.",
+            "Odrzucana po zagraniu. Niszczy najsilniejsze karty na polu bitwy.",
         "Destroy your enemy's strongest Close Combat unit(s) if the combined strength of all his or her Close Combat units is 10 or more.":
             "Niszczy najsilniejszą jednostkę (jednostki) walki wręcz przeciwnika, jeśli łączna siła wszystkich jego jednostek walki wręcz wynosi co najmniej 10.",
         "Destroy your enemy's strongest Ranged Combat unit(s) if the combined strength of all his or her Ranged Combat units is 10 or more.":
@@ -365,7 +365,7 @@
         "Both players' Leader Abilities are disabled for the match.":
             "Zdolności liderów obu graczy są wyłączone na czas meczu.",
         "Draw a card from your opponent's discard pile.":
-            "Dobierz kartę ze stosu odrzuconych przeciwnika.",
+            "Weź kartę ze stosu odrzuconych przeciwnika.",
         "Abilities that restore a unit to the battlefield restore a randomly-chosen unit. Affects both players.":
             "Zdolności przywracające jednostkę na pole bitwy przywracają losowo wybraną jednostkę. Dotyczy obu graczy.",
         "Double the strength of all your Close Combat units (unless a Commander's horn is also present on that row).":
@@ -474,7 +474,7 @@
         "Play System Overload from your deck.":
             "Zagraj Przeciążenie systemu ze swojej talii.",
         "Play a weather effect or Adrenaline Booster from your deck.":
-            "Zagraj efekt pogodowy lub Konwerter adrenaliny ze swojej talii.",
+            "Zagraj efekt pogodowy lub Wzmacniacz adrenaliny ze swojej talii.",
         "Play one ordinary Gang unit of strength 5 or less from your deck; its Muster ability triggers.":
             "Zagraj jedną zwykłą jednostkę Gangu o sile 5 lub mniej ze swojej talii; jej zdolność Zwołanie się uruchamia.",
         "Play one ordinary Korpo unit with strength 5 or less from your deck.":
@@ -681,7 +681,7 @@
             "Zżyte oddziały i odporna kontrola planszy.",
         "Brotherhood: once per match, when you play a Brotherhood card, draw 1 card.":
             "Bractwo: raz na mecz, gdy zagrasz kartę Bractwa, dobierz 1 kartę.",
-        "Muster swarms and clone synergy.": "Roję zwołania i synergia klonów.",
+        "Muster swarms and clone synergy.": "Rojowe zwoływanie jednostek i synergia klonów.",
         "Contract: the first time you play a Spy in a match, draw an extra card.":
             "Kontrakt: pierwszy raz, gdy zagrasz szpiega w meczu, dobierz dodatkową kartę.",
         "Pair hunters and risky spy plays.": "Łowcy par i ryzykowne zagrania szpiegami.",
@@ -807,7 +807,7 @@
         "4 OF A KIND": "KARET",
         "FULL HOUSE": "FULL",
         "ALL DIFFERENT": "WSZYSTKIE RÓŻNE",
-        "5 IN A ROW": "5 PO KOLEI",
+        "5 IN A ROW": "STRIT",
         "3 OF A KIND": "TRÓJKA",
         "TWO PAIRS": "DWIE PARY",
         "ONE PAIR": "JEDNA PARA",
@@ -817,24 +817,24 @@
         "Three cards with the same power plus a pair.":
             "Trzy karty o tej samej sile plus para.",
         "Five cards with different powers that are not a run.":
-            "Pięć kart o różnych siłach, które nie tworzą sekwencji.",
+            "Pięć kart o różnych siłach, które nie tworzą strita.",
         "Five powers in a row, for example 2-3-4-5-6.":
-            "Pięć sił po kolei, na przykład 2-3-4-5-6.",
+            "Pięć kolejnych sił, na przykład 2-3-4-5-6.",
         "Three cards with the same power.": "Trzy karty o tej samej sile.",
         "Two different pairs, for example 6-6-3-3-9.":
             "Dwie różne pary, na przykład 6-6-3-3-9.",
         "Two cards with the same power.": "Dwie karty o tej samej sile.",
-        "No matching powers and no run.": "Brak pasujących sił i brak sekwencji.",
+        "No matching powers and no run.": "Brak pasujących sił i brak strita.",
         "Poker is one showdown: each of your rows duels the row opposite it. You may place any unit in any of your three rows. The better combo wins the row; equal combos are decided by the row's power. Win 2 of 3 rows to win the match.":
             "Poker to jedno starcie: każdy z twoich rzędów walczy z rzędem naprzeciwko. Możesz umieścić dowolną jednostkę w dowolnym z trzech swoich rzędów. Lepsza kombinacja wygrywa rząd; przy równych kombinacjach decyduje siła rzędu. Wygraj 2 z 3 rzędów, aby wygrać mecz.",
         "Any unit may go into any of your three rows - its printed row does not restrict it. Spies keep their spy rule.":
             "Każda jednostka może trafić do dowolnego z trzech twoich rzędów - wydrukowany rząd jej nie ogranicza. Szpiedzy zachowują swoją zasadę.",
         "Top combo beats the one below it. Pairs and 3 or 4 of a kind count with any number of cards in the row; all-different, run and full house need exactly 5.":
-            "Wyższa kombinacja bije niższą. Pary oraz trójka i karet liczą się przy dowolnej liczbie kart w rzędzie; wszystkie różne, sekwencja i full wymagają dokładnie 5 kart.",
+            "Wyższa kombinacja bije niższą. Pary, trójka i kareta liczą się przy dowolnej liczbie kart w rzędzie; wszystkie różne, strit i full wymagają dokładnie 5 kart.",
         "A 6th card cancels the combo. An enemy spy in the row lowers it by one step.":
             "Szósta karta anuluje kombinację. Wrogi szpieg w rzędzie obniża ją o jeden stopień.",
         "Scorch burns one card from the best combo on the enemy side. Heroes are immune.":
-            "Spalenie wypala jedną kartę z najlepszej kombinacji po stronie wroga. Bohaterowie są odporni.",
+            "Pożoga niszczy jedną kartę z najlepszej kombinacji przeciwnika. Bohaterowie są odporni.",
         "Cards with 0 power fill a slot but never count toward a combo.":
             "Karty o sile 0 zajmują miejsce, ale nigdy nie liczą się do kombinacji.",
         "Decks have no weather or special cards, and leaders have no abilities.":
