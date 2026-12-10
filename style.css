@@ -4647,6 +4647,23 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 	pointer-events: none;
 }
 
+/* Poker hands have 15 cards instead of 10: three rows of five, sized by the
+   row height so the whole hand stays inside the panel on every screen. */
+#initial-redraw-cards[data-cards="15"] {
+	grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+#initial-redraw-cards[data-cards="15"] .initial-redraw-choice {
+	height: 100%;
+	min-height: 0;
+}
+
+#initial-redraw-cards[data-cards="15"] .initial-redraw-art.card-lg {
+	width: auto;
+	height: 100%;
+	max-width: 100%;
+}
+
 @media (max-width: 600px) {
 	#initial-redraw {
 		padding: 8px;
@@ -4697,6 +4714,10 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 		gap: clamp(4px, 1vw, 8px);
 	}
 
+	#initial-redraw-cards[data-cards="15"] {
+		grid-template-rows: repeat(3, minmax(0, 1fr));
+	}
+
 	.initial-redraw-choice { height: 100%; min-height: 0; padding: 2px; }
 	.initial-redraw-art.card-lg {
 		width: auto;
@@ -4732,6 +4753,10 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		grid-template-rows: repeat(4, minmax(0, 1fr));
 		gap: clamp(4px, 1.5vw, 8px);
+	}
+
+	#initial-redraw-cards[data-cards="15"] {
+		grid-template-rows: repeat(5, minmax(0, 1fr));
 	}
 
 	.initial-redraw-choice { height: 100%; min-height: 0; padding: 2px; }
