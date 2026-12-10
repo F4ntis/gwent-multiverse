@@ -115,6 +115,11 @@ class Player {
 	// Passes the round and ends the turn
 	passRound(runId = this.turnRunId === undefined ? game.runId : this.turnRunId, onlineActionReady = false){
 		if (this.passed || !game.isCurrentRun(runId)) return;
+		if (this === player_me && window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
+			window.GwentOnline.isGuestInput()) {
+			window.GwentOnline.sendIntent({ kind: "pass" });
+			return;
+		}
 		if (!onlineActionReady && shouldSubmitOnlineAction(this)) {
 			return window.GwentOnline.beginLocalEngineAction("pass", {})
 				.then(actionId => {
@@ -152,6 +157,11 @@ class Player {
 	async playCardAction(card, action, payload = {}){
 		const runId = this.turnRunId === undefined ? game.runId : this.turnRunId;
 		if (this.passed || game.currPlayer !== this || !game.isCurrentRun(runId)) return;
+		if (this === player_me && window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
+			window.GwentOnline.isGuestInput()) {
+			window.GwentOnline.sendIntent(Object.assign({ kind: "play", cardName: card.name }, payload));
+			return;
+		}
 		if (shouldSubmitOnlineAction(this)) {
 			try {
 				game.activeOnlineActionId = await window.GwentOnline.beginLocalEngineAction(
@@ -205,6 +215,11 @@ class Player {
 	// Use a leader's Activate ability, then disable the leader
 	async activateLeader(runId = this.turnRunId === undefined ? game.runId : this.turnRunId) {
 		if (!game.isCurrentRun(runId) || game.currPlayer !== this) return;
+		if (this === player_me && window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
+			window.GwentOnline.isGuestInput()) {
+			window.GwentOnline.sendIntent({ kind: "leader" });
+			return;
+		}
 		if (shouldSubmitOnlineAction(this)) {
 			try {
 				game.activeOnlineActionId = await window.GwentOnline.beginLocalEngineAction(
