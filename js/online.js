@@ -244,7 +244,17 @@
             return;
         }
         state.peer = peer;
+        
+        // Connection timeout
+        const connectTimeout = setTimeout(() => {
+            if (state.peer && !state.conn) {
+                feedback("Connection timed out. Check your internet and try again.", "error");
+                disconnect(false);
+            }
+        }, 30000);
+        
         peer.on("open", () => {
+            clearTimeout(connectTimeout);
             state.room.code = code;
             setStatus("waiting");
             showConnectionProgress(2);
@@ -290,7 +300,17 @@
             return;
         }
         state.peer = peer;
+        
+        // Connection timeout
+        const connectTimeout = setTimeout(() => {
+            if (state.peer && !state.conn) {
+                feedback("Connection timed out. Check the room code and your internet.", "error");
+                disconnect(false);
+            }
+        }, 30000);
+        
         peer.on("open", () => {
+            clearTimeout(connectTimeout);
             showConnectionProgress(2);
             const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
             attachConnection(conn);
