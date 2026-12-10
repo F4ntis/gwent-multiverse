@@ -122,7 +122,11 @@
     }
 
     function handleMessage(message) {
-        if (!message || message.v !== PROTOCOL_VERSION) return;
+        if (!message) return;
+        if ((message.t === "snapshot" || message.t === "intent") &&
+            window.GwentOnlineMatch && window.GwentOnlineMatch.handleMessage(message))
+            return;
+        if (message.v !== PROTOCOL_VERSION) return;
         switch (message.t) {
             case "welcome":
                 if (state.role !== "guest") return;
@@ -307,8 +311,22 @@
 
     function startMatch() {
         if (!canHostStart()) return;
+        const selections = [
+            { userId: state.room.hostUserId, selection: state.hostSelection },
+            { userId: state.room.guestUserId, selection: state.guestSelection }
+        ];
+        const start = window.GwentStartOnlineClassic;
+        if (typeof start !== "function") {
+            feedback("The Classic online engine is not loaded.", "error");
+            return;
+        }
         state.pendingHostStart = false;
-        feedback("Match synchronisation is not available in this build yet.", "info");
+        feedback("Starting the match…", "info");
+        Promise.resolve(start({
+            room: state.room,
+            sync: api.getMatchSync(),
+            selections: selections
+        })).catch(reportError);
     }
 
     function render() {
@@ -365,14 +383,15 @@
 
         const startBtn = $("online-start");
         if (startBtn) {
-            // Match synchronisation is the next milestone; keep the control
-            // hidden until it can actually start a live match.
-            startBtn.hidden = true;
-            startBtn.disabled = true;
+            startBtn.hidden = !(room && state.role === "host" && room.status === "paired");
+            startBtn.disabled = !canHostStart();
         }
-        if (state.room && state.room.status === "paired" && canHostStart()) {
-            deckStatus("Both decks are ready. Live match synchronisation arrives in the next milestone.", "success");
-        }
+        if (state.room && state.room.status === "paired" && !state.hostSelection)
+            deckStatus("Choose your deck in the Deck Workshop to get ready.", "info");
+        else if (state.room && state.room.status === "paired" && !state.guestSelection)
+            deckStatus("Waiting for the other player's deck.", "info");
+        else if (state.room && state.room.status === "paired")
+            deckStatus("Both decks are ready. The host can start the match.", "success");
     }
 
     function showOnlineScreen(mode, visibility) {
@@ -441,6 +460,13 @@
         readDeckSelections() {
             return Promise.resolve(Array.from(state.selections.entries()).map(([userId, selection]) =>
                 ({ userId: userId, selection: selection })));
+        },
+        _selections() {
+            return Array.from(state.selections.entries()).map(([userId, selection]) =>
+                ({ userId: userId, selection: selection }));
+        },
+        _send(message) {
+            return send(message);
         },
         reportError(error) {
             console.error("Online:", error);
