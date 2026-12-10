@@ -122,15 +122,40 @@
     function mirrorSnapshot(snapshot) {
         const state = snapshot.state;
         const seats = state.seatUsers;
-        const mirroredRows = state.rows.slice(0, 3).concat(state.rows.slice(3, 6));
-        const mine = state.rows.slice(3, 6);
-        const theirs = state.rows.slice(0, 3);
+        const hostId = seats.me;
+        const guestId = seats.op;
+        
+        // Deep clone and swap ownership for guest perspective
+        const cloneAndSwapOwnership = (obj) => {
+            if (!obj || typeof obj !== 'object') return obj;
+            if (Array.isArray(obj)) return obj.map(cloneAndSwapOwnership);
+            const cloned = {};
+            for (const [key, value] of Object.entries(obj)) {
+                if (key === 'ownerUserId' || key === 'holderUserId') {
+                    if (value === hostId) cloned[key] = guestId;
+                    else if (value === guestId) cloned[key] = hostId;
+                    else cloned[key] = value;
+                } else if (key === 'sideUserId') {
+                    if (value === hostId) cloned[key] = guestId;
+                    else if (value === guestId) cloned[key] = hostId;
+                    else cloned[key] = value;
+                } else {
+                    cloned[key] = cloneAndSwapOwnership(value);
+                }
+            }
+            return cloned;
+        };
+        
+        const mirroredState = cloneAndSwapOwnership(state);
+        mirroredState.seatUsers = { me: guestId, op: hostId };
+        mirroredState.players = state.players.slice().reverse();
+        // Rows are already swapped by cloneAndSwapOwnership via sideUserId
+        // But we need to physically reorder them for the guest view (my rows at bottom)
+        const rows = mirroredState.rows;
+        mirroredState.rows = rows.slice(3, 6).concat(rows.slice(0, 3));
+        
         return {
-            state: Object.assign({}, state, {
-                seatUsers: { me: seats.op, op: seats.me },
-                rows: theirs.concat(mine),
-                players: state.players.slice().reverse()
-            }),
+            state: mirroredState,
             privateState: snapshot.privateState
         };
     }
@@ -169,11 +194,11 @@
             lastAppliedSeq = snapshot.seq;
         }
         const mirrored = mirrorSnapshot(snapshot);
-        applyChain = applyChain.then(() => applySnapshot(snapshot, mirrored))
+        applyChain = applyChain.then(() => applySnapshot(mirrored))
             .catch(error => online().reportError(error));
     }
 
-    function applySnapshot(snapshot, mirrored) {
+    function applySnapshot(mirrored) {
         return Promise.resolve(window.GwentRestoreOnlineMatch({
             room: online().getRoom(),
             sync: online().getMatchSync(),
@@ -190,6 +215,38 @@
     }
 
     let lastRedrawKey = "";
+
+    // Guest-side simultaneous redraw handler
+    let guestRedrawResolver = null;
+    function handleGuestRedrawStart(myLimit, theirLimit) {
+        if (guestRedrawResolver) return Promise.resolve({ cards: [] }); // Already in progress
+        return new Promise(resolve => {
+            guestRedrawResolver = { resolve, limit: myLimit };
+            const swapped = [];
+            ui.chooseRedrawCards(player_me.hand.cards, myLimit, card => {
+                const before = new Set(player_me.hand.cards);
+                swapped.push(card.name);
+                player_me.deck.swap(player_me.hand, card);
+                return player_me.hand.cards.find(item => !before.has(item)) || card;
+            }).then(() => {
+                guestRedrawResolver = null;
+                sendRaw({ t: "intent", intent: { kind: "redraw", cards: swapped } });
+                resolve({ cards: swapped });
+            }).catch(error => {
+                guestRedrawResolver = null;
+                online().reportError(error);
+                resolve({ cards: [] });
+            });
+            // Timeout after 60 seconds
+            setTimeout(() => {
+                if (guestRedrawResolver) {
+                    guestRedrawResolver = null;
+                    online().reportError(new Error("Redraw timed out"));
+                    resolve({ cards: [] });
+                }
+            }, 60000);
+        });
+    }
 
     function maybeGuestRedraw(state) {
         if (!state.redraw || !state.redraw.userId) return;
@@ -229,9 +286,21 @@
         cancel() { this.reset(); }
 
         requestRedraw(cards, limit) {
+            // For simultaneous redraw: host calls this, then sends redraw_start to guest
+            // This returns a promise that resolves when guest sends their redraw intent
             return new Promise(resolve => {
                 this.redrawWaiter = { resolve: resolve, limit: limit, cards: (cards || []).map(card => card.name) };
             });
+        }
+
+        handleRedrawIntent(intent) {
+            if (this.redrawWaiter && intent && intent.kind === "redraw") {
+                const waiter = this.redrawWaiter;
+                this.redrawWaiter = null;
+                waiter.resolve({ cards: Array.isArray(intent.cards) ? intent.cards : [] });
+                return true;
+            }
+            return false;
         }
 
         requestScoiataelChoice() {
@@ -345,10 +414,17 @@
                     controller.handleIntent(message.intent);
                 return true;
             }
+            if (message.t === "redraw_start" && role() === "guest") {
+                handleGuestRedrawStart(message.myLimit, message.theirLimit);
+                return true;
+            }
             return false;
         },
         sendIntent(intent) {
             sendRaw({ t: "intent", intent: intent });
+        },
+        sendRedrawStart(myLimit, theirLimit) {
+            sendRaw({ t: "redraw_start", myLimit: myLimit, theirLimit: theirLimit });
         },
         pushSnapshot: pushSnapshot
     };
