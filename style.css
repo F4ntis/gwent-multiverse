@@ -4647,10 +4647,11 @@ body:not(.menu-open):not(.start-open):not(.draft-open) #toggle-notifications:not
 	pointer-events: none;
 }
 
-/* Poker hands have 15 cards instead of 10: three rows of five, sized by the
-   row height so the whole hand stays inside the panel on every screen. */
+/* Poker hands have 15 cards instead of 10. On desktop the panel keeps its
+   intrinsic height, so the rows get a viewport-relative height that fits
+   three rows plus the header inside the 96vh panel on any monitor. */
 #initial-redraw-cards[data-cards="15"] {
-	grid-template-rows: repeat(3, minmax(0, 1fr));
+	grid-auto-rows: 22vh;
 }
 
 #initial-redraw-cards[data-cards="15"] .initial-redraw-choice {
