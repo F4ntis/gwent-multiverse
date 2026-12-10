@@ -254,10 +254,41 @@ class Game {
 
 	// Allows the player to swap out up to two cards from their iniitial hand
 	async initialRedraw(runId, me, op, remoteRedraw = null){
-		if (remoteRedraw) {
-			const result = await remoteRedraw;
+		if (this.onlineMatchContext) {
+			// Online mode: simultaneous redraw for both players
+			const playerLimit = this.pokerMode ? 4 : me.deck.faction === "afterlife" ? 3 : 2;
+			const opponentLimit = this.pokerMode ? 4 : op.deck.faction === "afterlife" ? 3 : 2;
+			
+			// Notify guest to start redraw simultaneously
+			if (window.GwentOnlineMatch && typeof window.GwentOnlineMatch.sendRedrawStart === "function") {
+				window.GwentOnlineMatch.sendRedrawStart(playerLimit, opponentLimit);
+			}
+			
+			// Wait for both redraws to complete with timeout
+			const myRedrawPromise = ui.chooseRedrawCards(me.hand.cards, playerLimit, card => {
+				if (!this.isCurrentRun(runId)) return null;
+				const before = new Set(me.hand.cards);
+				AudioManager.playSFX('redraw');
+				me.deck.swap(me.hand, card);
+				return me.hand.cards.find(item => !before.has(item)) || card;
+			});
+			
+			const theirRedrawPromise = remoteRedraw || Promise.resolve(null);
+			
+			// Add timeout to prevent hanging
+			const timeoutPromise = new Promise(resolve => 
+				setTimeout(() => resolve({ cards: [] }), 65000)
+			);
+			
+			const [myResult, theirResult] = await Promise.all([
+				Promise.race([myRedrawPromise, timeoutPromise]),
+				Promise.race([theirRedrawPromise, timeoutPromise])
+			]);
+			
 			if (!this.isCurrentRun(runId)) return;
-			if (result) {
+			
+			// Apply opponent's redraw if we have it
+			if (theirResult && theirResult.cards) {
 				if (this.activeOnlineActionId) {
 					try {
 						await window.GwentOnline.commitCurrentEngineTransition(
@@ -272,7 +303,7 @@ class Game {
 						return;
 					}
 				}
-				for (const cardName of result.cards) {
+				for (const cardName of theirResult.cards) {
 					const card = op.hand.cards.find(item => item.name === cardName);
 					if (card) {
 						AudioManager.playSFX('redraw');
@@ -281,21 +312,34 @@ class Game {
 				}
 			}
 		} else {
-			const opponentLimit = this.pokerMode ? 4 : op.deck.faction === "afterlife" ? 3 : 2;
-			for (let i=0; i<opponentLimit; i++) {
-				if (typeof op.controller.redraw === "function") op.controller.redraw();
+			// Offline mode (vs AI)
+			if (remoteRedraw) {
+				const result = await remoteRedraw;
+				if (!this.isCurrentRun(runId)) return;
+				if (result) {
+					for (const cardName of result.cards) {
+						const card = op.hand.cards.find(item => item.name === cardName);
+						if (card) {
+							AudioManager.playSFX('redraw');
+							op.deck.swap(op.hand, card);
+						}
+					}
+				}
+			} else {
+				const opponentLimit = this.pokerMode ? 4 : op.deck.faction === "afterlife" ? 3 : 2;
+				for (let i=0; i<opponentLimit; i++) {
+					if (typeof op.controller.redraw === "function") op.controller.redraw();
+				}
 			}
+			const playerLimit = this.pokerMode ? 4 : me.deck.faction === "afterlife" ? 3 : 2;
+			await ui.chooseRedrawCards(me.hand.cards, playerLimit, card => {
+				if (!this.isCurrentRun(runId)) return null;
+				const before = new Set(me.hand.cards);
+				AudioManager.playSFX('redraw');
+				me.deck.swap(me.hand, card);
+				return me.hand.cards.find(item => !before.has(item)) || card;
+			});
 		}
-		const playerLimit = this.pokerMode ? 4 : me.deck.faction === "afterlife" ? 3 : 2;
-		await ui.chooseRedrawCards(me.hand.cards, playerLimit, card => {
-			// Never touch the hand of a game that has already been replaced.
-			if (!this.isCurrentRun(runId)) return null;
-			const before = new Set(me.hand.cards);
-			AudioManager.playSFX('redraw');
-			me.deck.swap(me.hand, card);
-			// The deck can hand the very same card back.
-			return me.hand.cards.find(item => !before.has(item)) || card;
-		});
 		if (!this.isCurrentRun(runId)) return;
 		ui.enablePlayer(false);
 	}
