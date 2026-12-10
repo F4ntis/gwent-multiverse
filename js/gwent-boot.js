@@ -6,6 +6,30 @@ var weather = new Weather();
 var game = new Game();
 var player_me, player_op;
 
+// ---- FIX 3c: online card cache + FLIP animations ----
+// Cards arriving in a snapshot are keyed by their host uid. When a card
+// reappears in a later snapshot we reuse its existing DOM element, so the
+// browser can animate the position change with a FLIP transition instead of
+// rebuilding the whole board and losing all visual continuity.
+const ONLINE_CARD_CACHE = new Map();
+const _restoreUsedUids = new Set();
+let _oldRects = new Map();
+
+function onlineAnimateMove(elem, oldRect) {
+    if (!oldRect || !elem || !elem.isConnected) return;
+    const newRect = elem.getBoundingClientRect();
+    const dx = oldRect.left - newRect.left;
+    const dy = oldRect.top - newRect.top;
+    if (dx === 0 && dy === 0) return;
+    elem.style.transition = "none";
+    elem.style.transform = `translate(${dx}px, ${dy}px)`;
+    requestAnimationFrame(() => {
+        elem.classList.add("online-card-move");
+        elem.style.transform = "";
+        setTimeout(() => elem.classList.remove("online-card-move"), 400);
+    });
+}
+
 function buildOnlineClassicDeck(selection) {
 	const api = window.GwentOnlineClassic;
 	if (!api || typeof api.buildDeck !== "function") {
@@ -79,7 +103,24 @@ function onlineRestoreSeatPrivate(privateState, userId, localUserId) {
 	return null;
 }
 
-function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer) {
+// ---- FIX 3c: cache-aware card lookup ----
+// Reuses the cached Card for the host's uid when possible so its DOM element
+// survives between snapshots and can be animated via FLIP.
+function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, playersByUserId) {
+	// 1) Reuse cached card when host uid matches
+	if (serialized && serialized.uid !== undefined) {
+		const cached = ONLINE_CARD_CACHE.get(serialized.uid);
+		if (cached) {
+			if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId]) {
+				cached.owner = playersByUserId[serialized.ownerUserId];
+			}
+			if (serialized.holderUserId && playersByUserId[serialized.holderUserId]) {
+				cached.holder = playersByUserId[serialized.holderUserId];
+			}
+			return cached;
+		}
+	}
+	// 2) Pool lookup / token fallback (original behaviour)
 	const preferredFaction = serialized.faction || fallbackFaction;
 	let index = pool.findIndex(card => card.name === serialized.name &&
 		(!preferredFaction || card.faction === preferredFaction));
@@ -89,17 +130,25 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer) {
 	if (index < 0) {
 		index = pool.findIndex(card => card.name === serialized.name);
 	}
+	let card;
 	if (index < 0) {
 		// Fallback for summoned tokens (e.g. Take Control Token, Bovine Defense Force, Transformed Bear)
 		const dictCard = card_dict.find(c => c.name === serialized.name && c.row !== "leader" &&
 			(!preferredFaction || c.deck === preferredFaction)) ||
 			card_dict.find(c => c.name === serialized.name && c.row !== "leader");
-		if (dictCard && ownerPlayer) {
-			return new Card(dictCard, ownerPlayer);
+		if (!dictCard || !ownerPlayer) {
+			throw new Error("The saved match contains an unknown card: " + serialized.name + ".");
 		}
-		throw new Error("The saved match contains an unknown card: " + serialized.name + ".");
+		card = new Card(dictCard, ownerPlayer);
+	} else {
+		card = pool.splice(index, 1)[0];
 	}
-	return pool.splice(index, 1)[0];
+	// 3) Adopt host uid + register in cache
+	if (serialized && serialized.uid !== undefined) {
+		card.uid = serialized.uid;
+		ONLINE_CARD_CACHE.set(serialized.uid, card);
+	}
+	return card;
 }
 
 function onlineRestoreCardState(card, serialized, playersByUserId) {
@@ -115,10 +164,23 @@ function onlineRestoreCardState(card, serialized, playersByUserId) {
 	if (typeof card.setPower === "function") card.setPower(card.power);
 }
 
+// ---- FIX 3c: FLIP + enter animation when adding a card ----
 function onlineRestoreAddCard(container, card, index) {
 	if (!card) return;
+	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
+	const oldRect = _oldRects.get(card.uid) || null;
 	CardContainer.prototype.addCard.call(container, card, index);
 	if (typeof container.resize === "function") container.resize();
+	if (oldRect) {
+		// Card was already on the guest board - animate the position change.
+		onlineAnimateMove(card.elem, oldRect);
+	} else if (card.elem) {
+		// Brand-new card - fade + scale in.
+		card.elem.classList.remove("online-card-enter");
+		void card.elem.offsetWidth;  // force reflow
+		card.elem.classList.add("online-card-enter");
+		setTimeout(() => card.elem.classList.remove("online-card-enter"), 320);
+	}
 }
 
 window.GwentRestoreOnlineMatch = async function (options) {
@@ -143,6 +205,15 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	const seatUsers = { me: hostUserId, op: guestUserId };
 	const hostDeck = onlineRestoreDeckForUser(options, hostUserId);
 	const guestDeck = onlineRestoreDeckForUser(options, guestUserId);
+
+	// ---- FIX 3c: snapshot old positions + reset per-restore tracking ----
+	_restoreUsedUids.clear();
+	_oldRects = new Map();
+	ONLINE_CARD_CACHE.forEach((card, uid) => {
+		if (card.elem && card.elem.parentElement) {
+			_oldRects.set(uid, card.elem.getBoundingClientRect());
+		}
+	});
 
 	// Invalidate any game loop still running from before the reload without
 	// clearing the online match context that has not been rebuilt yet.
@@ -216,7 +287,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		(rowState.cards || []).forEach(serialized => {
 			const ownerId = serialized.ownerUserId || rowState.sideUserId || hostUserId;
 			const owner = playersByUserId[ownerId] || player_me;
-			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], serialized, owner.deck.faction, owner);
+			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], serialized, owner.deck.faction, owner, playersByUserId);
 			onlineRestoreCardState(card, serialized, playersByUserId);
 			card.elem.classList.add("noclick");
 			onlineRestoreAddCard(row, card);
@@ -224,7 +295,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		if (rowState.special) {
 			const ownerId = rowState.special.ownerUserId || rowState.sideUserId || hostUserId;
 			const owner = playersByUserId[ownerId] || player_me;
-			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], rowState.special, owner.deck.faction, owner);
+			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], rowState.special, owner.deck.faction, owner, playersByUserId);
 			onlineRestoreCardState(card, rowState.special, playersByUserId);
 			row.special = card;
 			row.elem_special.appendChild(card.elem);
@@ -236,7 +307,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	(state.weather || []).forEach(serialized => {
 		const owner = playersByUserId[serialized.ownerUserId] || player_me;
 		const ownerId = owner === player_me ? hostUserId : guestUserId;
-		const card = onlineRestoreTakeCard(pools[ownerId], serialized, owner.deck.faction, owner);
+		const card = onlineRestoreTakeCard(pools[ownerId], serialized, owner.deck.faction, owner, playersByUserId);
 		onlineRestoreCardState(card, serialized, playersByUserId);
 		card.elem.classList.add("noclick");
 		onlineRestoreAddCard(weather, card);
@@ -264,13 +335,13 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		player.hand.reset();
 		player.deck.reset();
 		(publicPlayer.graveyard || []).forEach(serialized => {
-			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player);
+			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
 			onlineRestoreCardState(card, serialized, playersByUserId);
 			card.elem.classList.add("noclick");
 			onlineRestoreAddCard(player.grave, card);
 		});
 		(privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : []).forEach(name => {
-			const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player);
+			const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player, playersByUserId);
 			onlineRestoreAddCard(player.hand, card);
 		});
 		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckOrder)
@@ -278,7 +349,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			: null;
 		if (deckOrder) {
 			deckOrder.forEach(name => {
-				const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player);
+				const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player, playersByUserId);
 				onlineRestoreAddCard(player.deck, card);
 			});
 		}
@@ -374,6 +445,29 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	document.getElementById("online-screen").classList.add("hide");
 	document.body.classList.remove("menu-open", "start-open", "draft-open", "faction-select-open");
 	ui.enablePlayer(room.userId === hostUserId && game.currPlayer === player_me);
+
+	// ---- FIX 3c: animate out cards that disappeared from the new snapshot ----
+	ONLINE_CARD_CACHE.forEach((card, uid) => {
+		if (_restoreUsedUids.has(uid)) return;
+		const rect = _oldRects.get(uid);
+		if (rect && card.elem && card.elem.cloneNode) {
+			// Ghost clone so the exit animation plays even if the original
+			// element was removed by player_me/player_op.reset().
+			const ghost = card.elem.cloneNode(true);
+			ghost.classList.add("online-card-exit");
+			ghost.style.position = "fixed";
+			ghost.style.left = rect.left + "px";
+			ghost.style.top = rect.top + "px";
+			ghost.style.width = rect.width + "px";
+			ghost.style.height = rect.height + "px";
+			ghost.style.pointerEvents = "none";
+			ghost.style.zIndex = "9999";
+			document.body.appendChild(ghost);
+			setTimeout(() => ghost.remove(), 240);
+		}
+		ONLINE_CARD_CACHE.delete(uid);
+	});
+	_oldRects.clear();
 };
 
 window.GwentStartOnlineClassic = async function (options) {
@@ -458,4 +552,3 @@ document.getElementById("back-to-menu").addEventListener("click", () => {
 	document.body.classList.remove("draft-open");
 });
 document.getElementById("back-to-menu").addEventListener("mouseenter", CLICK_EVENT_SFX);
-
