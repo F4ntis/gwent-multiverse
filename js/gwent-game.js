@@ -235,6 +235,7 @@ class Game {
 		AudioManager.playSFX("game_start");
 		await this.initialRedraw(runId, me, op, remoteRedraw);
 		if (!this.isCurrentRun(runId)) return;
+		if (window.GwentOnlineMatch) window.GwentOnlineMatch.pushSnapshot();
 		this.currPlayer = this.firstPlayer;
 		this.startRound(runId);
 	}
@@ -357,8 +358,7 @@ class Game {
 		if (!this.isCurrentRun(runId)) return;
 		if (this.onlineMatchContext) {
 			try {
-				if (!this.onlineMatchStarted) {
-					const firstTurnUserId = this.currPlayer === player_me
+				if (!this.onlineMatchStarted) {					const firstTurnUserId = this.currPlayer === player_me
 						? this.onlineMatchContext.seatUsers.me
 						: this.onlineMatchContext.seatUsers.op;
 					await window.GwentOnline.startCurrentEngineMatch(
@@ -382,6 +382,7 @@ class Game {
 			if (!this.isCurrentRun(runId)) return;
 		}
 		ui.enablePlayer(this.currPlayer === player_me);
+		if (this.onlineMatchContext && window.GwentOnlineMatch) window.GwentOnlineMatch.pushSnapshot();
 		this.currPlayer.startTurn(runId);
 	}
 
