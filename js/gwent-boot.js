@@ -357,6 +357,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	document.getElementById("deck-customization").classList.add("hide");
 	document.getElementById("start-screen").classList.add("hide");
 	document.getElementById("draft-screen").classList.add("hide");
+	document.getElementById("online-screen").classList.add("hide");
 	document.body.classList.remove("menu-open", "start-open", "draft-open");
 	ui.enablePlayer(room.userId === hostUserId && game.currPlayer === player_me);
 };
@@ -402,6 +403,7 @@ window.GwentStartOnlineClassic = async function (options) {
 	game.onlineMatchStarted = false;
 	document.getElementById("deck-customization").classList.add("hide");
 	document.getElementById("start-screen").classList.add("hide");
+	document.getElementById("online-screen").classList.add("hide");
 	document.body.classList.remove("menu-open", "start-open", "draft-open");
 	await game.startGame();
 };
