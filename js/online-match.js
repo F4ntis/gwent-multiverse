@@ -124,36 +124,18 @@
         const seats = state.seatUsers;
         const hostId = seats.me;
         const guestId = seats.op;
-        
-        // Deep clone and swap ownership for guest perspective
-        const cloneAndSwapOwnership = (obj) => {
-            if (!obj || typeof obj !== 'object') return obj;
-            if (Array.isArray(obj)) return obj.map(cloneAndSwapOwnership);
-            const cloned = {};
-            for (const [key, value] of Object.entries(obj)) {
-                if (key === 'ownerUserId' || key === 'holderUserId') {
-                    if (value === hostId) cloned[key] = guestId;
-                    else if (value === guestId) cloned[key] = hostId;
-                    else cloned[key] = value;
-                } else if (key === 'sideUserId') {
-                    if (value === hostId) cloned[key] = guestId;
-                    else if (value === guestId) cloned[key] = hostId;
-                    else cloned[key] = value;
-                } else {
-                    cloned[key] = cloneAndSwapOwnership(value);
-                }
-            }
-            return cloned;
-        };
-        
-        const mirroredState = cloneAndSwapOwnership(state);
-        mirroredState.seatUsers = { me: guestId, op: hostId };
-        mirroredState.players = state.players.slice().reverse();
-        // Rows are already swapped by cloneAndSwapOwnership via sideUserId
-        // But we need to physically reorder them for the guest view (my rows at bottom)
-        const rows = mirroredState.rows;
-        mirroredState.rows = rows.slice(3, 6).concat(rows.slice(0, 3));
-        
+
+        // userIds (ownerUserId, holderUserId, sideUserId, firstPlayerUserId,
+        // currentTurnUserId) are global player identities and must NOT be
+        // swapped; only seatUsers, players order, and rows order are mirrored
+        // so the guest sits at the bottom (player_me, rows 3..5).
+        const rows = Array.isArray(state.rows) ? state.rows : [];
+        const mirroredState = Object.assign({}, state, {
+            seatUsers: { me: guestId, op: hostId },
+            players: (state.players || []).slice().reverse(),
+            rows: rows.slice(3, 6).concat(rows.slice(0, 3))
+        });
+
         return {
             state: mirroredState,
             privateState: snapshot.privateState
