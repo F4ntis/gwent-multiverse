@@ -2922,6 +2922,116 @@ body.draft-open #toggle-notifications {
 	75% { transform: translateX(6px); }
 }
 
+/* Connection progress indicator */
+#online-connection-progress {
+	margin: 16px 0 20px;
+	padding: 16px;
+	border: 1px solid rgba(198, 155, 73, .25);
+	border-radius: 8px;
+	background: rgba(0, 0, 0, .25);
+	opacity: 0;
+	transform: translateY(-10px);
+	transition: all .4s cubic-bezier(.25, .46, .45, .94);
+}
+#online-connection-progress.visible {
+	opacity: 1;
+	transform: translateY(0);
+}
+
+.progress-steps {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 14px;
+	position: relative;
+}
+.progress-steps::before {
+	content: "";
+	position: absolute;
+	top: 16px;
+	left: 16px;
+	right: 16px;
+	height: 2px;
+	background: rgba(198, 155, 73, .15);
+	z-index: 0;
+}
+.progress-step {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	z-index: 1;
+	flex: 1;
+}
+.step-icon {
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	border: 2px solid rgba(198, 155, 73, .4);
+	background: rgba(8, 8, 7, .9);
+	color: #c8b996;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 14px;
+	font-weight: 700;
+	font-family: Cinzel, serif;
+	transition: all .3s cubic-bezier(.25, .46, .45, .94);
+}
+.step-icon::after {
+	content: attr(data-step);
+}
+.progress-step.active .step-icon {
+	border-color: #daa520;
+	background: linear-gradient(180deg, rgba(90, 70, 20, .7), rgba(50, 38, 10, .9));
+	color: #fff5d0;
+	box-shadow: 0 0 16px rgba(218, 165, 32, .4);
+	transform: scale(1.15);
+}
+.progress-step.complete .step-icon {
+	border-color: #36e2a8;
+	background: linear-gradient(180deg, rgba(24, 92, 68, .7), rgba(12, 48, 35, .9));
+	color: #b7fce3;
+}
+.progress-step.complete .step-icon::after {
+	content: "✓";
+	font-size: 16px;
+}
+.step-label {
+	font-size: 11px;
+	color: #a99a7c;
+	text-transform: uppercase;
+	letter-spacing: .06em;
+	white-space: nowrap;
+	transition: color .3s ease;
+}
+.progress-step.active .step-label {
+	color: #f0c25c;
+}
+.progress-step.complete .step-label {
+	color: #36e2a8;
+}
+
+.progress-bar {
+	height: 6px;
+	border-radius: 3px;
+	background: rgba(198, 155, 73, .15);
+	overflow: hidden;
+}
+.progress-fill {
+	height: 100%;
+	width: 0%;
+	border-radius: 3px;
+	background: linear-gradient(90deg, #daa520, #f0c25c);
+	transition: width .5s cubic-bezier(.25, .46, .45, .94);
+}
+#online-connection-progress.visible .progress-fill {
+	width: 25%;
+}
+#online-connection-progress.step-2 .progress-fill { width: 50%; }
+#online-connection-progress.step-3 .progress-fill { width: 75%; }
+#online-connection-progress.step-4 .progress-fill { width: 100%; }
+
 #online-route-description {
 	margin: 6px 0 0;
 	color: #c9b982;
@@ -3117,6 +3227,85 @@ body.draft-open #toggle-notifications {
 .online-room-row .status-badge.ready {
 	background: rgba(54, 226, 168, .15);
 	color: #36e2a8;
+}
+.online-room-row .status-badge.syncing {
+	background: rgba(218, 165, 32, .2);
+	color: #f0c25c;
+	animation: syncPulse 1s ease-in-out infinite;
+}
+@keyframes syncPulse {
+	0%, 100% { opacity: 1; transform: scale(1); }
+	50% { opacity: .7; transform: scale(1.02); }
+}
+
+/* Connection state animations */
+#online-panel {
+	position: relative;
+}
+#online-panel.connecting {
+	animation: panelConnecting 1.5s ease-in-out infinite;
+}
+@keyframes panelConnecting {
+	0%, 100% { box-shadow: 0 24px 72px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(218, 165, 32, .12), inset 0 0 40px rgba(218, 165, 32, .05); }
+	50% { box-shadow: 0 24px 72px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(218, 165, 32, .25), inset 0 0 60px rgba(218, 165, 32, .12); }
+}
+
+#online-panel.connecting::before {
+	content: "";
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	border-radius: 10px;
+	background: linear-gradient(90deg, transparent, rgba(218, 165, 32, .08), transparent);
+	animation: shimmer 1.5s ease-in-out infinite;
+	pointer-events: none;
+}
+@keyframes shimmer {
+	0% { transform: translateX(-100%); }
+	100% { transform: translateX(100%); }
+}
+
+#online-panel.connected {
+	animation: panelConnected .6s ease-out;
+}
+@keyframes panelConnected {
+	0% { transform: scale(1); box-shadow: 0 24px 72px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(54, 226, 168, .3), inset 0 0 40px rgba(54, 226, 168, .15); }
+	50% { transform: scale(1.005); box-shadow: 0 24px 72px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(54, 226, 168, .5), inset 0 0 80px rgba(54, 226, 168, .25); }
+	100% { transform: scale(1); box-shadow: 0 24px 72px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(218, 165, 32, .12), inset 0 0 40px rgba(218, 165, 32, .05); }
+}
+
+/* Match start animation */
+#online-panel.starting-match {
+	animation: panelStartingMatch 1.2s ease-out forwards;
+	pointer-events: none;
+}
+@keyframes panelStartingMatch {
+	0% { opacity: 1; transform: scale(1); filter: blur(0); }
+	40% { opacity: 1; transform: scale(1.01); filter: blur(0); }
+	70% { opacity: .7; transform: scale(1.02); filter: blur(2px); }
+	100% { opacity: 0; transform: scale(1.03); filter: blur(4px); }
+}
+
+/* Deck selection animation */
+.online-room-row .status-badge.ready {
+	animation: badgeReady .4s ease-out;
+}
+@keyframes badgeReady {
+	0% { opacity: 0; transform: scale(.8) translateY(4px); }
+	60% { transform: scale(1.05); }
+	100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Smooth transitions for all interactive elements */
+#online-room-code,
+#online-player-list,
+.online-room-row,
+#online-choose-deck,
+#online-start {
+	transition: all .3s cubic-bezier(.25, .46, .45, .94);
+}
+
+#online-room-status {
+	transition: all .4s cubic-bezier(.25, .46, .45, .94);
 }
 
 .online-empty {
