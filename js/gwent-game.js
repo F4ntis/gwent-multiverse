@@ -709,6 +709,14 @@ class Game {
 class Card {
 
 	constructor(card_data, player) {
+		// ---- FIX 3a: stable uid for online card reuse ----
+		// The guest cache (gwent-boot.js Fix 3c) keys Card objects by this uid
+		// so it can reuse existing DOM elements across snapshots instead of
+		// rebuilding the whole board every time.
+		if (!Card._uidCounter) Card._uidCounter = 0;
+		Card._uidCounter += 1;
+		this.uid = Card._uidCounter;
+
 		this.name = card_data.name;
 		this.basePower = this.power = Number(card_data.strength);
 		this.damage = 0;
@@ -975,4 +983,3 @@ class Card {
 		return Card.expandIDCounts(card_id_list).map(e => new Card(e, player));
 	}
 }
-
