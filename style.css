@@ -6400,3 +6400,32 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
 		font-size: 13px;
 	}
 }
+
+/* ---- FIX 2: online card animations ---- */
+
+/* Cards slide smoothly when they change position (FLIP from Fix 3c). */
+.card {
+    will-change: transform, opacity;
+}
+
+/* A brand-new card fades + scales in. */
+.card.online-card-enter {
+    animation: onlineCardEnter 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+@keyframes onlineCardEnter {
+    from { opacity: 0; transform: scale(0.82); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+/* A card that disappears from the board fades out (ghost clone). */
+.card.online-card-exit {
+    opacity: 0 !important;
+    transform: scale(0.82) !important;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    pointer-events: none;
+}
+
+/* Active FLIP transition. */
+.card.online-card-move {
+    transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
