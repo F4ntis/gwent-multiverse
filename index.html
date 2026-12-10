@@ -308,6 +308,27 @@
 			<button id="online-close" type="button" aria-label="Back to menu"></button>
 		</header>
 		<div id="online-feedback" role="status" aria-live="polite">Not connected</div>
+		<div id="online-connection-progress" class="hide" aria-hidden="true">
+			<div class="progress-steps">
+				<div class="progress-step" data-step="1">
+					<span class="step-icon"></span>
+					<span class="step-label">Connecting</span>
+				</div>
+				<div class="progress-step" data-step="2">
+					<span class="step-icon"></span>
+					<span class="step-label">Handshake</span>
+				</div>
+				<div class="progress-step" data-step="3">
+					<span class="step-icon"></span>
+					<span class="step-label">Syncing</span>
+				</div>
+				<div class="progress-step" data-step="4">
+					<span class="step-icon"></span>
+					<span class="step-label">Ready</span>
+				</div>
+			</div>
+			<div class="progress-bar"><div class="progress-fill"></div></div>
+		</div>
 		<div id="online-quick-actions">
 			<button id="online-host" type="button">Create room</button>
 			<button id="online-join" type="button">Join room</button>
