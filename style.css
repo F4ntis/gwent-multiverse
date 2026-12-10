@@ -5023,6 +5023,20 @@ body:not(.menu-open):not(.start-open) #toggle-notifications.deck-menu {
 		display: none;
 	}
 
+	/* The settings dock floats over the scrolling mode cards: fade the cards
+	   out behind it so the icons stay readable. */
+	#start-screen::after {
+		content: "";
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: calc(76px + env(safe-area-inset-bottom));
+		background: linear-gradient(to bottom, rgba(5, 7, 9, 0), rgba(5, 7, 9, .92) 55%);
+		pointer-events: none;
+		z-index: 50;
+	}
+
 	#start-center {
 		width: min(100%, 520px);
 		max-height: 100dvh;
