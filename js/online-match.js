@@ -26,6 +26,19 @@
         return null;
     }
 
+    // Returns the three rows that belong to `player` on the host's board.
+    // player_op (the guest) owns the top three rows [0..2]; player_me owns
+    // the bottom three [3..5]. This is the authoritative mapping used both
+    // when serialising and when validating the target row of a remote intent.
+    function ownRowsOf(player) {
+        return player === player_op ? board.row.slice(0, 3) : board.row.slice(3, 6);
+    }
+
+    function rowTypeOf(row) {
+        if (!row) return null;
+        return row.type || (row.elem && row.elem.dataset && row.elem.dataset.row) || null;
+    }
+
     function serializeCard(card, seats) {
         if (!card) return null;
         return {
@@ -121,11 +134,11 @@
     // the local player and the opponent is hidden behind card backs.
     //
     // Row mapping (host perspective -> guest perspective):
-    //   Host board.row: [op_close, op_ranged, op_siege, me_close, me_ranged, me_siege]
-    //   Guest needs   : [host_close, host_ranged, host_siege, guest_close, guest_ranged, guest_siege]
-    // Since the guest's own "op_*" slots hold the host's rows, we swap halves
-    // WITHOUT reversing each half so close stays close, ranged stays ranged,
-    // siege stays siege on both screens.
+    //   Host board.row: [op_siege, op_ranged, op_close, me_close, me_ranged, me_siege]
+    //   Guest needs   : [host_siege, host_ranged, host_close, guest_close, guest_ranged, guest_siege]
+    // Reversing the whole array maps index i -> 5-i, which keeps each card on
+    // the correct side AND in the correct row type (siege stays siege, close
+    // stays close).
     function mirrorSnapshot(snapshot) {
         const state = snapshot.state;
         const seats = state.seatUsers;
@@ -140,7 +153,7 @@
         const mirroredState = Object.assign({}, state, {
             seatUsers: { me: guestId, op: hostId },
             players: (state.players || []).slice().reverse(),
-            rows: [...rows.slice(3), ...rows.slice(0, 3)]
+            rows: rows.slice().reverse()
         });
 
         return {
@@ -262,6 +275,21 @@
         startGuestRedraw(state.redraw.limit, key);
     }
 
+    // After playCardToRow, make sure the card physically sits in the row whose
+    // TYPE matches the intent. The row STRING sent by the guest is a global
+    // type ("close"/"ranged"/"siege"), so the host must resolve it against
+    // the guest's own three rows, not rely on player_op.playCardToRow's
+    // internal mapping (which is asymmetric for player_me vs player_op).
+    async function enforceIntentRow(player, card, intent) {
+        if (!card || !intent || intent.row === "weather") return;
+        const ownRows = ownRowsOf(player);
+        const expectedRow = ownRows.find(r => rowTypeOf(r) === intent.row);
+        const actualRow = board.row.find(r => r.cards.includes(card));
+        if (expectedRow && actualRow && actualRow !== expectedRow) {
+            await board.moveTo(card, expectedRow, actualRow);
+        }
+    }
+
     class GwentRemoteController {
         constructor(player, userId, gameInstance) {
             this.player = player;
@@ -356,6 +384,11 @@
                         await player.playCardToRow(card, weather);
                     } else if (intent.row && typeof player.playCardToRow === "function") {
                         await player.playCardToRow(card, intent.row);
+                        // playCardToRow may map the row string differently for
+                        // player_op than for player_me; make sure the card
+                        // physically sits in the row whose type matches the
+                        // intent (close/ranged/siege on the guest's own side).
+                        await enforceIntentRow(player, card, intent);
                     } else {
                         await player.playCard(card);
                     }
@@ -365,7 +398,7 @@
                     const pCard = player.hand.cards.find(item => item.name === intent.cardName);
                     if (!pCard) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
                     const sideRows = typeof ncSideRows === "function" ? ncSideRows(player) : board.row.slice(0, 3);
-                    const targetRow = sideRows.find(r => (!intent.row || r.type === intent.row) && r.cards.some(c => c.name === intent.targetName));
+                    const targetRow = sideRows.find(r => (!intent.row || rowTypeOf(r) === intent.row) && r.cards.some(c => c.name === intent.targetName));
                     const targetCard = targetRow && targetRow.cards.find(c => c.name === intent.targetName);
                     if (!targetRow || !targetCard) throw new Error("The remote target card is not on the board: " + intent.targetName + ".");
                     const isDecoy = pCard.isDecoy();
