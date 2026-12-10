@@ -129,7 +129,7 @@
 
     function handleMessage(message) {
         if (!message) return;
-        if ((message.t === "snapshot" || message.t === "intent") &&
+        if ((message.t === "snapshot" || message.t === "intent" || message.t === "redraw_start") &&
             window.GwentOnlineMatch && window.GwentOnlineMatch.handleMessage(message))
             return;
         if (message.v !== PROTOCOL_VERSION) return;
