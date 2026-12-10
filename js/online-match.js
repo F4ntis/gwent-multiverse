@@ -42,6 +42,11 @@
     function serializeCard(card, seats) {
         if (!card) return null;
         return {
+            // ---- FIX 3b: uid ----
+            // Lets the guest reuse its existing Card objects between snapshots
+            // instead of rebuilding them from scratch. See the guest-side cache
+            // in gwent-boot.js (Fix 3c).
+            uid: card.uid,
             name: card.name,
             faction: card.faction,
             basePower: card.basePower,
@@ -173,8 +178,24 @@
         return false;
     }
 
-    function pushSnapshot() {
-        if (role() !== "host") return;
+    // ---- FIX 1: snapshot coalescing ----
+    // A single turn currently triggers 2-3 pushSnapshot() calls in a burst.
+    // Sending all of them makes the guest rebuild the board several times in a
+    // row, which looks like flicker. We batch them: the first call schedules a
+    // flush, subsequent calls in the same tick are merged into it.
+    //
+    // Two call sites (startCurrentEngineMatch and GwentRemoteController.startTurn)
+    // MUST send the current board immediately, before the host starts waiting
+    // for the guest's intent - they call pushSnapshotImmediate() instead.
+    let pushPending = false;
+    let pushTimer = null;
+    let snapshotSeq = 0;
+
+    function flushSnapshotNow() {
+        if (role() !== "host") { pushPending = false; return; }
+        if (!pushPending) return;
+        pushPending = false;
+        if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
         const snapshot = serializeMatch();
         snapshotSeq += 1;
         sendRaw({
@@ -185,7 +206,19 @@
         });
     }
 
-    let snapshotSeq = 0;
+    function pushSnapshot() {
+        if (role() !== "host") return;
+        if (pushPending) return;                // already scheduled - merge
+        pushPending = true;
+        pushTimer = setTimeout(flushSnapshotNow, 50);
+    }
+
+    function pushSnapshotImmediate() {
+        if (role() !== "host") return;
+        pushPending = true;
+        flushSnapshotNow();
+    }
+
     let lastAppliedSeq = -1;
     let applyChain = Promise.resolve();
 
@@ -339,13 +372,17 @@
         async startTurn(player) {
             if (role() !== "host") return;
             // Publish the board before waiting so the guest sees its hand and
-            // the current row totals while deciding on a move.
-            pushSnapshot();
+            // the current row totals while deciding on a move. This one is
+            // immediate: the guest cannot send an intent for a board it has
+            // not seen yet.
+            pushSnapshotImmediate();
             const intent = await this.waitForIntent();
             if (!intent) return;
             try {
                 await this.applyIntent(player, intent);
             } finally {
+                // Coalesced: the next startTurn's immediate flush will pick
+                // this up too if it happens within the same 50 ms window.
                 pushSnapshot();
             }
         }
@@ -452,7 +489,10 @@
         },
         startCurrentEngineMatch(context, firstTurnUserId) {
             if (role() !== "host") return Promise.resolve();
-            pushSnapshot();
+            // The guest's initial snapshot (hand + redraw prompt) must go out
+            // before the host waits on anything, otherwise the guest has no
+            // board to act on.
+            pushSnapshotImmediate();
             return Promise.resolve();
         },
         commitCurrentEngineTransition(context, actionId) {
@@ -489,7 +529,8 @@
         sendRedrawStart(myLimit, theirLimit) {
             sendRaw({ t: "redraw_start", myLimit: myLimit, theirLimit: theirLimit });
         },
-        pushSnapshot: pushSnapshot
+        pushSnapshot: pushSnapshot,
+        pushSnapshotImmediate: pushSnapshotImmediate
     };
 
     function install() {
@@ -509,6 +550,7 @@
         api.startCurrentEngineMatch = sync.startCurrentEngineMatch;
         api.commitCurrentEngineTransition = sync.commitCurrentEngineTransition;
         api.pushSnapshotNow = sync.pushSnapshot;
+        api.pushSnapshotImmediate = sync.pushSnapshotImmediate;
         window.GwentRemoteController = GwentRemoteController;
         window.GwentOnlineMatch = sync;
     }
