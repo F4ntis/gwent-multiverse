@@ -259,9 +259,9 @@ class Game {
 			const playerLimit = this.pokerMode ? 4 : me.deck.faction === "afterlife" ? 3 : 2;
 			const opponentLimit = this.pokerMode ? 4 : op.deck.faction === "afterlife" ? 3 : 2;
 			
-			// Notify guest to start redraw simultaneously
+			// Notify guest to start redraw simultaneously (pass guest's limit first as myLimit)
 			if (window.GwentOnlineMatch && typeof window.GwentOnlineMatch.sendRedrawStart === "function") {
-				window.GwentOnlineMatch.sendRedrawStart(playerLimit, opponentLimit);
+				window.GwentOnlineMatch.sendRedrawStart(opponentLimit, playerLimit);
 			}
 			
 			// Wait for both redraws to complete with timeout
@@ -533,6 +533,9 @@ class Game {
 	
 	// Sets up and displays the end-game screen
 	async endGame() {
+		if (this.onlineMatchContext && window.GwentOnlineMatch) {
+			window.GwentOnlineMatch.pushSnapshot();
+		}
 		if (this.onlineMatchContext && this.onlineMatchStarted && this.activeOnlineActionId) {
 			try {
 				await window.GwentOnline.commitCurrentEngineTransition(
