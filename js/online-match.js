@@ -190,6 +190,7 @@
     function guestApply(snapshot) {
         if (role() !== "guest") return;
         if (Number.isInteger(snapshot.seq)) {
+            if (snapshot.seq === 1) lastRedrawKey = "";
             if (snapshot.seq <= lastAppliedSeq) return;
             lastAppliedSeq = snapshot.seq;
         }
@@ -215,55 +216,61 @@
     }
 
     let lastRedrawKey = "";
+    let guestRedrawPromise = null;
 
-    // Guest-side simultaneous redraw handler
-    let guestRedrawResolver = null;
-    function handleGuestRedrawStart(myLimit, theirLimit) {
-        if (guestRedrawResolver) return Promise.resolve({ cards: [] }); // Already in progress
-        return new Promise(resolve => {
-            guestRedrawResolver = { resolve, limit: myLimit };
-            const swapped = [];
-            ui.chooseRedrawCards(player_me.hand.cards, myLimit, card => {
+    function startGuestRedraw(limit, key) {
+        if (guestRedrawPromise) return guestRedrawPromise;
+        if (key && key === lastRedrawKey) return Promise.resolve({ cards: [] });
+        if (key) lastRedrawKey = key;
+        const safeLimit = Number.isInteger(limit) ? limit : 2;
+        const swapped = [];
+        guestRedrawPromise = new Promise(resolve => {
+            if (typeof player_me === "undefined" || !player_me || !player_me.hand) {
+                guestRedrawPromise = null;
+                resolve({ cards: [] });
+                return;
+            }
+            const timer = setTimeout(() => {
+                if (guestRedrawPromise) {
+                    guestRedrawPromise = null;
+                    online().reportError(new Error("Redraw timed out"));
+                    resolve({ cards: [] });
+                }
+            }, 60000);
+            ui.chooseRedrawCards(player_me.hand.cards, safeLimit, card => {
                 const before = new Set(player_me.hand.cards);
                 swapped.push(card.name);
                 player_me.deck.swap(player_me.hand, card);
                 return player_me.hand.cards.find(item => !before.has(item)) || card;
             }).then(() => {
-                guestRedrawResolver = null;
+                clearTimeout(timer);
+                guestRedrawPromise = null;
                 sendRaw({ t: "intent", intent: { kind: "redraw", cards: swapped } });
                 resolve({ cards: swapped });
             }).catch(error => {
-                guestRedrawResolver = null;
+                clearTimeout(timer);
+                guestRedrawPromise = null;
                 online().reportError(error);
                 resolve({ cards: [] });
             });
-            // Timeout after 60 seconds
-            setTimeout(() => {
-                if (guestRedrawResolver) {
-                    guestRedrawResolver = null;
-                    online().reportError(new Error("Redraw timed out"));
-                    resolve({ cards: [] });
-                }
-            }, 60000);
         });
+        return guestRedrawPromise;
+    }
+
+    // Guest-side simultaneous redraw handler (waits for snapshot restore if still running)
+    function handleGuestRedrawStart(myLimit, theirLimit) {
+        applyChain = applyChain.then(() => {
+            const key = (typeof game !== "undefined" ? game.roundCount : 0) + ":" + myLimit + ":2";
+            return startGuestRedraw(myLimit, key);
+        });
+        return applyChain;
     }
 
     function maybeGuestRedraw(state) {
         if (!state.redraw || !state.redraw.userId) return;
         if (state.redraw.userId !== online().getRoom().userId) return;
         const key = state.round + ":" + state.redraw.limit + ":" + state.players.length;
-        if (key === lastRedrawKey) return;
-        lastRedrawKey = key;
-        const limit = Number.isInteger(state.redraw.limit) ? state.redraw.limit : 2;
-        const swapped = [];
-        ui.chooseRedrawCards(player_me.hand.cards, limit, card => {
-            const before = new Set(player_me.hand.cards);
-            swapped.push(card.name);
-            player_me.deck.swap(player_me.hand, card);
-            return player_me.hand.cards.find(item => !before.has(item)) || card;
-        }).then(() => {
-            sendRaw({ t: "intent", intent: { kind: "redraw", cards: swapped } });
-        }).catch(error => online().reportError(error));
+        startGuestRedraw(state.redraw.limit, key);
     }
 
     class GwentRemoteController {
@@ -349,10 +356,44 @@
                 case "play": {
                     const card = player.hand.cards.find(item => item.name === intent.cardName);
                     if (!card) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
-                    if (intent.row && typeof player.playCardToRow === "function")
+                    if (card.abilities && card.abilities.includes("scorch")) {
+                        await player.playScorch(card);
+                    } else if (card.abilities && card.abilities.includes("cyber_scorch") && typeof cyberScorch === "function") {
+                        await player.playCardAction(card, async () => {
+                            await cyberScorch(card);
+                            await board.toGrave(card, player.hand);
+                        });
+                    } else if (intent.row === "weather") {
+                        await player.playCardToRow(card, weather);
+                    } else if (intent.row && typeof player.playCardToRow === "function") {
                         await player.playCardToRow(card, intent.row);
-                    else
+                    } else {
                         await player.playCard(card);
+                    }
+                    break;
+                }
+                case "decoy": {
+                    const pCard = player.hand.cards.find(item => item.name === intent.cardName);
+                    if (!pCard) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
+                    const sideRows = typeof ncSideRows === "function" ? ncSideRows(player) : board.row.slice(0, 3);
+                    const targetRow = sideRows.find(r => (!intent.row || r.type === intent.row) && r.cards.some(c => c.name === intent.targetName));
+                    const targetCard = targetRow && targetRow.cards.find(c => c.name === intent.targetName);
+                    if (!targetRow || !targetCard) throw new Error("The remote target card is not on the board: " + intent.targetName + ".");
+                    const isDecoy = pCard.isDecoy();
+                    await player.playCardAction(pCard, async () => {
+                        targetCard.holder = player;
+                        targetCard.owner = player;
+                        await board.moveTo(targetCard, player.hand, targetRow);
+                        if (isDecoy) {
+                            await board.moveTo(pCard, targetRow, player.hand);
+                        } else {
+                            const tokenIndex = pCard.abilities.includes("sw_mind_trick") && typeof swIndices !== "undefined"
+                                ? swIndices.token : ncIndices.token;
+                            const token = new Card(card_dict[tokenIndex], player);
+                            await board.moveTo(token, targetRow);
+                            await board.toGrave(pCard, player.hand);
+                        }
+                    });
                     break;
                 }
                 default:
