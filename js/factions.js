@@ -50,8 +50,10 @@ var factions = {
 					game.firstPlayer = player.opponent();
 					notif = game.firstPlayer.tag + "-first";
 				}
-			} else {
-				//sleepUntil(game.firstPlayer); //TODO online
+			} else if (player.controller && typeof player.controller.requestScoiataelChoice === "function") {
+				const choice = await player.controller.requestScoiataelChoice();
+				game.firstPlayer = choice;
+				notif = game.firstPlayer.tag + "-first";
 			}
 			await ui.notification(notif,1200);
 			return true;
