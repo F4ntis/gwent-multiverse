@@ -64,6 +64,12 @@
         el.textContent = message;
         el.dataset.kind = kind || "info";
         el.classList.toggle("hide", !message);
+        // Trigger reflow to restart animation
+        if (message) {
+            el.style.animation = "none";
+            el.offsetHeight; // force reflow
+            el.style.animation = "";
+        }
     }
 
     function deckStatus(message, kind) {
@@ -149,7 +155,8 @@
                 break;
             case "start":
                 if (state.role !== "guest") return;
-                feedback("The host started the match. Match synchronisation is being prepared…", "info");
+                feedback("The host started the match. Synchronizing…", "info");
+                showConnectionProgress(4);
                 break;
             case "scoiatael_prompt":
                 if (state.role !== "guest") return;
@@ -184,6 +191,15 @@
                 send({ t: "hello", userId: state.room.userId });
                 broadcastSelections();
             }
+            // Connection fully established
+            showConnectionProgress(4);
+            setTimeout(hideConnectionProgress, 1200);
+            // Animate connection success
+            const panel = $("online-panel");
+            if (panel) {
+                panel.classList.add("connected");
+                setTimeout(() => panel.classList.remove("connected"), 800);
+            }
         });
         conn.on("data", handleMessage);
         conn.on("close", () => {
@@ -191,6 +207,9 @@
             state.conn = null;
             feedback("The connection was closed.", "error");
             setStatus("waiting");
+            const panel = $("online-panel");
+            if (panel) panel.classList.remove("connected");
+            hideConnectionProgress();
         });
         conn.on("error", error => reportError(error));
     }
@@ -213,15 +232,24 @@
         state.role = "host";
         state.room = createRoom("host");
         render();
-        feedback("Creating a room…", "info");
+        showConnectionProgress(1);
+        feedback("Creating room…", "info");
+        const panel = $("online-panel");
+        if (panel) panel.classList.add("connecting");
         const code = randomCode();
         const peer = makePeer(PEER_PREFIX + code);
-        if (!peer) return;
+        if (!peer) {
+            if (panel) panel.classList.remove("connecting");
+            hideConnectionProgress();
+            return;
+        }
         state.peer = peer;
         peer.on("open", () => {
             state.room.code = code;
             setStatus("waiting");
+            showConnectionProgress(2);
             feedback("Room created. Share the code or invite link.", "success");
+            if (panel) panel.classList.remove("connecting");
             render();
         });
         peer.on("connection", conn => {
@@ -231,6 +259,7 @@
             }
             state.room.guestUserId = "guest-" + Math.random().toString(36).slice(2, 10);
             state.room.guest_user_id = state.room.guestUserId;
+            showConnectionProgress(3);
             attachConnection(conn);
         });
         peer.on("error", handlePeerError);
@@ -250,11 +279,19 @@
         state.room = createRoom("guest");
         state.room.code = code;
         render();
-        feedback("Connecting to the room…", "info");
+        showConnectionProgress(1);
+        feedback("Connecting…", "info");
+        const panel = $("online-panel");
+        if (panel) panel.classList.add("connecting");
         const peer = makePeer();
-        if (!peer) return;
+        if (!peer) {
+            if (panel) panel.classList.remove("connecting");
+            hideConnectionProgress();
+            return;
+        }
         state.peer = peer;
         peer.on("open", () => {
+            showConnectionProgress(2);
             const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
             attachConnection(conn);
         });
@@ -275,6 +312,7 @@
         }
         reportError(error);
         feedback((error && error.message) || "The connection failed.", "error");
+        hideConnectionProgress();
     }
 
     function disconnect(closeScreen) {
@@ -296,8 +334,36 @@
         state.pendingHostStart = false;
         deckStatus("", "info");
         feedback("", "info");
+        hideConnectionProgress();
         render();
         if (closeScreen) hideOnlineScreen();
+    }
+
+    function showConnectionProgress(step) {
+        const el = $("online-connection-progress");
+        if (!el) return;
+        el.classList.add("visible");
+        el.className = "visible step-" + step;
+        const steps = el.querySelectorAll(".progress-step");
+        steps.forEach((s, i) => {
+            const n = i + 1;
+            s.classList.toggle("active", n === step);
+            s.classList.toggle("complete", n < step);
+        });
+    }
+
+    function hideConnectionProgress() {
+        const el = $("online-connection-progress");
+        if (!el) return;
+        el.classList.remove("visible");
+        setTimeout(() => {
+            if (!el.classList.contains("visible")) {
+                el.className = "";
+                el.querySelectorAll(".progress-step").forEach(s => {
+                    s.classList.remove("active", "complete");
+                });
+            }
+        }, 400);
     }
 
     function maybeStartPending() {
@@ -327,7 +393,17 @@
             return;
         }
         state.pendingHostStart = false;
+        
+        // Match start animation
+        const panel = $("online-panel");
+        if (panel) panel.classList.add("starting-match");
+        
         feedback("Starting the match…", "info");
+        send({ t: "start" }); // Notify guest
+        
+        // Show match start progress
+        showConnectionProgress(4);
+        
         Promise.resolve(start({
             room: state.room,
             sync: api.getMatchSync(),
@@ -380,26 +456,37 @@
                 if (!id) return;
                 const selection = id === room.hostUserId ? state.hostSelection : state.guestSelection;
                 const ready = selection ? "ready" : "";
+                const syncing = state.pendingHostStart && selection ? "syncing" : "";
                 rows.push('<div class="online-room-row"><span>' + nameOf(id) +
-                    '</span><strong><span class="status-badge ' + ready + '">' + (selection ? "Deck ready" : "Choosing deck") + "</span></strong></div>");
+                    '</span><strong><span class="status-badge ' + ready + ' ' + syncing + '">' + 
+                    (state.pendingHostStart ? "Starting match…" : (selection ? "Deck ready" : "Choosing deck")) + "</span></strong></div>");
             });
             list.innerHTML = rows.join("") || '<p class="online-empty">No players yet.</p>';
         }
 
         const choose = $("online-choose-deck");
-        if (choose) choose.disabled = !room || room.status !== "paired";
+        if (choose) {
+            choose.disabled = !room || room.status !== "paired" || state.pendingHostStart;
+            choose.textContent = state.pendingHostStart ? "Starting…" : "Choose deck";
+        }
 
         const startBtn = $("online-start");
         if (startBtn) {
             startBtn.hidden = !(room && state.role === "host" && room.status === "paired");
-            startBtn.disabled = !canHostStart();
+            startBtn.disabled = !canHostStart() || state.pendingHostStart;
+            startBtn.textContent = state.pendingHostStart ? "Starting…" : "Start match";
         }
-        if (state.room && state.room.status === "paired" && !state.hostSelection)
-            deckStatus("Choose your deck in the Deck Workshop to get ready.", "info");
-        else if (state.room && state.room.status === "paired" && !state.guestSelection)
-            deckStatus("Waiting for the other player's deck.", "info");
-        else if (state.room && state.room.status === "paired")
-            deckStatus("Both decks are ready. The host can start the match.", "success");
+        if (state.room && state.room.status === "paired") {
+            if (state.pendingHostStart) {
+                deckStatus("Synchronizing decks and starting match…", "info");
+            } else if (!state.hostSelection) {
+                deckStatus("Choose your deck in the Deck Workshop to get ready.", "info");
+            } else if (!state.guestSelection) {
+                deckStatus("Waiting for the other player's deck.", "info");
+            } else {
+                deckStatus("Both decks are ready. The host can start the match.", "success");
+            }
+        }
     }
 
     function showOnlineScreen(mode, visibility) {
