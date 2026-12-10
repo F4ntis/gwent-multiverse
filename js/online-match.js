@@ -119,6 +119,13 @@
     // The guest sees itself at the bottom of the board. Restoring a mirrored
     // snapshot makes player_me the guest, so the normal hand/row UI belongs to
     // the local player and the opponent is hidden behind card backs.
+    //
+    // Row mapping (host perspective -> guest perspective):
+    //   Host board.row: [op_close, op_ranged, op_siege, me_close, me_ranged, me_siege]
+    //   Guest needs   : [host_close, host_ranged, host_siege, guest_close, guest_ranged, guest_siege]
+    // Since the guest's own "op_*" slots hold the host's rows, we swap halves
+    // WITHOUT reversing each half so close stays close, ranged stays ranged,
+    // siege stays siege on both screens.
     function mirrorSnapshot(snapshot) {
         const state = snapshot.state;
         const seats = state.seatUsers;
@@ -133,7 +140,7 @@
         const mirroredState = Object.assign({}, state, {
             seatUsers: { me: guestId, op: hostId },
             players: (state.players || []).slice().reverse(),
-            rows: rows.slice(3, 6).concat(rows.slice(0, 3))
+            rows: [...rows.slice(3), ...rows.slice(0, 3)]
         });
 
         return {
