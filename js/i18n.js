@@ -848,7 +848,59 @@
         "An enemy spy in this row lowers the hand by one step.":
             "Wrogi szpieg w tym rzędzie obniża układ o jeden stopień.",
         "The bonus counts once this row has exactly 5 friendly cards.":
-            "Bonus liczy się, gdy w tym rzędzie jest dokładnie 5 twoich kart."
+            "Bonus liczy się, gdy w tym rzędzie jest dokładnie 5 twoich kart.",
+        // ---- Online lobby -------------------------------------------------
+        "Play with a friend · Online 1 vs 1":
+            "Zagraj ze znajomym · Online 1 na 1",
+        "Online 1 vs 1": "Online 1 na 1",
+        "Direct peer-to-peer match over WebRTC. No game server: cards go straight between the two browsers.":
+            "Bezpośredni mecz peer-to-peer przez WebRTC. Bez serwera gry: karty idą prosto między przeglądarkami.",
+        "Back to menu": "Powrót do menu",
+        "Not connected": "Brak połączenia",
+        "Create room": "Utwórz pokój",
+        "Join room": "Dołącz do pokoju",
+        "Room code": "Kod pokoju",
+        "Connect": "Połącz",
+        "Room": "Pokój",
+        "Invite link": "Link zaproszenia",
+        "Copy invite link": "Kopiuj link zaproszenia",
+        "Waiting for the other player…": "Oczekiwanie na drugiego gracza…",
+        "Both players connected": "Obaj gracze połączeni",
+        "Connection closed": "Połączenie zamknięte",
+        "Choose deck": "Wybierz talię",
+        "Start match": "Rozpocznij mecz",
+        "How it works": "Jak to działa",
+        "Host": "Gospodarz",
+        "Guest": "Gość",
+        "Deck ready": "Talia gotowa",
+        "Choosing deck": "Wybiera talię",
+        "No players yet.": "Brak graczy.",
+        "Invite link copied.": "Skopiowano link zaproszenia.",
+        "Connected to the host.": "Połączono z gospodarzem.",
+        "Connected. Choose your deck to get ready.":
+            "Połączono. Wybierz talię, aby być gotowym.",
+        "The connection was closed.": "Połączenie zostało zamknięte.",
+        "The other player left the room.": "Drugi gracz opuścił pokój.",
+        "Creating a room…": "Tworzenie pokoju…",
+        "Room created. Share the code or invite link.":
+            "Pokój utworzony. Udostępnij kod lub link zaproszenia.",
+        "Connecting to the room…": "Łączenie z pokojem…",
+        "Enter the 6-character room code from your friend.":
+            "Wpisz 6-znakowy kod pokoju od znajomego.",
+        "No room found with that code. Ask your friend to check it.":
+            "Nie znaleziono pokoju o tym kodzie. Poproś znajomego o sprawdzenie.",
+        "That room code is already in use. Try creating the room again.":
+            "Ten kod pokoju jest już zajęty. Spróbuj utworzyć pokój ponownie.",
+        "The PeerJS library did not load. Check your connection and reload.":
+            "Nie udało się wczytać biblioteki PeerJS. Sprawdź połączenie i odśwież stronę.",
+        "The Classic online engine is not loaded.":
+            "Silnik trybu Classic online nie został wczytany.",
+        "Beta: the lobby and deck handshake work now; live match synchronisation is the next milestone.":
+            "Beta: lobby i wymiana talii już działają; synchronizacja meczu to kolejny etap.",
+        "Both decks are ready. Live match synchronisation arrives in the next milestone.":
+            "Obie talie są gotowe. Synchronizacja meczu pojawi się w kolejnym etapie.",
+        "Match synchronisation is not available in this build yet.":
+            "Synchronizacja meczu nie jest jeszcze dostępna w tej wersji."
     };
 
     // Whitespace-normalized lookup (source data sometimes contains tabs or
