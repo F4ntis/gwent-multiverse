@@ -305,6 +305,16 @@ class UI {
 
 		this.hidePreview(card);
 		this.enablePlayer(false);
+		if (pCard.holder === player_me && window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
+			window.GwentOnline.isGuestInput()) {
+			window.GwentOnline.sendIntent({
+				kind: "decoy",
+				cardName: pCard.name,
+				targetName: card.name,
+				row: targetRow.type
+			});
+			return;
+		}
 		// Decoy / Take Control / Mind Trick return the target to the hand of the player who
 		// played the special, not to the target card's previous owner. This
 		// matters when the target is an enemy Spy sitting on our side.
@@ -342,6 +352,15 @@ class UI {
 		let holder = card.holder;
 		this.hidePreview();
 		this.enablePlayer(false);
+		if (holder === player_me && window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
+			window.GwentOnline.isGuestInput()) {
+			const rowName = row === weather ? "weather" : (row?.type || row?.elem?.dataset?.row);
+			window.GwentOnline.sendIntent(Object.assign(
+				{ kind: "play", cardName: card.name },
+				rowName ? { row: rowName } : {}
+			));
+			return;
+		}
 		if (card.abilities.includes("scorch")){
 			this.hidePreview();
 			await ability_dict["scorch"].activated(card);
