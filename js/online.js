@@ -151,6 +151,12 @@
                 if (state.role !== "guest") return;
                 feedback("The host started the match. Match synchronisation is being prepared…", "info");
                 break;
+            case "scoiatael_prompt":
+                if (state.role !== "guest") return;
+                if (typeof ui !== "undefined" && typeof ui.popup === "function") {
+                    ui.popup("Go First", () => sendIntent({ kind: "scoiatael_choice", choice: "me" }), "Let Opponent Start", () => sendIntent({ kind: "scoiatael_choice", choice: "opponent" }), "Would you like to go first?", "The Scoia'tael faction perk allows you to decide who will get to go first.", 0.55);
+                }
+                break;
             case "bye":
                 feedback("The other player left the room.", "error");
                 disconnect(false);
@@ -467,6 +473,9 @@
         },
         _send(message) {
             return send(message);
+        },
+        sendIntent(intent) {
+            return send({ t: "intent", intent: intent });
         },
         reportError(error) {
             console.error("Online:", error);
