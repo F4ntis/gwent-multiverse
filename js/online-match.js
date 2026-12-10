@@ -216,12 +216,14 @@
             this.game = gameInstance || (typeof game !== "undefined" ? game : null);
             this.pending = null;
             this.redrawWaiter = null;
+            this.scoiataelWaiter = null;
         }
 
         reset() {
             if (this.pending) this.pending.reject(new Error("The remote match was reset."));
             this.pending = null;
             this.redrawWaiter = null;
+            this.scoiataelWaiter = null;
         }
 
         cancel() { this.reset(); }
@@ -229,6 +231,15 @@
         requestRedraw(cards, limit) {
             return new Promise(resolve => {
                 this.redrawWaiter = { resolve: resolve, limit: limit, cards: (cards || []).map(card => card.name) };
+            });
+        }
+
+        requestScoiataelChoice() {
+            if (role() === "host" && sendRaw) {
+                sendRaw({ t: "scoiatael_prompt" });
+            }
+            return new Promise(resolve => {
+                this.scoiataelWaiter = { resolve: resolve };
             });
         }
 
@@ -285,6 +296,12 @@
                 const waiter = this.redrawWaiter;
                 this.redrawWaiter = null;
                 waiter.resolve({ cards: Array.isArray(intent.cards) ? intent.cards : [] });
+                return true;
+            }
+            if (this.scoiataelWaiter && intent && intent.kind === "scoiatael_choice") {
+                const waiter = this.scoiataelWaiter;
+                this.scoiataelWaiter = null;
+                waiter.resolve(intent.choice === "me" ? this.player : this.player.opponent());
                 return true;
             }
             if (this.pending && window.__gwentRemoteWake) {
