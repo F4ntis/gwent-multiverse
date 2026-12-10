@@ -79,7 +79,7 @@ function onlineRestoreSeatPrivate(privateState, userId, localUserId) {
 	return null;
 }
 
-function onlineRestoreTakeCard(pool, serialized, fallbackFaction) {
+function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer) {
 	const preferredFaction = serialized.faction || fallbackFaction;
 	let index = pool.findIndex(card => card.name === serialized.name &&
 		(!preferredFaction || card.faction === preferredFaction));
@@ -90,6 +90,13 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction) {
 		index = pool.findIndex(card => card.name === serialized.name);
 	}
 	if (index < 0) {
+		// Fallback for summoned tokens (e.g. Take Control Token, Bovine Defense Force, Transformed Bear)
+		const dictCard = card_dict.find(c => c.name === serialized.name && c.row !== "leader" &&
+			(!preferredFaction || c.deck === preferredFaction)) ||
+			card_dict.find(c => c.name === serialized.name && c.row !== "leader");
+		if (dictCard && ownerPlayer) {
+			return new Card(dictCard, ownerPlayer);
+		}
 		throw new Error("The saved match contains an unknown card: " + serialized.name + ".");
 	}
 	return pool.splice(index, 1)[0];
@@ -209,7 +216,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		(rowState.cards || []).forEach(serialized => {
 			const ownerId = serialized.ownerUserId || rowState.sideUserId || hostUserId;
 			const owner = playersByUserId[ownerId] || player_me;
-			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], serialized, owner.deck.faction);
+			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], serialized, owner.deck.faction, owner);
 			onlineRestoreCardState(card, serialized, playersByUserId);
 			card.elem.classList.add("noclick");
 			onlineRestoreAddCard(row, card);
@@ -217,7 +224,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		if (rowState.special) {
 			const ownerId = rowState.special.ownerUserId || rowState.sideUserId || hostUserId;
 			const owner = playersByUserId[ownerId] || player_me;
-			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], rowState.special, owner.deck.faction);
+			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], rowState.special, owner.deck.faction, owner);
 			onlineRestoreCardState(card, rowState.special, playersByUserId);
 			row.special = card;
 			row.elem_special.appendChild(card.elem);
@@ -229,7 +236,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	(state.weather || []).forEach(serialized => {
 		const owner = playersByUserId[serialized.ownerUserId] || player_me;
 		const ownerId = owner === player_me ? hostUserId : guestUserId;
-		const card = onlineRestoreTakeCard(pools[ownerId], serialized, owner.deck.faction);
+		const card = onlineRestoreTakeCard(pools[ownerId], serialized, owner.deck.faction, owner);
 		onlineRestoreCardState(card, serialized, playersByUserId);
 		card.elem.classList.add("noclick");
 		onlineRestoreAddCard(weather, card);
@@ -257,13 +264,13 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		player.hand.reset();
 		player.deck.reset();
 		(publicPlayer.graveyard || []).forEach(serialized => {
-			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction);
+			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player);
 			onlineRestoreCardState(card, serialized, playersByUserId);
 			card.elem.classList.add("noclick");
 			onlineRestoreAddCard(player.grave, card);
 		});
 		(privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : []).forEach(name => {
-			const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction);
+			const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player);
 			onlineRestoreAddCard(player.hand, card);
 		});
 		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckOrder)
@@ -271,7 +278,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			: null;
 		if (deckOrder) {
 			deckOrder.forEach(name => {
-				const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction);
+				const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player);
 				onlineRestoreAddCard(player.deck, card);
 			});
 		}
