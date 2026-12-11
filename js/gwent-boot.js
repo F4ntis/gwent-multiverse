@@ -61,8 +61,12 @@ function onlineRestoreDeckFromSnapshot(options, userId) {
 	const names = [];
 	const seatPrivate = onlineRestoreSeatPrivate(options.privateState, userId, options.room.userId);
 	if (seatPrivate) {
-		if (Array.isArray(seatPrivate.hand)) names.push(...seatPrivate.hand);
-		if (Array.isArray(seatPrivate.deckOrder)) names.push(...seatPrivate.deckOrder);
+		const handEntries = Array.isArray(seatPrivate.handCards) ? seatPrivate.handCards : seatPrivate.hand;
+		const deckEntries = Array.isArray(seatPrivate.deckCards) ? seatPrivate.deckCards : seatPrivate.deckOrder;
+		if (Array.isArray(handEntries))
+			names.push(...handEntries.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
+		if (Array.isArray(deckEntries))
+			names.push(...deckEntries.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
 	}
 	(publicPlayer.graveyard || []).forEach(card => names.push(card.name));
 	(options.state.rows || []).forEach(row => {
@@ -123,12 +127,19 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 	if (serialized && serialized.uid !== undefined) {
 		const cached = ONLINE_CARD_CACHE.get(serialized.uid);
 		if (cached) {
-			if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId]) {
+			const faction = serialized.faction || fallbackFaction;
+			let poolIndex = pool.findIndex(card =>
+				card.name === serialized.name && (!faction || card.faction === faction)
+			);
+			if (poolIndex < 0) poolIndex = pool.findIndex(card => card.name === serialized.name);
+			if (poolIndex >= 0) pool.splice(poolIndex, 1);
+			if (typeof Card !== "undefined" && Number.isSafeInteger(serialized.uid))
+				Card._uidCounter = Math.max(Number(Card._uidCounter) || 0, serialized.uid);
+			if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId])
 				cached.owner = playersByUserId[serialized.ownerUserId];
-			}
-			if (serialized.holderUserId && playersByUserId[serialized.holderUserId]) {
+			if (serialized.holderUserId && playersByUserId[serialized.holderUserId])
 				cached.holder = playersByUserId[serialized.holderUserId];
-			}
+			onlineRestoreCardState(cached, serialized, playersByUserId);
 			return cached;
 		}
 	}
@@ -158,6 +169,8 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 	// 3) Adopt host uid + register in cache
 	if (serialized && serialized.uid !== undefined) {
 		card.uid = serialized.uid;
+		if (typeof Card !== "undefined" && Number.isSafeInteger(serialized.uid))
+			Card._uidCounter = Math.max(Number(Card._uidCounter) || 0, serialized.uid);
 		ONLINE_CARD_CACHE.set(serialized.uid, card);
 	}
 	return card;
@@ -196,6 +209,429 @@ function onlineRestoreAddCard(container, card, index) {
 }
 
 
+
+function onlineGuestGetContainers() {
+	return [
+		player_me.hand, player_me.grave, player_me.deck,
+		player_op.hand, player_op.grave, player_op.deck,
+		weather, ...board.row
+	];
+}
+function onlineGuestFindCardLocation(card, containers) {
+	for (const row of board.row) {
+		if (row.special === card) return { row: row, special: true };
+	}
+	for (const container of containers) {
+		const index = container.cards.indexOf(card);
+		if (index >= 0) return { container: container, index: index };
+	}
+	return null;
+}
+function onlineGuestDetachCard(card, containers) {
+	const location = onlineGuestFindCardLocation(card, containers);
+	if (!location) return;
+	if (location.special) {
+		location.row.special = null;
+		if (card.elem && card.elem.parentElement === location.row.elem_special)
+			location.row.elem_special.removeChild(card.elem);
+		return;
+	}
+	CardContainer.prototype.removeCard.call(location.container, card);
+}
+function onlineGuestPlaceCard(container, card, index, containers) {
+	const current = onlineGuestFindCardLocation(card, containers);
+	if (current && current.container === container && current.index === index) return;
+	if (current) onlineGuestDetachCard(card, containers);
+	if (container instanceof Grave && typeof container.setCardOffset === "function")
+		container.setCardOffset(card, index);
+	if (container === player_me.hand) card.elem.classList.remove("noclick");
+	else card.elem.classList.add("noclick");
+	onlineRestoreAddCard(container, card, index);
+}
+function onlineGuestResolveCard(serialized, fallbackFaction, ownerPlayer, available, used, playersByUserId) {
+	if (typeof serialized === "string") serialized = { name: serialized };
+	if (!serialized || !serialized.name) return null;
+	let card = serialized.uid !== undefined ? ONLINE_CARD_CACHE.get(serialized.uid) : null;
+	if (!card || !available.has(card) || used.has(card)) {
+		const candidates = Array.from(available).filter(candidate =>
+			!used.has(candidate) && candidate.name === serialized.name
+		);
+		card = candidates.find(candidate =>
+			serialized.faction && candidate.faction === serialized.faction
+		) || candidates.find(candidate =>
+			candidate.owner === ownerPlayer || candidate.holder === ownerPlayer
+		) || candidates.find(candidate => candidate.faction === fallbackFaction) ||
+			candidates[0] || null;
+	}
+	if (!card) {
+		const faction = serialized.faction || fallbackFaction;
+		const data = card_dict.find(candidate =>
+			candidate.name === serialized.name && candidate.row !== "leader" &&
+			(!faction || candidate.deck === faction || ["neutral", "special", "weather"].includes(candidate.deck))
+		) || card_dict.find(candidate => candidate.name === serialized.name && candidate.row !== "leader");
+		if (!data) throw new Error("The saved match contains an unknown card: " + serialized.name + ".");
+		card = new Card(data, ownerPlayer);
+	}
+	available.delete(card);
+	used.add(card);
+	if (serialized.uid !== undefined) {
+		card.uid = serialized.uid;
+		if (typeof Card !== "undefined" && Number.isSafeInteger(serialized.uid))
+			Card._uidCounter = Math.max(Number(Card._uidCounter) || 0, serialized.uid);
+		ONLINE_CARD_CACHE.set(serialized.uid, card);
+		_restoreUsedUids.add(serialized.uid);
+	} else if (card.uid !== undefined) {
+		_restoreUsedUids.add(card.uid);
+	}
+	onlineRestoreCardState(card, serialized, playersByUserId);
+	if (!serialized.ownerUserId && ownerPlayer) card.owner = ownerPlayer;
+	if (!serialized.holderUserId && ownerPlayer) card.holder = ownerPlayer;
+	return card;
+}
+function onlineGuestResolvePrivateCard(entry, ownerPlayer, preferredContainer, available, used, playersByUserId) {
+	if (entry && typeof entry === "object")
+		return onlineGuestResolveCard(entry, ownerPlayer.deck.faction, ownerPlayer, available, used, playersByUserId);
+	if (typeof entry !== "string" || !entry) return null;
+	let card = preferredContainer && preferredContainer.cards.find(candidate =>
+		candidate && candidate.name === entry && available.has(candidate) && !used.has(candidate)
+	);
+	if (!card) {
+		const candidates = Array.from(available).filter(candidate =>
+			!used.has(candidate) && candidate.name === entry
+		);
+		card = candidates.find(candidate =>
+			candidate.owner === ownerPlayer || candidate.holder === ownerPlayer
+		) || candidates.find(candidate => candidate.faction === ownerPlayer.deck.faction) ||
+			candidates[0] || null;
+	}
+	if (!card) {
+		const faction = ownerPlayer.deck.faction;
+		const data = card_dict.find(candidate =>
+			candidate.name === entry && candidate.row !== "leader" &&
+			(candidate.deck === faction || ["neutral", "special", "weather"].includes(candidate.deck))
+		) || card_dict.find(candidate => candidate.name === entry && candidate.row !== "leader");
+		if (!data) throw new Error("The saved match contains an unknown card: " + entry + ".");
+		card = new Card(data, ownerPlayer);
+	}
+	available.delete(card);
+	used.add(card);
+	card.owner = ownerPlayer;
+	card.holder = ownerPlayer;
+	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
+	return card;
+}
+function onlineGuestTakeUnassignedCard(available, used, ownerPlayer) {
+	const candidates = Array.from(available).filter(card => !used.has(card));
+	const card = candidates.find(candidate =>
+		candidate.owner === ownerPlayer || candidate.holder === ownerPlayer
+	) || candidates.find(candidate => candidate.faction === ownerPlayer.deck.faction) || candidates[0] || null;
+	if (card) {
+		available.delete(card);
+		used.add(card);
+		card.owner = ownerPlayer;
+		card.holder = ownerPlayer;
+		if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
+	}
+	return card;
+}
+function onlineGuestReconcileContainer(container, desired, containers) {
+	const wanted = new Set(desired);
+	container.cards.slice().forEach(card => {
+		if (!wanted.has(card)) onlineGuestDetachCard(card, containers);
+	});
+	desired.forEach((card, index) => {
+		if (card) onlineGuestPlaceCard(container, card, index, containers);
+	});
+	if (container instanceof Grave && typeof container.setCardOffset === "function")
+		container.cards.forEach((card, index) => container.setCardOffset(card, index));
+}
+function onlineGuestReconcileSpecial(row, desired, containers) {
+	if (row.special === desired) {
+		if (desired) desired.elem.classList.add("noclick");
+		return;
+	}
+	if (row.special) onlineGuestDetachCard(row.special, containers);
+	if (!desired) return;
+	const oldRect = _oldRects.get(desired.uid) || null;
+	onlineGuestDetachCard(desired, containers);
+	row.special = desired;
+	row.elem_special.appendChild(desired.elem);
+	desired.elem.classList.add("noclick");
+	if (oldRect) onlineAnimateMove(desired.elem, oldRect);
+	else {
+		desired.elem.classList.remove("online-card-enter");
+		void desired.elem.offsetWidth;
+		desired.elem.classList.add("online-card-enter");
+		setTimeout(() => desired.elem.classList.remove("online-card-enter"), 320);
+	}
+}
+function onlineGuestCaptureCardPositions(containers) {
+	_oldRects = new Map();
+	containers.forEach(container => {
+		if (!container || !container.cards) return;
+		container.cards.forEach((card, index) => {
+			if (card.elem && card.elem.parentElement) {
+				_oldRects.set(card.uid, card.elem.getBoundingClientRect());
+				return;
+			}
+			if (container instanceof Deck && container.elem && container.elem.children[index])
+				_oldRects.set(card.uid, container.elem.children[index].getBoundingClientRect());
+		});
+	});
+	board.row.forEach(row => {
+		if (row.special && row.special.elem && row.special.elem.parentElement)
+			_oldRects.set(row.special.uid, row.special.elem.getBoundingClientRect());
+	});
+}
+function onlineGuestRestoreWeather(state) {
+	Object.keys(weather.types).forEach(type => { weather.types[type].count = 0; });
+	if (typeof ncWeatherEffectCounts !== "undefined")
+		Object.keys(ncWeatherEffectCounts).forEach(key => delete ncWeatherEffectCounts[key]);
+
+	weather.cards.forEach(card => {
+		const isStarWars = (typeof swIsSW === "function" && swIsSW(card)) ||
+			(typeof swModeActive === "function" && swModeActive(card));
+		const abilities = isStarWars && typeof swWeatherAbilities === "function"
+			? swWeatherAbilities(card)
+			: typeof ncWeatherAbilities === "function" ? ncWeatherAbilities(card) : card.abilities;
+		abilities.forEach(ability => {
+			const type = weather.types[ability];
+			if (type) type.count++;
+		});
+	});
+
+	if (typeof ncSpecialCards !== "undefined" && typeof ncRowMap !== "undefined" &&
+		typeof ncWeatherEffectCounts !== "undefined") {
+		weather.cards.forEach(card => {
+			const definition = ncSpecialCards[card.name];
+			if (!definition || !definition.row) {
+				delete card.ncEffectRow;
+				return;
+			}
+			const rowName = ncRowMap[definition.row] || definition.row;
+			card.ncEffectRow = rowName;
+			ncWeatherEffectCounts[rowName] = (ncWeatherEffectCounts[rowName] || 0) + 1;
+		});
+	}
+
+	// Re-apply only the active overlays. Do not hide/fade every row first:
+	// snapshots arrive after card moves, and resetting opacity caused visible flicker.
+	board.row.forEach((row, index) => {
+		const stateRow = state.rows && state.rows[index];
+		const stateWeather = Boolean(stateRow && stateRow.effects && stateRow.effects.weather);
+		const ncWeather = typeof ncWeatherEffectCounts !== "undefined" &&
+			(ncWeatherEffectCounts[row.type] || 0) > 0;
+		let activeType = null;
+		Object.keys(weather.types).forEach(typeName => {
+			const type = weather.types[typeName];
+			if (type.count && type.rows.includes(row)) activeType = typeName;
+		});
+		row.effects.weather = stateWeather || ncWeather || Boolean(activeType);
+		const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
+		if (!overlay) return;
+		if (activeType) {
+			overlay.classList.remove("frost", "fog", "rain");
+			overlay.classList.add(activeType);
+			overlay.classList.remove("hide");
+			overlay.style.opacity = "1";
+		} else if (!row.effects.weather) {
+			overlay.classList.remove("frost", "fog", "rain");
+			overlay.classList.add("hide");
+			overlay.style.opacity = "0";
+		} else {
+			// A Night City row-specific condition has no classic weather icon,
+			// but must still remain active for score calculation.
+			overlay.classList.remove("frost", "fog", "rain");
+			overlay.classList.remove("hide");
+			overlay.style.opacity = "1";
+		}
+	});
+
+}
+
+function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
+	const context = game && game.onlineMatchContext;
+	return Boolean(
+		context && context.seatUsers && state.seatUsers && room.userId &&
+		context.seatUsers.me === state.seatUsers.me &&
+		context.seatUsers.op === state.seatUsers.op &&
+		room.userId === state.seatUsers.me && player_me && player_op &&
+		!(state.redraw && state.redraw.userId === room.userId) &&
+		player_me.deck.faction === hostDeck.faction &&
+		player_op.deck.faction === guestDeck.faction &&
+		Array.isArray(state.rows) && state.rows.length === board.row.length
+	);
+}
+function onlineGuestReconcileSnapshot(options, context) {
+	const previousRowTotals = board.row.map(row => row.total || 0);
+	const previousPlayerTotals = [Number(player_me.total) || 0, Number(player_op.total) || 0];
+	const room = context.room;
+	const state = context.state;
+	const localUserId = context.hostUserId;
+	const opponentUserId = context.guestUserId;
+	const playersByUserId = { [localUserId]: player_me, [opponentUserId]: player_op };
+	const publicByUserId = {};
+	(state.players || []).forEach(publicPlayer => {
+		if (publicPlayer && publicPlayer.userId) publicByUserId[publicPlayer.userId] = publicPlayer;
+	});
+	_restoreUsedUids.clear();
+	const containers = onlineGuestGetContainers();
+	onlineGuestCaptureCardPositions(containers);
+	const allCards = new Set();
+	containers.forEach(container => (container.cards || []).forEach(card => allCards.add(card)));
+	board.row.forEach(row => { if (row.special) allCards.add(row.special); });
+	ONLINE_CARD_CACHE.forEach(card => allCards.add(card));
+	const available = new Set(allCards);
+	const used = new Set();
+
+	const desiredRows = state.rows.map((rowState, index) => {
+		const row = board.row[index];
+		const cards = (rowState && Array.isArray(rowState.cards) ? rowState.cards : []).map(serialized => {
+			const ownerId = serialized.ownerUserId || rowState.sideUserId || localUserId;
+			const owner = playersByUserId[ownerId] || player_me;
+			return onlineGuestResolveCard(serialized, owner.deck.faction, owner, available, used, playersByUserId);
+		}).filter(Boolean);
+		let special = null;
+		if (rowState && rowState.special) {
+			const ownerId = rowState.special.ownerUserId || rowState.sideUserId || localUserId;
+			const owner = playersByUserId[ownerId] || player_me;
+			special = onlineGuestResolveCard(rowState.special, owner.deck.faction, owner, available, used, playersByUserId);
+		}
+		return { row: row, state: rowState || {}, cards: cards, special: special };
+	});
+	const desiredWeather = (state.weather || []).map(serialized => {
+		const owner = playersByUserId[serialized.ownerUserId] || player_me;
+		return onlineGuestResolveCard(serialized, owner.deck.faction, owner, available, used, playersByUserId);
+	}).filter(Boolean);
+
+	const desiredPlayers = [];
+	[player_me, player_op].forEach(player => {
+		const userId = player === player_me ? localUserId : opponentUserId;
+		const publicPlayer = publicByUserId[userId] || {};
+		const privatePlayer = onlineRestoreSeatPrivate(options.privateState, userId, room.userId);
+		const grave = (publicPlayer.graveyard || []).map(serialized =>
+			onlineGuestResolveCard(serialized, player.deck.faction, player, available, used, playersByUserId)
+		).filter(Boolean);
+		const handEntries = privatePlayer && Array.isArray(privatePlayer.handCards)
+			? privatePlayer.handCards
+			: privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : [];
+		const deckEntries = privatePlayer && Array.isArray(privatePlayer.deckCards)
+			? privatePlayer.deckCards
+			: privatePlayer && Array.isArray(privatePlayer.deckOrder) ? privatePlayer.deckOrder : [];
+		const hand = handEntries.map(entry =>
+			onlineGuestResolvePrivateCard(entry, player, player.hand, available, used, playersByUserId)
+		).filter(Boolean);
+		const deck = deckEntries.map(entry =>
+			onlineGuestResolvePrivateCard(entry, player, player.deck, available, used, playersByUserId)
+		).filter(Boolean);
+		const handCount = Number.isInteger(publicPlayer.handCount) ? publicPlayer.handCount : hand.length;
+		const deckCount = Number.isInteger(publicPlayer.deckCount) ? publicPlayer.deckCount : deck.length;
+		while (hand.length < handCount) {
+			const card = onlineGuestTakeUnassignedCard(available, used, player);
+			if (!card) break;
+			hand.push(card);
+		}
+		while (deck.length < deckCount) {
+			const card = onlineGuestTakeUnassignedCard(available, used, player);
+			if (!card) break;
+			deck.push(card);
+		}
+		desiredPlayers.push({ player: player, publicPlayer: publicPlayer, grave: grave, hand: hand, deck: deck });
+	});
+
+	desiredRows.forEach(entry => onlineGuestReconcileContainer(entry.row, entry.cards, containers));
+	onlineGuestReconcileContainer(weather, desiredWeather, containers);
+	desiredRows.forEach(entry => onlineGuestReconcileSpecial(entry.row, entry.special, containers));
+	desiredPlayers.forEach(entry => {
+		onlineGuestReconcileContainer(entry.player.grave, entry.grave, containers);
+		onlineGuestReconcileContainer(entry.player.hand, entry.hand, containers);
+		onlineGuestReconcileContainer(entry.player.deck, entry.deck, containers);
+	});
+
+	desiredRows.forEach(entry => {
+		const effects = entry.state.effects || {};
+		entry.row.effects = {
+			weather: Boolean(effects.weather),
+			halfWeather: Boolean(effects.halfWeather),
+			bond: effects.bond ? Object.assign({}, effects.bond) : {},
+			morale: Number.isFinite(effects.morale) ? effects.morale : 0,
+			horn: Number.isFinite(effects.horn) ? effects.horn : 0,
+			mardroeme: Number.isFinite(effects.mardroeme) ? effects.mardroeme : 0
+		};
+		entry.row.total = 0;
+	});
+	desiredPlayers.forEach(entry => {
+		const player = entry.player;
+		const publicPlayer = entry.publicPlayer;
+		player.health = Number.isFinite(publicPlayer.health) ? publicPlayer.health : 2;
+		player.setPassed(Boolean(publicPlayer.passed));
+		if (typeof publicPlayer.leaderAvailable === "boolean" &&
+			publicPlayer.leaderAvailable !== player.leaderAvailable) {
+			if (publicPlayer.leaderAvailable) player.enableLeader();
+			else player.disableLeader();
+		}
+		player.total = 0;
+		for (let gem = 1; gem <= 2; ++gem)
+			document.getElementById("gem" + gem + "-" + player.tag).classList.toggle("gem-on", gem <= player.health);
+	});
+
+	onlineGuestRestoreWeather(state);
+	board.row.forEach(row => row.updateScore());
+	desiredPlayers.forEach(entry => {
+		const publicTotal = Number.isFinite(entry.publicPlayer.total) ? entry.publicPlayer.total : entry.player.total;
+		entry.player.total = publicTotal;
+		const score = document.getElementById("score-total-" + entry.player.tag);
+		if (score && score.children[0]) score.children[0].textContent = String(publicTotal);
+	});
+	board.row.forEach((row, index) => {
+		if (row.total !== previousRowTotals[index])
+			onlinePulseScore(row.elem_parent?.getElementsByClassName("row-score")[0]);
+	});
+	[player_me, player_op].forEach((player, index) => {
+		if (player.total !== previousPlayerTotals[index])
+			onlinePulseScore(document.getElementById("score-total-" + player.tag)?.children[0]);
+	});
+	board.updateLeader();
+
+	game.roundHistory = Array.isArray(options.privateState.roundHistory)
+		? options.privateState.roundHistory.map(round => ({
+			winner: round.winnerUserId ? playersByUserId[round.winnerUserId] || null : null,
+			score_me: Number.isFinite(round.scoreMe) ? round.scoreMe : 0,
+			score_op: Number.isFinite(round.scoreOp) ? round.scoreOp : 0
+		}))
+		: [];
+	game.lastRoundWinner = game.roundHistory.length ? game.roundHistory[game.roundHistory.length - 1].winner : null;
+	game.roundCount = Number.isSafeInteger(state.round) ? state.round : 1;
+	game.firstPlayer = playersByUserId[state.firstPlayerUserId] || null;
+	game.currPlayer = playersByUserId[state.currentTurnUserId] || null;
+	if (state.redraw && typeof state.redraw === "object") game.onlineRedraw = Object.assign({}, state.redraw);
+	else delete game.onlineRedraw;
+	if (state.choice && typeof state.choice === "object") game.onlineChoice = Object.assign({}, state.choice);
+	else delete game.onlineChoice;
+	const randomState = Number.isInteger(options.privateState.randomState)
+		? options.privateState.randomState : state.randomState;
+	if (Number.isInteger(randomState)) game.restoreRandomState(randomState);
+	else game.randomGenerator = null;
+
+	game.onlineMatchStarted = true;
+	game.updateTurnStatus();
+	ui.enablePlayer(game.currPlayer === player_me);
+	const pass = document.getElementById("pass-button");
+	if (pass) pass.classList.toggle("noclick", game.currPlayer !== player_me);
+	["me", "op"].forEach(tag => {
+		const player = tag === "me" ? player_me : player_op;
+		document.getElementById("stats-" + tag)?.classList.toggle("current-turn", player === game.currPlayer);
+	});
+
+	ONLINE_CARD_CACHE.forEach((card, uid) => {
+		if (_restoreUsedUids.has(uid)) return;
+		const location = onlineGuestFindCardLocation(card, containers);
+		if (location) onlineGuestDetachCard(card, containers);
+		ONLINE_CARD_CACHE.delete(uid);
+	});
+	_oldRects.clear();
+}
+
 window.GwentRestoreOnlineMatch = async function (options) {
 	if (!options || !options.room || !options.sync || !options.state || !options.privateState) {
 		throw new Error("The online match cannot be restored.");
@@ -218,6 +654,22 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	const seatUsers = { me: hostUserId, op: guestUserId };
 	const hostDeck = onlineRestoreDeckForUser(options, hostUserId);
 	const guestDeck = onlineRestoreDeckForUser(options, guestUserId);
+
+	if (onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck)) {
+		try {
+			onlineGuestReconcileSnapshot(options, {
+				room: room,
+				state: state,
+				hostUserId: hostUserId,
+				guestUserId: guestUserId
+			});
+			return;
+		} catch (error) {
+			// If an unusual token/card cannot be reconciled, recover from the
+			// authoritative snapshot instead of leaving the guest half-updated.
+			console.warn("Incremental guest restore failed; using full snapshot restore.", error);
+		}
+	}
 
 
 	// ---- FIX 3c: snapshot old positions + reset per-restore tracking ----
@@ -331,8 +783,10 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		onlineRestoreCardState(card, serialized, playersByUserId);
 		card.elem.classList.add("noclick");
 		onlineRestoreAddCard(weather, card);
-		const abilities = typeof swIsSW === "function" && swIsSW(card) &&
-			typeof swWeatherAbilities === "function"
+		if (typeof ncOnWeatherCardPlaced === "function") ncOnWeatherCardPlaced(card);
+		const isStarWarsWeather = (typeof swIsSW === "function" && swIsSW(card)) ||
+			(typeof swModeActive === "function" && swModeActive(card));
+		const abilities = isStarWarsWeather && typeof swWeatherAbilities === "function"
 			? swWeatherAbilities(card)
 			: typeof ncWeatherAbilities === "function"
 				? ncWeatherAbilities(card)
@@ -374,16 +828,27 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			card.elem.classList.add("noclick");
 			onlineRestoreAddCard(player.grave, card);
 		});
-		(privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : []).forEach(name => {
-			const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player, playersByUserId);
+		const handEntries = privatePlayer && Array.isArray(privatePlayer.handCards)
+			? privatePlayer.handCards
+			: privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : [];
+		handEntries.forEach(entry => {
+			const serialized = typeof entry === "string" ? { name: entry } : entry;
+			if (!serialized || !serialized.name) return;
+			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
+			onlineRestoreCardState(card, serialized, playersByUserId);
 			onlineRestoreAddCard(player.hand, card);
 		});
-		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckOrder)
-			? privatePlayer.deckOrder
-			: null;
+		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckCards)
+			? privatePlayer.deckCards
+			: privatePlayer && Array.isArray(privatePlayer.deckOrder)
+				? privatePlayer.deckOrder
+				: null;
 		if (deckOrder) {
-			deckOrder.forEach(name => {
-				const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player, playersByUserId);
+			deckOrder.forEach(entry => {
+				const serialized = typeof entry === "string" ? { name: entry } : entry;
+				if (!serialized || !serialized.name) return;
+				const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
+				onlineRestoreCardState(card, serialized, playersByUserId);
 				onlineRestoreAddCard(player.deck, card);
 			});
 		}
