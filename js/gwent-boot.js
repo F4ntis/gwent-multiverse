@@ -336,13 +336,12 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			const type = weather.types[ability];
 			if (!type) return;
 			type.count++;
-			// Use the engine's own overlay path so the weather art fades in on
-			// the guest exactly like it does on the host (class + opacity).
+			// Always show the weather overlay on rows that have weather in the
+			// snapshot. previousWeatherRows was captured before weather.reset()
+			// cleared all effects, so it cannot be trusted to decide visibility.
 			type.rows.forEach(row => {
 				const index = board.row.indexOf(row);
-				if (index >= 0 && previousWeatherRows[index]) {
-					// Weather was already active: keep it visible without replaying
-					// the fade on every snapshot.
+				if (index >= 0) {
 					row.effects.weather = true;
 					const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
 					if (overlay) {
@@ -351,8 +350,6 @@ window.GwentRestoreOnlineMatch = async function (options) {
 						overlay.style.opacity = "1";
 					}
 					row.updateScore();
-				} else {
-					row.addOverlay(ability);
 				}
 			});
 		});
