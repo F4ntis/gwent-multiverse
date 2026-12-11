@@ -458,6 +458,8 @@ class UI {
 	
 	// Displayed a timed notification to the client
 	async notification(name, duration){
+		if (window.GwentOnlineMatch && typeof window.GwentOnlineMatch.forwardNotification === "function")
+			window.GwentOnlineMatch.forwardNotification(name, duration);
 		if (!Settings.notifications.isEnabled())
 			return;
 		if (!duration)
