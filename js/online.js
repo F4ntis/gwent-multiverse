@@ -157,7 +157,14 @@
                 break;
             case "start":
                 if (state.role !== "guest") return;
-                feedback("The host started the match. Synchronizing…", "info");
+                (Array.isArray(message.selections) ? message.selections : []).forEach(entry => {
+                    if (!entry || !entry.userId || !entry.selection) return;
+                    state.selections.set(entry.userId, entry.selection);
+                    if (entry.userId === state.room.hostUserId) state.hostSelection = entry.selection;
+                    if (entry.userId === state.room.guestUserId) state.guestSelection = entry.selection;
+                });
+                render();
+                feedback("Match starting. Waiting for the game state…", "info");
                 showConnectionProgress(4);
                 break;
             case "scoiatael_prompt":
@@ -433,7 +440,13 @@
         if (panel) panel.classList.add("starting-match");
         
         feedback("Starting the match…", "info");
-        send({ t: "start" }); // Notify guest
+        if (!send({ t: "start", selections: selections })) {
+            state.pendingHostStart = false;
+            if (panel) panel.classList.remove("starting-match");
+            feedback("Could not notify the other player. Check the connection and try again.", "error");
+            render();
+            return;
+        }
         
         // Show match start progress
         showConnectionProgress(4);
@@ -652,6 +665,12 @@
         $("online-code")?.addEventListener("keydown", event => {
             if (event.key === "Enter") joinRoom(event.target.value);
         });
+        $("online-code")?.addEventListener("paste", () => {
+            window.setTimeout(() => {
+                const value = $("online-code")?.value || "";
+                if (normalizeCode(value).length === CODE_LENGTH) joinRoom(value);
+            }, 0);
+        });
         $("online-copy-link")?.addEventListener("click", copyInviteLink);
         $("online-close")?.addEventListener("click", () => disconnect(true));
         $("online-choose-deck")?.addEventListener("click", () => {
@@ -665,13 +684,20 @@
             maybeStartPending();
         });
 
-        const hash = window.location.hash.match(/room=([^&]+)/i);
-        if (hash) {
-            state.showJoin = true;
-            const code = $("online-code");
-            if (code) code.value = normalizeCode(hash[1]);
-        }
+        const inviteMatch = (window.location.hash + "&" + window.location.search).match(/[?#&]room=([^&]+)/i);
         render();
+        if (inviteMatch) {
+            const inviteCode = normalizeCode(decodeURIComponent(inviteMatch[1]));
+            if (inviteCode.length === CODE_LENGTH) {
+                showOnlineScreen("classic", "private");
+                state.showJoin = false;
+                render();
+                window.setTimeout(() => joinRoom(inviteCode), 0);
+            } else {
+                showOnlineScreen("classic", "private");
+                feedback("This invite link is invalid. Ask the host for a new one.", "error");
+            }
+        }
     }
 
     if (document.readyState === "loading")
