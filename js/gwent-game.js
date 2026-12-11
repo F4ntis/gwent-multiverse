@@ -168,6 +168,7 @@ class Game {
 		const oldState = this.state;
 		this.state = newState;
 		EventManager.gameStateChanged.dispatch(oldState, newState);
+		this.updateTurnStatus();
 	}
 	
 	// Sets initializes player abilities, player hands and redraw
