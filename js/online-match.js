@@ -95,8 +95,8 @@
         });
 
         const privateSeat = player => ({
-            hand: player.hand.cards.map(card => card.name),
-            deckOrder: player.deck.cards.map(card => card.name)
+            hand: player.hand.cards.map(card => serializeCard(card, seats)),
+            deckOrder: player.deck.cards.map(card => serializeCard(card, seats))
         });
 
         const state = {
