@@ -572,7 +572,7 @@ const CARD_ARTWORK_PROBES = new Map();
 
 function probeCardArtwork(artPath) {
 	const cached = CARD_ARTWORK_PROBES.get(artPath);
-	if (cached) return cached;
+	if (cached) return cached.promise;
 
 	let resolveProbe;
 	const promise = new Promise(resolve => { resolveProbe = resolve; });
