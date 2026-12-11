@@ -6452,8 +6452,12 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
 
 /* ---- FIX 2: online card animations ---- */
 
-/* Cards slide smoothly when they change position (FLIP from Fix 3c). */
-.card {
+/* Promote only cards that are currently animating. Applying will-change to
+   every card creates unnecessary compositor layers during large deck views. */
+.card.online-card-enter,
+.card.online-card-exit,
+.card.online-card-move,
+.card.online-card-play {
     will-change: transform, opacity;
 }
 
