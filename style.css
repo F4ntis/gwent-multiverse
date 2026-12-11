@@ -6523,3 +6523,17 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
 	#online-connection-progress { padding: 10px 6px; }
 	#online-connection-progress .step-label { font-size: 9px; letter-spacing: 0; }
 }
+
+
+/* Keep the online lobby clean while preserving touch and wheel scrolling. */
+#online-screen,
+#online-panel {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+#online-screen::-webkit-scrollbar,
+#online-panel::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
