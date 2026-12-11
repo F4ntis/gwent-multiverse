@@ -6483,3 +6483,43 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
     from { transform: scale(0.7); opacity: 0; }
     to   { transform: scale(1); opacity: 1; }
 }
+
+
+/* Online 1vs1 lobby refresh */
+#online-panel { width: min(92vw, 620px); max-height: min(88vh, 760px); padding: clamp(20px, 3.2vw, 34px); border-radius: 12px; }
+#online-header { padding-bottom: 14px; margin-bottom: 8px; }
+#online-header > div { text-align: left; }
+#online-header h1 { font-size: clamp(25px, 4vw, 34px); letter-spacing: .025em; }
+#online-route-description { margin-top: 5px; color: #b9ad96; font-size: 15px; }
+#online-feedback { min-height: 22px; margin: 14px 0; padding: 7px 10px; border-radius: 6px; background: rgba(0,0,0,.22); font-size: 14px; }
+#online-quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+#online-quick-actions button, #online-join-submit, #online-copy-link { min-height: 46px; padding: 10px 16px; border: 1px solid rgba(198,155,73,.55); border-radius: 6px; background: linear-gradient(180deg, rgba(75,58,29,.72), rgba(28,22,14,.95)); color: #f3e5c7; font: 700 15px/1.2 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: .04em; cursor: pointer; }
+#online-quick-actions button:first-child { border-color: rgba(75,240,184,.48); background: linear-gradient(180deg, rgba(18,70,54,.78), rgba(9,32,25,.96)); color: #c5f8e6; }
+#online-quick-actions button:hover:not(:disabled), #online-join-submit:hover:not(:disabled), #online-copy-link:hover:not(:disabled) { filter: brightness(1.2); transform: translateY(-1px); }
+#online-join-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end; margin: 0 0 16px; padding: 12px; border: 1px solid rgba(198,155,73,.22); border-radius: 8px; background: rgba(0,0,0,.2); }
+#online-join-row label { grid-column: 1 / -1; font-size: 12px; }
+#online-code { width: 100%; min-width: 0; height: 46px; font-size: 22px; letter-spacing: .2em; }
+#online-join-submit { min-width: 112px; }
+#online-columns { display: block; margin-top: 14px; }
+#online-lobby { padding: clamp(16px, 2.5vw, 24px); border-color: rgba(198,155,73,.3); background: linear-gradient(155deg, rgba(24,20,14,.8), rgba(0,0,0,.32)); }
+#online-lobby h2 { margin-bottom: 12px; padding-bottom: 8px; font-size: 17px; }
+#online-panel #online-room-code { margin: 8px 0 16px; font-size: clamp(34px, 6vw, 46px); letter-spacing: .2em; }
+.online-invite-label { margin: 12px 0 6px; text-align: left; font-size: 11px; }
+#online-invite-link { min-height: 42px; margin-bottom: 8px; font-size: 13px; }
+#online-quick-actions-row { justify-content: stretch; }
+#online-copy-link { width: 100%; }
+#online-room-status { min-height: 34px; margin: 12px 0 6px; font-size: 14px; }
+#online-player-list { margin: 8px 0 12px; }
+.online-room-row { padding: 10px 12px; border-color: rgba(198,155,73,.2); }
+#online-choose-deck, #online-start { max-width: none; margin-top: 8px; }
+#online-connection-progress { margin: 12px 0; padding: 12px 10px; }
+#online-connection-progress .step-label { font-size: 10px; }
+@media (max-width: 560px) {
+	#online-panel { width: min(94vw, 500px); padding: 18px 14px; }
+	#online-header > div { text-align: left; }
+	#online-quick-actions { grid-template-columns: 1fr; }
+	#online-join-row { grid-template-columns: 1fr; }
+	#online-join-submit { width: 100%; }
+	#online-connection-progress { padding: 10px 6px; }
+	#online-connection-progress .step-label { font-size: 9px; letter-spacing: 0; }
+}
