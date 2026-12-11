@@ -681,6 +681,10 @@ class Row extends CardContainer {
 			this.addCardElement(card, index);
 			this.resize();
 			await this.playPlacementAudio(card);
+			// Animate card play (not during snapshot restore, which uses
+			// onlineRestoreAddCard with its own enter animation).
+			card.elem.classList.add("online-card-play");
+			setTimeout(() => card.elem.classList.remove("online-card-play"), 350);
 		}
 		this.updateState(card, true);
 		game.placedEffectsActive = true;
