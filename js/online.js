@@ -665,11 +665,13 @@
         $("online-code")?.addEventListener("keydown", event => {
             if (event.key === "Enter") joinRoom(event.target.value);
         });
-        $("online-code")?.addEventListener("paste", () => {
-            window.setTimeout(() => {
-                const value = $("online-code")?.value || "";
-                if (normalizeCode(value).length === CODE_LENGTH) joinRoom(value);
-            }, 0);
+        $("online-code")?.addEventListener("paste", event => {
+            const pasted = event.clipboardData && event.clipboardData.getData("text");
+            if (!pasted) return;
+            event.preventDefault();
+            const code = normalizeCode(pasted);
+            $("online-code").value = code;
+            if (code.length === CODE_LENGTH) joinRoom(code);
         });
         $("online-copy-link")?.addEventListener("click", copyInviteLink);
         $("online-close")?.addEventListener("click", () => disconnect(true));
