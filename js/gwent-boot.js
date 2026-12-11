@@ -239,7 +239,10 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		document.getElementById("initial-redraw") &&
 		!document.getElementById("initial-redraw").classList.contains("hide");
 	const previousRowTotals = board.row.map(row => row.total || 0);
-	const previousPlayerTotals = [player_me.total || 0, player_op.total || 0];
+	const previousPlayerTotals = [
+		typeof player_me !== "undefined" && player_me ? (Number(player_me.total) || 0) : 0,
+		typeof player_op !== "undefined" && player_op ? (Number(player_op.total) || 0) : 0
+	];
 	const previousWeatherRows = board.row.map(row => Boolean(row.effects && row.effects.weather));
 	if (typeof ui !== "undefined" && typeof ui.cancelRedraw === "function" &&
 		!(redrawOpen && state.redraw && state.redraw.userId === room.userId)) {
