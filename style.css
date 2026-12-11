@@ -1017,27 +1017,52 @@ main { background-image: url('img/boardtest8.png'); }
 
 #turn-status {
 	position: fixed;
-	top: 50%;
+	top: clamp(10px, 2.2vh, 24px);
 	left: 50%;
-	transform: translate(-50%, -50%);
+	transform: translateX(-50%);
 	z-index: 100;
 	display: flex;
-	flex-direction: column;
+	flex-direction: row;
 	align-items: center;
-	gap: 0.25rem;
-	color: #e0e0e0;
-	font-family: 'Cinzel', 'Barlow Condensed', serif;
+	gap: 12px;
+	padding: 8px 17px;
+	border: 1px solid rgba(218, 165, 32, .48);
+	border-radius: 999px;
+	background: linear-gradient(180deg, rgba(16, 15, 12, .94), rgba(5, 6, 6, .9));
+	box-shadow: 0 7px 22px rgba(0,0,0,.4), inset 0 1px rgba(255,255,255,.05);
+	color: #e9d8b7;
+	font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 	font-weight: 700;
-	text-shadow: 0 0 6px rgba(0,0,0,0.8);
+	letter-spacing: .08em;
+	text-shadow: 0 1px 5px rgba(0,0,0,.8);
 	pointer-events: none;
+	backdrop-filter: blur(7px);
 }
 #turn-status.hide { display: none; }
-#turn-status > div {
-	font-size: clamp(12px, 1.5vw, 20px);
+#turn-round {
+	padding-right: 12px;
+	border-right: 1px solid rgba(218, 165, 32, .28);
+	color: #c9b993;
+	font-size: clamp(10px, 1vw, 13px);
+	letter-spacing: .13em;
+	white-space: nowrap;
 }
-#turn-status[data-turn="me"] { color: #4ade80; }
-#turn-status[data-turn="op"] { color: #f87171; }
-#turn-status[data-turn="pending"] { color: #94a3b8; }
+#turn-current-player {
+	font-size: clamp(12px, 1.15vw, 16px);
+	letter-spacing: .11em;
+	white-space: nowrap;
+}
+#turn-status[data-turn="me"] #turn-current-player { color: #78e6a3; }
+#turn-status[data-turn="op"] #turn-current-player { color: #f0ad79; }
+#turn-status[data-turn="pending"] #turn-current-player { color: #b7b3a7; }
+#turn-status.turn-changed {
+	animation: turnStatusReveal .62s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes turnStatusReveal {
+	0% { opacity: 0; transform: translate(-50%, -10px) scale(.94); filter: blur(3px); }
+	65% { opacity: 1; transform: translate(-50%, 2px) scale(1.025); filter: blur(0); }
+	100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
 
 .score-leader {
 	position: relative;
@@ -6536,4 +6561,58 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
 	display: none;
 	width: 0;
 	height: 0;
+}
+
+
+/* Online turn and result feedback */
+#notification-bar.notification-pop > div {
+	animation: notificationBadgeReveal .62s cubic-bezier(.18,.84,.24,1) both;
+}
+#notification-bar.notification-pop > div::after {
+	animation: notificationTextReveal .48s .08s cubic-bezier(.18,.84,.24,1) both;
+}
+#notification-bar[data-kind="result"] > div {
+	filter: drop-shadow(0 0 12px rgba(224, 177, 69, .34));
+}
+#notification-bar[data-kind="turn"] > div {
+	filter: drop-shadow(0 0 9px rgba(214, 204, 169, .24));
+}
+@keyframes notificationBadgeReveal {
+	0% { transform: translateY(18px) scale(.72); opacity: .25; }
+	65% { transform: translateY(-3px) scale(1.045); opacity: 1; }
+	100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes notificationTextReveal {
+	0% { transform: translateX(18px); opacity: 0; filter: blur(3px); }
+	100% { transform: translateX(0); opacity: 1; filter: blur(0); }
+}
+.score-leader-pop {
+	animation: leaderScoreReveal .68s cubic-bezier(.18,.84,.24,1);
+}
+@keyframes leaderScoreReveal {
+	0% { transform: scale(1); filter: brightness(1); }
+	38% { transform: scale(1.2); filter: brightness(1.7) drop-shadow(0 0 10px rgba(240,194,92,.85)); }
+	100% { transform: scale(1); filter: brightness(1); }
+}
+#end-screen > :nth-child(1).end-win,
+#end-screen > :nth-child(1).end-lose,
+#end-screen > :nth-child(1).end-draw {
+	animation: endResultReveal .82s cubic-bezier(.18,.84,.24,1) both;
+	transform-origin: center;
+}
+@keyframes endResultReveal {
+	0% { opacity: 0; transform: translateY(18px) scale(.84); filter: blur(5px); }
+	65% { opacity: 1; transform: translateY(-3px) scale(1.035); filter: blur(0); }
+	100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+	#turn-status.turn-changed,
+	#notification-bar.notification-pop > div,
+	#notification-bar.notification-pop > div::after,
+	.score-leader-pop,
+	#end-screen > :nth-child(1).end-win,
+	#end-screen > :nth-child(1).end-lose,
+	#end-screen > :nth-child(1).end-draw {
+		animation: none !important;
+	}
 }
