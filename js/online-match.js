@@ -65,6 +65,7 @@
         const guestId = seats.op;
         const me = player_me;
         const op = player_op;
+        const finished = typeof GameState !== "undefined" && game.state === GameState.END_SCREEN;
 
         const rows = board.row.map((row, index) => ({
             sideUserId: index < 3 ? guestId : hostId,
@@ -107,6 +108,7 @@
             round: game.roundCount,
             firstPlayerUserId: userIdOf(game.firstPlayer, seats),
             currentTurnUserId: userIdOf(game.currPlayer, seats),
+            finished: finished,
             redraw: null
         };
 
@@ -206,6 +208,105 @@
         });
     }
 
+    function resolveGuestContainer(desc) {
+        if (!desc) return null;
+        const seats = game.onlineMatchContext.seatUsers;
+        const playerFor = userId => userId === seats.me ? player_me : player_op;
+        switch (desc.kind) {
+            case "hand": return playerFor(desc.userId).hand;
+            case "deck": return playerFor(desc.userId).deck;
+            case "grave": return playerFor(desc.userId).grave;
+            case "weather": return weather;
+            case "row": {
+                const player = playerFor(desc.sideUserId);
+                return ownRowsOf(player).find(row => rowTypeOf(row) === desc.rowType) || null;
+            }
+            default: return null;
+        }
+    }
+
+    function guestCarousel(message) {
+        if (typeof Carousel === "undefined") return;
+        const container = resolveGuestContainer(message.container);
+        const names = (message.cards || []).map(name => name.replace(/ \(copy \d+\)$/, ""));
+        const cards = [];
+        if (container) {
+            const buckets = new Map();
+            container.cards.forEach(card => {
+                if (!buckets.has(card.name)) buckets.set(card.name, []);
+                buckets.get(card.name).push(card);
+            });
+            names.forEach(name => {
+                const list = buckets.get(name);
+                if (list && list.length) cards.push(list.shift());
+            });
+        } else {
+            // Ad-hoc containers (e.g. "look at 3 random cards") have no local
+            // counterpart. Rebuild display-only Card objects from the artwork
+            // dictionary so the guest still sees the choice.
+            names.forEach(name => {
+                const data = card_dict.find(card => card.name === name && card.row !== "leader") ||
+                    card_dict.find(card => card.name === name);
+                if (data) cards.push(new Card(data, player_me));
+            });
+        }
+        if (!cards.length) {
+            sendRaw({ t: "intent", intent: { kind: "carousel_pick", picks: [] } });
+            return;
+        }
+        const count = Math.max(1, Math.min(message.count || 1, cards.length || 1));
+        const picks = [];
+        const fake = { cards: cards };
+        const carousel = new Carousel(fake, count, (target, index) => {
+            const card = target.cards[index];
+            if (card) picks.push(card.name);
+        }, null, false, false, "Choose a card");
+        carousel.start();
+        const timer = setInterval(() => {
+            if (Carousel.curr === carousel) return;
+            clearInterval(timer);
+            sendRaw({ t: "intent", intent: { kind: "carousel_pick", picks: picks } });
+        }, 120);
+    }
+
+    const ROW_LABELS = { close: "Close combat", ranged: "Ranged combat", siege: "Siege" };
+
+    function guestRowChoice(message) {
+        const rows = Array.isArray(message.rows) && message.rows.length ? message.rows : ["close"];
+        const send = type => sendRaw({ t: "intent", intent: { kind: "row_choice", choice: type } });
+        if (rows.length <= 1) {
+            send(rows[0]);
+            return;
+        }
+        if (typeof ui === "undefined" || typeof ui.popup !== "function") {
+            send(rows[0]);
+            return;
+        }
+        const label = type => ROW_LABELS[type] || type;
+        ui.popup(
+            label(rows[0]), () => send(rows[0]),
+            label(rows[1]), () => send(rows[1]),
+            "Choose a row",
+            "Where should the card be placed?",
+            0.7
+        );
+    }
+
+    function guestPopup(message) {        if (typeof ui === "undefined" || typeof ui.popup !== "function") {
+            sendRaw({ t: "intent", intent: { kind: "choice", choice: "no" } });
+            return;
+        }
+        ui.popup(
+            message.yesName || "Yes",
+            () => sendRaw({ t: "intent", intent: { kind: "choice", choice: "yes" } }),
+            message.noName || "No",
+            () => sendRaw({ t: "intent", intent: { kind: "choice", choice: "no" } }),
+            message.title || "Choose",
+            message.description || "",
+            0.85
+        );
+    }
+
     function pushSnapshot() {
         if (role() !== "host") return;
         if (pushPending) return;                // already scheduled - merge
@@ -235,6 +336,7 @@
     }
 
     function applySnapshot(mirrored) {
+        if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
         return Promise.resolve(window.GwentRestoreOnlineMatch({
             room: online().getRoom(),
             sync: online().getMatchSync(),
@@ -246,6 +348,24 @@
             ui.enablePlayer(localTurn);
             const pass = document.getElementById("pass-button");
             if (pass) pass.classList.toggle("noclick", !localTurn);
+            ["me", "op"].forEach(tag => {
+                const player = tag === "me" ? player_me : player_op;
+                const stats = document.getElementById("stats-" + tag);
+                if (stats) stats.classList.toggle("current-turn", Boolean(player && player === game.currPlayer));
+            });
+            if (mirrored.state.finished && typeof GameState !== "undefined" &&
+                game.state !== GameState.END_SCREEN) {
+                Promise.resolve(game.endGame()).catch(error => online().reportError(error));
+                return;
+            }
+            // The guest never runs startGame(), so its local state stays
+            // CUSTOMIZE. Put it back into PLAYING, otherwise turn indicators and
+            // other state-driven UI stay hidden for the whole match.
+            if (!mirrored.state.finished && typeof GameState !== "undefined" &&
+                game.state !== GameState.PLAYING) {
+                game.setState(GameState.PLAYING);
+            }
+            game.updateTurnStatus();
             maybeGuestRedraw(mirrored.state);
         });
     }
@@ -318,7 +438,10 @@
         const ownRows = ownRowsOf(player);
         const expectedRow = ownRows.find(r => rowTypeOf(r) === intent.row);
         const actualRow = board.row.find(r => r.cards.includes(card));
-        if (expectedRow && actualRow && actualRow !== expectedRow) {
+        // Cards that were deliberately placed across the board (spies, Take
+        // Control) or that an ability moved elsewhere must not be dragged back.
+        if (!actualRow || !ownRows.includes(actualRow)) return;
+        if (expectedRow && actualRow !== expectedRow) {
             await board.moveTo(card, expectedRow, actualRow);
         }
     }
@@ -331,13 +454,21 @@
             this.pending = null;
             this.redrawWaiter = null;
             this.scoiataelWaiter = null;
+            this.choiceWaiter = null;
+            this.activeAction = null;
+            this.actionCounter = 0;
         }
 
         reset() {
-            if (this.pending) this.pending.reject(new Error("The remote match was reset."));
+            if (this.pending) {
+                if (typeof this.pending.reject === "function") this.pending.reject(new Error("The remote match was reset."));
+                else if (typeof this.pending.resolve === "function") this.pending.resolve(null);
+            }
             this.pending = null;
             this.redrawWaiter = null;
             this.scoiataelWaiter = null;
+            this.choiceWaiter = null;
+            this.activeAction = null;
         }
 
         cancel() { this.reset(); }
@@ -369,6 +500,95 @@
             });
         }
 
+        describeContainer(container) {
+            if (!container) return null;
+            const seats = game.onlineMatchContext.seatUsers;
+            const players = [
+                { userId: seats.me, player: player_me },
+                { userId: seats.op, player: player_op }
+            ];
+            for (const entry of players) {
+                if (container === entry.player.hand) return { kind: "hand", userId: entry.userId };
+                if (container === entry.player.deck) return { kind: "deck", userId: entry.userId };
+                if (container === entry.player.grave) return { kind: "grave", userId: entry.userId };
+            }
+            if (typeof weather !== "undefined" && container === weather) return { kind: "weather" };
+            const index = board.row.indexOf(container);
+            if (index >= 0) {
+                return {
+                    kind: "row",
+                    rowType: rowTypeOf(container),
+                    sideUserId: index < 3 ? seats.op : seats.me
+                };
+            }
+            return null;
+        }
+
+        waitForChoice() {
+            return new Promise(resolve => { this.choiceWaiter = { resolve: resolve }; });
+        }
+
+        async chooseFromContainer(container, count, action, predicate) {
+            const candidates = [];
+            (container.cards || []).forEach((card, index) => {
+                if (predicate && !predicate(card)) return;
+                candidates.push({ name: card.name, index: index });
+            });
+            if (!candidates.length) return;
+            const wanted = Math.max(1, Math.min(count || 1, candidates.length));
+            this.actionCounter += 1;
+            sendRaw({
+                t: "carousel_request",
+                ids: this.actionCounter,
+                count: wanted,
+                container: this.describeContainer(container),
+                cards: candidates.map(candidate => candidate.name)
+            });
+            const picks = await this.waitForChoice();
+            const picked = Array.isArray(picks) ? picks.slice(0, wanted) : [];
+            const used = new Set();
+            // Some actions (e.g. view-only carousels) use the Carousel as
+            // `this`; there is no carousel on the host for remote choices, so
+            // provide a harmless stand-in.
+            const context = { cancel() {}, exit() {}, container: container };
+            for (const name of picked) {
+                const hit = candidates.find(candidate => candidate.name === name && !used.has(candidate.index));
+                if (!hit) continue;
+                used.add(hit.index);
+                await action.call(context, container, hit.index);
+            }
+        }
+
+        async chooseRow(card, rows) {
+            const options = (rows || []).filter(Boolean);
+            if (options.length <= 1) return options[0] || null;
+            const types = options.map(row => rowTypeOf(row));
+            this.actionCounter += 1;
+            sendRaw({
+                t: "row_request",
+                ids: this.actionCounter,
+                cardName: card ? card.name : "",
+                rows: types
+            });
+            const choice = await this.waitForChoice();
+            const index = types.indexOf(choice);
+            return options[index >= 0 ? index : 0];
+        }
+
+        async chooseOption(yes, no, yesName, noName, title, description) {            this.actionCounter += 1;
+            sendRaw({
+                t: "popup_request",
+                ids: this.actionCounter,
+                yesName: yesName,
+                noName: noName,
+                title: title,
+                description: description
+            });
+            const choice = await this.waitForChoice();
+            if (choice === "yes" && typeof yes === "function") return yes();
+            if (choice === "no" && typeof no === "function") return no();
+        }
+
         async startTurn(player) {
             if (role() !== "host") return;
             // Publish the board before waiting so the guest sees its hand and
@@ -388,7 +608,10 @@
         }
 
         waitForIntent() {
-            if (this.pending) this.pending.reject(new Error("The remote action was replaced."));
+            if (this.pending) {
+                if (typeof this.pending.reject === "function") this.pending.reject(new Error("The remote action was replaced."));
+                else if (typeof this.pending.resolve === "function") this.pending.resolve(null);
+            }
             return new Promise(resolve => {
                 this.pending = { resolve: resolve };
                 window.__gwentRemoteWake = intent => {
@@ -400,6 +623,16 @@
         }
 
         async applyIntent(player, intent) {
+            this.activeAction = intent.kind;
+            try {
+                await this.applyIntentInner(player, intent);
+            } finally {
+                this.activeAction = null;
+                this.choiceWaiter = null;
+            }
+        }
+
+        async applyIntentInner(player, intent) {
             switch (intent.kind) {
                 case "pass":
                     await player.passRound(this.game.runId);
@@ -461,6 +694,13 @@
         }
 
         handleIntent(intent) {
+            if (intent && (intent.kind === "carousel_pick" || intent.kind === "choice" || intent.kind === "row_choice")) {
+                if (!this.choiceWaiter) return false;
+                const waiter = this.choiceWaiter;
+                this.choiceWaiter = null;
+                waiter.resolve(intent.kind === "choice" || intent.kind === "row_choice" ? intent.choice : intent.picks);
+                return true;
+            }
             if (this.redrawWaiter && intent && intent.kind === "redraw") {
                 const waiter = this.redrawWaiter;
                 this.redrawWaiter = null;
@@ -517,6 +757,18 @@
                     controller.handleIntent(message.intent);
                 return true;
             }
+            if (message.t === "carousel_request" && role() === "guest") {
+                guestCarousel(message);
+                return true;
+            }
+            if (message.t === "popup_request" && role() === "guest") {
+                guestPopup(message);
+                return true;
+            }
+            if (message.t === "row_request" && role() === "guest") {
+                guestRowChoice(message);
+                return true;
+            }
             if (message.t === "redraw_start" && role() === "guest") {
                 handleGuestRedrawStart(message.myLimit, message.theirLimit);
                 return true;
@@ -525,9 +777,30 @@
         },
         sendIntent(intent) {
             sendRaw({ t: "intent", intent: intent });
+            // The guest cannot act again until the host publishes the resulting
+            // snapshot. Locking here also prevents a double click from queueing
+            // a second action for the next turn.
+            if (intent && intent.kind !== "redraw" && intent.kind !== "scoiatael_choice" &&
+                role() === "guest" && typeof ui !== "undefined") {
+                if (ui.previewCard) ui.cancel();
+                ui.enablePlayer(false);
+                const pass = document.getElementById("pass-button");
+                if (pass) pass.classList.add("noclick");
+            }
         },
         sendRedrawStart(myLimit, theirLimit) {
             sendRaw({ t: "redraw_start", myLimit: myLimit, theirLimit: theirLimit });
+        },
+        // Clears pending synchronisation state when a match is left. Called for
+        // both hosts and guests so a new match never inherits an old seq/queue.
+        reset() {
+            pushPending = false;
+            if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+            lastAppliedSeq = -1;
+            applyChain = Promise.resolve();
+            lastRedrawKey = "";
+            guestRedrawPromise = null;
+            if (typeof Carousel !== "undefined" && Carousel.curr) Carousel.curr.cancel();
         },
         pushSnapshot: pushSnapshot,
         pushSnapshotImmediate: pushSnapshotImmediate
