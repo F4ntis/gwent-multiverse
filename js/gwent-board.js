@@ -174,7 +174,8 @@ class Player {
 			}
 		}
 		ui.showPreviewVisuals(card);
-		await sleep(this.controller instanceof ControllerAI ? 300 : 600);
+		const previewDelay = (typeof game !== "undefined" && game.onlineMatchContext) ? 200 : 600;
+		await sleep(this.controller instanceof ControllerAI ? 300 : previewDelay);
 		ui.hidePreview(card);
 		await action();
 		if (typeof cyberAfterPlay === "function") await cyberAfterPlay(this);
