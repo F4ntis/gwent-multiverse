@@ -419,6 +419,7 @@ function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
 		context.seatUsers.me === state.seatUsers.me &&
 		context.seatUsers.op === state.seatUsers.op &&
 		room.userId === state.seatUsers.me && player_me && player_op &&
+		!(state.redraw && state.redraw.userId === room.userId) &&
 		player_me.deck.faction === hostDeck.faction &&
 		player_op.deck.faction === guestDeck.faction &&
 		Array.isArray(state.rows) && state.rows.length === board.row.length
