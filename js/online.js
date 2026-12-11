@@ -129,7 +129,8 @@
 
     function handleMessage(message) {
         if (!message) return;
-        if ((message.t === "snapshot" || message.t === "intent" || message.t === "redraw_start") &&
+        if ((message.t === "snapshot" || message.t === "intent" || message.t === "redraw_start" ||
+             message.t === "carousel_request" || message.t === "popup_request" || message.t === "row_request") &&
             window.GwentOnlineMatch && window.GwentOnlineMatch.handleMessage(message))
             return;
         if (message.v !== PROTOCOL_VERSION) return;
@@ -166,7 +167,7 @@
                 break;
             case "bye":
                 feedback("The other player left the room.", "error");
-                disconnect(false);
+                if (!abandonOnlineMatch()) disconnect(false);
                 break;
             default:
                 break;
@@ -205,6 +206,7 @@
         conn.on("close", () => {
             if (!state.conn) return;
             state.conn = null;
+            if (abandonOnlineMatch()) return;
             feedback("The connection was closed.", "error");
             setStatus("waiting");
             const panel = $("online-panel");
@@ -333,6 +335,17 @@
         reportError(error);
         feedback((error && error.message) || "The connection failed.", "error");
         hideConnectionProgress();
+    }
+
+    // If the peer disappears while a match is running, the local player must
+    // not be left on a frozen board. Returns true when it handled the match.
+    function abandonOnlineMatch() {
+        if (typeof game !== "undefined" && game && game.onlineMatchContext &&
+            typeof game.leaveOnlineMatch === "function") {
+            game.leaveOnlineMatch();
+            return true;
+        }
+        return false;
     }
 
     function disconnect(closeScreen) {
