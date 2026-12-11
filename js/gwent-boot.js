@@ -320,6 +320,8 @@ function onlineGuestTakeAny(available, used, ownerPlayer) {
 	if (card) {
 		available.delete(card);
 		used.add(card);
+		card.owner = ownerPlayer;
+		card.holder = ownerPlayer;
 		if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
 	}
 	return card;
@@ -416,7 +418,7 @@ function onlineGuestRebuildWeatherEffects(state) {
 function onlineGuestCanRestoreIncrementally(room, state, hostDeck, guestDeck) {
 	const context = game && game.onlineMatchContext;
 	return Boolean(
-		context && context.seatUsers && player_me && player_op &&
+		context && context.seatUsers && state.seatUsers && player_me && player_op &&
 		context.seatUsers.me === state.seatUsers.me &&
 		context.seatUsers.op === state.seatUsers.op &&
 		room.userId === state.seatUsers.me &&
