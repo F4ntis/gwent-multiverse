@@ -61,8 +61,10 @@ function onlineRestoreDeckFromSnapshot(options, userId) {
 	const names = [];
 	const seatPrivate = onlineRestoreSeatPrivate(options.privateState, userId, options.room.userId);
 	if (seatPrivate) {
-		if (Array.isArray(seatPrivate.hand)) names.push(...seatPrivate.hand);
-		if (Array.isArray(seatPrivate.deckOrder)) names.push(...seatPrivate.deckOrder);
+		if (Array.isArray(seatPrivate.hand))
+			names.push(...seatPrivate.hand.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
+		if (Array.isArray(seatPrivate.deckOrder))
+			names.push(...seatPrivate.deckOrder.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
 	}
 	(publicPlayer.graveyard || []).forEach(card => names.push(card.name));
 	(options.state.rows || []).forEach(row => {
@@ -123,12 +125,17 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 	if (serialized && serialized.uid !== undefined) {
 		const cached = ONLINE_CARD_CACHE.get(serialized.uid);
 		if (cached) {
-			if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId]) {
+			const faction = serialized.faction || fallbackFaction;
+			let poolIndex = pool.findIndex(card =>
+				card.name === serialized.name && (!faction || card.faction === faction)
+			);
+			if (poolIndex < 0) poolIndex = pool.findIndex(card => card.name === serialized.name);
+			if (poolIndex >= 0) pool.splice(poolIndex, 1);
+			if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId])
 				cached.owner = playersByUserId[serialized.ownerUserId];
-			}
-			if (serialized.holderUserId && playersByUserId[serialized.holderUserId]) {
+			if (serialized.holderUserId && playersByUserId[serialized.holderUserId])
 				cached.holder = playersByUserId[serialized.holderUserId];
-			}
+			onlineRestoreCardState(cached, serialized, playersByUserId);
 			return cached;
 		}
 	}
@@ -718,8 +725,10 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		onlineRestoreCardState(card, serialized, playersByUserId);
 		card.elem.classList.add("noclick");
 		onlineRestoreAddCard(weather, card);
-		const abilities = typeof swIsSW === "function" && swIsSW(card) &&
-			typeof swWeatherAbilities === "function"
+		if (typeof ncOnWeatherCardPlaced === "function") ncOnWeatherCardPlaced(card);
+		const isStarWarsWeather = (typeof swIsSW === "function" && swIsSW(card)) ||
+			(typeof swModeActive === "function" && swModeActive(card));
+		const abilities = isStarWarsWeather && typeof swWeatherAbilities === "function"
 			? swWeatherAbilities(card)
 			: typeof ncWeatherAbilities === "function"
 				? ncWeatherAbilities(card)
@@ -761,16 +770,22 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			card.elem.classList.add("noclick");
 			onlineRestoreAddCard(player.grave, card);
 		});
-		(privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : []).forEach(name => {
-			const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player, playersByUserId);
+		(privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : []).forEach(entry => {
+			const serialized = typeof entry === "string" ? { name: entry } : entry;
+			if (!serialized || !serialized.name) return;
+			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
+			onlineRestoreCardState(card, serialized, playersByUserId);
 			onlineRestoreAddCard(player.hand, card);
 		});
 		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckOrder)
 			? privatePlayer.deckOrder
 			: null;
 		if (deckOrder) {
-			deckOrder.forEach(name => {
-				const card = onlineRestoreTakeCard(pool, { name: name }, player.deck.faction, player, playersByUserId);
+			deckOrder.forEach(entry => {
+				const serialized = typeof entry === "string" ? { name: entry } : entry;
+				if (!serialized || !serialized.name) return;
+				const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
+				onlineRestoreCardState(card, serialized, playersByUserId);
 				onlineRestoreAddCard(player.deck, card);
 			});
 		}
