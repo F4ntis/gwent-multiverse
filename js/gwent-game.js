@@ -434,6 +434,10 @@ class Game {
 	async endTurn(runId = this.runId) {
 		// A stale action from a replaced game must never drive this one.
 		if (!this.isCurrentRun(runId) || !this.currPlayer) return;
+		// Publish the board (played card / pass / moved cards) right away so the
+		// guest does not wait for the turn notifications before seeing the move.
+		if (this.onlineMatchContext && window.GwentOnlineMatch)
+			window.GwentOnlineMatch.pushSnapshotImmediate();
 		if (this.endingTurn) {
 			// Never swallow a turn-end request that arrives while animations are
 			// still running (AI card / pass). Queue it and run it as soon as the
