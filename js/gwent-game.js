@@ -103,17 +103,25 @@ class Game {
 		const status = document.getElementById("turn-status");
 		if (!status) return;
 		status.classList.toggle("hide", this.state !== GameState.PLAYING);
-		const playerLabel = player => !player
-			? "—"
-			: player === player_me
-			? "You"
-			: player === player_op ? "Opponent" : "—";
-		document.getElementById("turn-round").textContent = String(this.roundCount || 1);
-		document.getElementById("turn-first-player").textContent = playerLabel(this.firstPlayer);
-		document.getElementById("turn-current-player").textContent = playerLabel(this.currPlayer);
-		status.dataset.turn = this.currPlayer === player_me
+		const nextTurn = this.currPlayer === player_me
 			? "me"
 			: this.currPlayer === player_op ? "op" : "pending";
+		const changed = Boolean(status.dataset.turn && status.dataset.turn !== nextTurn && nextTurn !== "pending");
+		const round = document.getElementById("turn-round");
+		const current = document.getElementById("turn-current-player");
+		if (round) round.textContent = "ROUND " + String(this.roundCount || 1);
+		if (current) {
+			current.textContent = nextTurn === "me"
+				? "YOUR TURN"
+				: nextTurn === "op" ? "OPPONENT'S TURN" : "WAITING";
+		}
+		status.dataset.turn = nextTurn;
+		if (changed && this.state === GameState.PLAYING) {
+			status.classList.remove("turn-changed");
+			void status.offsetWidth;
+			status.classList.add("turn-changed");
+			window.setTimeout(() => status.classList.remove("turn-changed"), 650);
+		}
 	}
 	
 	// Sets up player faction abilities and psasive leader abilities
@@ -160,6 +168,7 @@ class Game {
 		const oldState = this.state;
 		this.state = newState;
 		EventManager.gameStateChanged.dispatch(oldState, newState);
+		this.updateTurnStatus();
 	}
 	
 	// Sets initializes player abilities, player hands and redraw

@@ -73,8 +73,16 @@ class Player {
 	
 	// Puts the player in the winning state
 	setWinning(isWinning) {
-		if (this.winning ^ isWinning)
-			document.getElementById("score-total-" + this.tag).classList.toggle("score-leader");
+		if (this.winning ^ isWinning) {
+			const score = document.getElementById("score-total-" + this.tag);
+			score.classList.toggle("score-leader", isWinning);
+			if (isWinning) {
+				score.classList.remove("score-leader-pop");
+				void score.offsetWidth;
+				score.classList.add("score-leader-pop");
+				window.setTimeout(() => score.classList.remove("score-leader-pop"), 720);
+			}
+		}
 		this.winning = isWinning;
 	}
 	
