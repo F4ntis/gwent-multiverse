@@ -375,7 +375,6 @@ function onlineGuestRestoreWeather(state) {
 		Object.keys(ncWeatherEffectCounts).forEach(key => delete ncWeatherEffectCounts[key]);
 
 	weather.cards.forEach(card => {
-		if (typeof ncOnWeatherCardPlaced === "function") ncOnWeatherCardPlaced(card);
 		const isStarWars = (typeof swIsSW === "function" && swIsSW(card)) ||
 			(typeof swModeActive === "function" && swModeActive(card));
 		const abilities = isStarWars && typeof swWeatherAbilities === "function"
@@ -387,12 +386,28 @@ function onlineGuestRestoreWeather(state) {
 		});
 	});
 
+	if (typeof ncSpecialCards !== "undefined" && typeof ncRowMap !== "undefined" &&
+		typeof ncWeatherEffectCounts !== "undefined") {
+		weather.cards.forEach(card => {
+			const definition = ncSpecialCards[card.name];
+			if (!definition || !definition.row) {
+				delete card.ncEffectRow;
+				return;
+			}
+			const rowName = ncRowMap[definition.row] || definition.row;
+			card.ncEffectRow = rowName;
+			ncWeatherEffectCounts[rowName] = (ncWeatherEffectCounts[rowName] || 0) + 1;
+		});
+	}
+
 	// Re-apply only the active overlays. Do not hide/fade every row first:
 	// snapshots arrive after card moves, and resetting opacity caused visible flicker.
 	board.row.forEach((row, index) => {
 		const stateRow = state.rows && state.rows[index];
 		const stateWeather = Boolean(stateRow && stateRow.effects && stateRow.effects.weather);
-		row.effects.weather = stateWeather || Boolean(row.effects.weather);
+		const ncWeather = typeof ncWeatherEffectCounts !== "undefined" &&
+			(ncWeatherEffectCounts[row.type] || 0) > 0;
+		row.effects.weather = stateWeather || ncWeather;
 		let activeType = null;
 		Object.keys(weather.types).forEach(typeName => {
 			const type = weather.types[typeName];
@@ -418,19 +433,6 @@ function onlineGuestRestoreWeather(state) {
 		}
 	});
 
-	if (typeof ncSpecialCards !== "undefined" && typeof ncRowMap !== "undefined" &&
-		typeof ncWeatherEffectCounts !== "undefined") {
-		weather.cards.forEach(card => {
-			const definition = ncSpecialCards[card.name];
-			if (!definition || !definition.row) {
-				delete card.ncEffectRow;
-				return;
-			}
-			const rowName = ncRowMap[definition.row] || definition.row;
-			card.ncEffectRow = rowName;
-			ncWeatherEffectCounts[rowName] = (ncWeatherEffectCounts[rowName] || 0) + 1;
-		});
-	}
 }
 
 function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
