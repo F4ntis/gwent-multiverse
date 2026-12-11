@@ -861,8 +861,9 @@ class Row extends CardContainer {
 		this.elem_parent.getElementsByClassName("row-score")[0].innerHTML = this.total;
 		// Poker mode: row badge.
 		this._renderPokerBadge(pokerState);
-		// Re-align score circles after each update (defensive)
-		if (typeof alignRowScores === "function") alignRowScores();
+		// Defer score-circle measurements so several row updates share one layout pass.
+		if (typeof scheduleAlignRowScores === "function") scheduleAlignRowScores();
+		else if (typeof alignRowScores === "function") alignRowScores();
 	}
 
 	// Render or update the poker badge next to the row score.
