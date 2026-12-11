@@ -181,12 +181,18 @@ function onlineRestoreCardState(card, serialized, playersByUserId) {
 	if (Number.isFinite(serialized.basePower)) card.basePower = serialized.basePower;
 	if (Number.isFinite(serialized.damage)) card.damage = serialized.damage;
 	if (Number.isFinite(serialized.dynamicBonus)) card.dynamicBonus = serialized.dynamicBonus;
-	if (Number.isFinite(serialized.power)) card.power = serialized.power;
 	if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId])
 		card.owner = playersByUserId[serialized.ownerUserId];
 	if (serialized.holderUserId && playersByUserId[serialized.holderUserId])
 		card.holder = playersByUserId[serialized.holderUserId];
-	if (typeof card.setPower === "function") card.setPower(card.power);
+
+	// setPower() also updates the visible number. Do not assign card.power first:
+	// setPower compares against the previous value and would skip the DOM update.
+	if (Number.isFinite(serialized.power) && typeof card.setPower === "function") {
+		card.setPower(serialized.power);
+	} else if (Number.isFinite(serialized.power)) {
+		card.power = serialized.power;
+	}
 }
 
 // ---- FIX 3c: FLIP + enter animation when adding a card ----
