@@ -646,13 +646,19 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	const guestDeck = onlineRestoreDeckForUser(options, guestUserId);
 
 	if (onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck)) {
-		onlineGuestReconcileSnapshot(options, {
-			room: room,
-			state: state,
-			hostUserId: hostUserId,
-			guestUserId: guestUserId
-		});
-		return;
+		try {
+			onlineGuestReconcileSnapshot(options, {
+				room: room,
+				state: state,
+				hostUserId: hostUserId,
+				guestUserId: guestUserId
+			});
+			return;
+		} catch (error) {
+			// If an unusual token/card cannot be reconciled, recover from the
+			// authoritative snapshot instead of leaving the guest half-updated.
+			console.warn("Incremental guest restore failed; using full snapshot restore.", error);
+		}
 	}
 
 
