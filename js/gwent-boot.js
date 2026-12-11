@@ -303,6 +303,10 @@ function onlineGuestResolveName(name, ownerPlayer, preferredContainer, available
 	}
 	available.delete(card);
 	used.add(card);
+	// A private hand/deck belongs to this seat; keep its local ownership
+	// metadata aligned when a card has moved between players.
+	card.owner = ownerPlayer;
+	card.holder = ownerPlayer;
 	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
 	return card;
 }
