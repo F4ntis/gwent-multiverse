@@ -565,16 +565,17 @@ class UI {
 	// Displays a Carousel menu of filtered container items that match the predicate.
 	// Suspends gameplay until the Carousel is closed. Automatically picks random card if activated for AI player
 	async queueCarousel(container, count, action, predicate, bSort, bQuit, title){
-		if (game.currPlayer === player_op) {
-			if (player_op.controller instanceof ControllerAI)
+		const remoteChoice = typeof GwentRemoteController !== "undefined" &&
+			player_op.controller instanceof GwentRemoteController && player_op.controller.activeAction;
+		if (game.currPlayer === player_op || remoteChoice) {
+			if (game.currPlayer === player_op && player_op.controller instanceof ControllerAI)
 				for (let i=0; i<count; ++i){
 					let cards = container.cards.reduce((a,c,i) => !predicate || predicate(c) ? a.concat([i]) : a, []);
 					if (cards.length === 0)
 						break;
 					await action(container, cards[gameRandomInt(cards.length)]);
 				}
-			else if ((typeof GwentRemoteController !== "undefined" && player_op.controller instanceof GwentRemoteController) &&
-				player_op.controller.activeAction)
+			else if (remoteChoice)
 				await player_op.controller.chooseFromContainer(container, count, action, predicate);
 			return;
 		}
@@ -597,9 +598,12 @@ class UI {
 	
 	// Displays a custom confirmation menu 
 	async popup(yesName, yes, noName, no, title, description, alpha = .95) {
-		if (game.currPlayer && (typeof GwentRemoteController !== "undefined" && game.currPlayer.controller instanceof GwentRemoteController) &&
-			game.currPlayer.controller.activeAction)
-			return game.currPlayer.controller.chooseOption(yes, no);
+		const remote = typeof GwentRemoteController !== "undefined"
+			? [player_me, player_op].find(player => player && player.controller instanceof GwentRemoteController &&
+				player.controller.activeAction)
+			: null;
+		if (remote)
+			return remote.controller.chooseOption(yes, no, yesName, noName, title, description);
 		let p = new Popup(yesName, yes, noName, no, title, description, alpha);
 		await sleepUntil( () => !Popup.curr) 
 	}
