@@ -463,6 +463,8 @@ function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
 	);
 }
 function onlineGuestReconcileSnapshot(options, context) {
+	const previousRowTotals = board.row.map(row => row.total || 0);
+	const previousPlayerTotals = [Number(player_me.total) || 0, Number(player_op.total) || 0];
 	const room = context.room;
 	const state = context.state;
 	const localUserId = context.hostUserId;
@@ -580,6 +582,14 @@ function onlineGuestReconcileSnapshot(options, context) {
 		entry.player.total = publicTotal;
 		const score = document.getElementById("score-total-" + entry.player.tag);
 		if (score && score.children[0]) score.children[0].textContent = String(publicTotal);
+	});
+	board.row.forEach((row, index) => {
+		if (row.total !== previousRowTotals[index])
+			onlinePulseScore(row.elem_parent?.getElementsByClassName("row-score")[0]);
+	});
+	[player_me, player_op].forEach((player, index) => {
+		if (player.total !== previousPlayerTotals[index])
+			onlinePulseScore(document.getElementById("score-total-" + player.tag)?.children[0]);
 	});
 	board.updateLeader();
 
