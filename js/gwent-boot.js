@@ -15,15 +15,27 @@ const ONLINE_CARD_CACHE = new Map();
 const _restoreUsedUids = new Set();
 let _oldRects = new Map();
 
+function onlinePulseScore(elem) {
+    if (!elem) return;
+    elem.classList.remove("online-score-pop");
+    void elem.offsetWidth;
+    elem.classList.add("online-score-pop");
+    setTimeout(() => elem.classList.remove("online-score-pop"), 420);
+}
+
 function onlineAnimateMove(elem, oldRect) {
     if (!oldRect || !elem || !elem.isConnected) return;
     const newRect = elem.getBoundingClientRect();
     const dx = oldRect.left - newRect.left;
     const dy = oldRect.top - newRect.top;
     if (dx === 0 && dy === 0) return;
+    // Start from the old position without transitioning, force a layout read,
+    // then clear the inline transition so the .online-card-move rule can play.
     elem.style.transition = "none";
     elem.style.transform = `translate(${dx}px, ${dy}px)`;
+    void elem.offsetWidth;
     requestAnimationFrame(() => {
+        elem.style.transition = "";
         elem.classList.add("online-card-move");
         elem.style.transform = "";
         setTimeout(() => elem.classList.remove("online-card-move"), 400);
@@ -226,6 +238,9 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	const redrawOpen = typeof document !== "undefined" &&
 		document.getElementById("initial-redraw") &&
 		!document.getElementById("initial-redraw").classList.contains("hide");
+	const previousRowTotals = board.row.map(row => row.total || 0);
+	const previousPlayerTotals = [player_me.total || 0, player_op.total || 0];
+	const previousWeatherRows = board.row.map(row => Boolean(row.effects && row.effects.weather));
 	if (typeof ui !== "undefined" && typeof ui.cancelRedraw === "function" &&
 		!(redrawOpen && state.redraw && state.redraw.userId === room.userId)) {
 		ui.cancelRedraw();
@@ -318,10 +333,27 @@ window.GwentRestoreOnlineMatch = async function (options) {
 				? ncWeatherAbilities(card)
 				: card.abilities;
 		abilities.forEach(ability => {
-			if (weather.types[ability]) weather.types[ability].count++;
-			weather.types[ability]?.rows.forEach(row => {
-				const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
-				if (overlay) overlay.classList.add(ability);
+			const type = weather.types[ability];
+			if (!type) return;
+			type.count++;
+			// Use the engine's own overlay path so the weather art fades in on
+			// the guest exactly like it does on the host (class + opacity).
+			type.rows.forEach(row => {
+				const index = board.row.indexOf(row);
+				if (index >= 0 && previousWeatherRows[index]) {
+					// Weather was already active: keep it visible without replaying
+					// the fade on every snapshot.
+					row.effects.weather = true;
+					const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
+					if (overlay) {
+						overlay.classList.add(ability);
+						overlay.classList.remove("hide");
+						overlay.style.opacity = "1";
+					}
+					row.updateScore();
+				} else {
+					row.addOverlay(ability);
+				}
 			});
 		});
 	});
@@ -410,6 +442,17 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		if (!publicPlayer || !Number.isFinite(publicPlayer.total)) return;
 		player.total = publicPlayer.total;
 		document.getElementById("score-total-" + player.tag).children[0].innerHTML = player.total;
+	});
+
+	// Animate score changes so the guest sees points move, not just snap.
+	board.row.forEach((row, index) => {
+		if (row.total === previousRowTotals[index]) return;
+		onlinePulseScore(row.elem_parent?.getElementsByClassName("row-score")[0]);
+	});
+	[player_me, player_op].forEach((player, index) => {
+		const previous = index === 0 ? previousPlayerTotals[0] : previousPlayerTotals[1];
+		if (player.total === previous) return;
+		onlinePulseScore(document.getElementById("score-total-" + player.tag)?.children[0]);
 	});
 	board.updateLeader();
 
