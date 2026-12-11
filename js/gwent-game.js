@@ -549,11 +549,24 @@ class Game {
 			}
 		}
 		let endScreen = document.getElementById("end-screen");
-		// Poker mode has no deck builder, so make the end-screen actions match.
-		if (this.customize_elem)
-			this.customize_elem.textContent = this.pokerMode ? "Main Menu" : "Customize";
-		if (this.newGame_elem)
-			this.newGame_elem.textContent = "New Game";
+		// Online matches cannot be rematched or customized locally: every
+		// end-screen action leaves the match instead.
+		if (this.onlineMatchContext) {
+			if (this.customize_elem)
+				this.customize_elem.textContent = "Main Menu";
+			if (this.rematch_elem)
+				this.rematch_elem.classList.add("hide");
+			if (this.newGame_elem)
+				this.newGame_elem.textContent = "Leave Match";
+		} else {
+			if (this.rematch_elem)
+				this.rematch_elem.classList.remove("hide");
+			// Poker mode has no deck builder, so make the end-screen actions match.
+			if (this.customize_elem)
+				this.customize_elem.textContent = this.pokerMode ? "Main Menu" : "Customize";
+			if (this.newGame_elem)
+				this.newGame_elem.textContent = "New Game";
+		}
 		let rows = endScreen.getElementsByTagName("tr");
 		rows[1].children[0].innerHTML = player_me.name;
 		rows[2].children[0].innerHTML = player_op.name;
@@ -599,11 +612,22 @@ class Game {
 		// The help button belongs to a live poker match, not the end screen.
 		if (this.pokerMode && typeof window.hidePokerCheatSheet === "function") window.hidePokerCheatSheet();
 		this.setState(GameState.END_SCREEN);
+		if (this.onlineMatchContext && window.GwentOnlineMatch)
+			window.GwentOnlineMatch.pushSnapshotImmediate();
 	}
 
 	exitGame()
 	{
 		AudioManager.playSFX('warning');
+		if (this.onlineMatchContext) {
+			ui.popup(
+				"Resume", ()=>{},
+				"Leave Match", ()=> this.leaveOnlineMatch(),
+				"Leave online match?",
+				"This will end the match for both players."
+			);
+			return;
+		}
 		// Poker mode has no deck builder, so Exit always goes to the main menu.
 		const toMainMenu = this.isDraftMode || this.pokerMode;
 		const msg = toMainMenu
@@ -614,6 +638,16 @@ class Game {
 			"Exit", ()=> toMainMenu ? this.returnToStartMenu() : this.returnToCustomization(),
 			"Quit current game?", msg
 		); 
+	}
+
+	// Ends an online match locally, closes the peer connection and returns to
+	// the main menu instead of starting a local game.
+	leaveOnlineMatch() {
+		if (window.GwentOnlineMatch && typeof window.GwentOnlineMatch.reset === "function")
+			window.GwentOnlineMatch.reset();
+		if (window.GwentOnline && typeof window.GwentOnline.close === "function")
+			window.GwentOnline.close();
+		this.returnToStartMenu();
 	}
 
 	returnToStartMenu() {
@@ -635,6 +669,10 @@ class Game {
 	
 	// Returns the client to the deck customization screen (or Draft screen in draft mode)
 	returnToCustomization(){
+		if (this.onlineMatchContext) {
+			this.leaveOnlineMatch();
+			return;
+		}
 		// Poker mode never shows deck customization; go back to the main menu.
 		if (this.pokerMode && !this.isDraftMode) {
 			this.returnToStartMenu();
@@ -660,6 +698,10 @@ class Game {
 
 	newOpponentGame()
 	{
+		if (this.onlineMatchContext) {
+			this.leaveOnlineMatch();
+			return;
+		}
 		// Poker mode always restarts with fresh random decks for both sides.
 		if (this.pokerMode && typeof window.startPokerGame === "function") {
 			this.endScreen.classList.add("hide");
@@ -685,6 +727,10 @@ class Game {
 	
 	// Restarts the last game with the dame decks
 	rematchGame(){
+		if (this.onlineMatchContext) {
+			this.leaveOnlineMatch();
+			return;
+		}
 		this.reset();
 		player_me.reset();
 		player_op.reset();
