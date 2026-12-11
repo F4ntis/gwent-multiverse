@@ -566,9 +566,34 @@ function imgURL(path, ext) {
 	return "url('" + assetURL("img/" + path + "." + ext) + "')";
 }
 
+// Cache artwork probes by resolved URL. Large duplicate card sets often reuse
+// the same art, so one image request and one result can serve every card element.
+const CARD_ARTWORK_PROBES = new Map();
+
+function probeCardArtwork(artPath) {
+	const cached = CARD_ARTWORK_PROBES.get(artPath);
+	if (cached) return cached;
+
+	let resolveProbe;
+	const promise = new Promise(resolve => { resolveProbe = resolve; });
+	const entry = { status: "loading", promise: promise };
+	CARD_ARTWORK_PROBES.set(artPath, entry);
+
+	const image = new Image();
+	const finish = loaded => {
+		entry.status = loaded ? "loaded" : "failed";
+		resolveProbe(loaded);
+	};
+	image.onload = () => finish(true);
+	image.onerror = () => finish(false);
+	image.src = artPath;
+	if (image.complete) finish(image.naturalWidth > 0);
+	return promise;
+}
+
 function setCardArtwork(elem, card, size = "large") {
 	if (!elem || !card) return;
-	// Invalidate any older image probe before choosing the new artwork.
+	// Invalidate an older asynchronous result when this element is reused.
 	const token = String(Number(elem.dataset.artToken || 0) + 1);
 	elem.dataset.artToken = token;
 	if (card.artwork) {
@@ -582,15 +607,14 @@ function setCardArtwork(elem, card, size = "large") {
 		elem.classList.add("cyber-card-art");
 		elem.classList.remove("no-art");
 		elem.removeAttribute("data-title");
-		const artProbe = new Image();
-		artProbe.onerror = () => {
-			if (elem.dataset.artToken !== token) return;
+
+		probeCardArtwork(artPath).then(loaded => {
+			if (loaded || elem.dataset.artToken !== token) return;
 			elem.classList.remove("cyber-card-art");
 			elem.style.removeProperty("background-image");
 			elem.classList.add("no-art");
 			elem.setAttribute("data-title", card.name);
-		};
-		artProbe.src = artPath;
+		});
 	} else if (card.filename) {
 		elem.classList.remove("cyber-card-art");
 		const faction = card.faction || card.deck;
