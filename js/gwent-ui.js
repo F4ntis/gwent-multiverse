@@ -467,9 +467,18 @@ class UI {
 		const fadeSpeed = 100;
 		duration = Math.max(200, Math.round(duration * 0.6) - 2*fadeSpeed);
 		this.notif_elem.children[0].id = "notif-" + name;
+		const kind = /^(win-round|lose-round|draw-round)$/.test(name)
+			? "result"
+			: /-(turn|pass)$/.test(name) ? "turn" : "announcement";
+		this.notif_elem.dataset.kind = kind;
+		this.notif_elem.classList.remove("notification-pop");
+		void this.notif_elem.offsetWidth;
+		this.notif_elem.classList.add("notification-pop");
 		await fadeIn(this.notif_elem, fadeSpeed);
 		await sleep(duration);
 		await fadeOut(this.notif_elem, fadeSpeed);
+		this.notif_elem.classList.remove("notification-pop");
+		this.notif_elem.removeAttribute("data-kind");
 	}
 	
 	// Displays a cancellable Carousel for a single card 
