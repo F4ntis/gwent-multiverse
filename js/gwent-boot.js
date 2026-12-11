@@ -235,6 +235,10 @@ function onlineGuestPlaceCard(container, card, index, containers) {
 	if (location) onlineGuestDetach(card, containers);
 	if (container instanceof Grave && typeof container.setCardOffset === "function")
 		container.setCardOffset(card, index);
+	if (container === player_me.hand || container === player_op.hand)
+		card.elem.classList.remove("noclick");
+	else
+		card.elem.classList.add("noclick");
 	onlineRestoreAddCard(container, card, index);
 }
 
@@ -330,7 +334,10 @@ function onlineGuestReconcileContainer(container, desired, containers) {
 }
 
 function onlineGuestReconcileSpecial(row, desired, containers) {
-	if (row.special === desired) return;
+	if (row.special === desired) {
+		if (desired) desired.elem.classList.add("noclick");
+		return;
+	}
 	if (row.special) onlineGuestDetach(row.special, containers);
 	if (!desired) return;
 	onlineGuestDetach(desired, containers);
