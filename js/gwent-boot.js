@@ -133,6 +133,8 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 			);
 			if (poolIndex < 0) poolIndex = pool.findIndex(card => card.name === serialized.name);
 			if (poolIndex >= 0) pool.splice(poolIndex, 1);
+			if (typeof Card !== "undefined" && Number.isSafeInteger(serialized.uid))
+				Card._uidCounter = Math.max(Number(Card._uidCounter) || 0, serialized.uid);
 			if (serialized.ownerUserId && playersByUserId[serialized.ownerUserId])
 				cached.owner = playersByUserId[serialized.ownerUserId];
 			if (serialized.holderUserId && playersByUserId[serialized.holderUserId])
@@ -167,6 +169,8 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 	// 3) Adopt host uid + register in cache
 	if (serialized && serialized.uid !== undefined) {
 		card.uid = serialized.uid;
+		if (typeof Card !== "undefined" && Number.isSafeInteger(serialized.uid))
+			Card._uidCounter = Math.max(Number(Card._uidCounter) || 0, serialized.uid);
 		ONLINE_CARD_CACHE.set(serialized.uid, card);
 	}
 	return card;
@@ -272,6 +276,8 @@ function onlineGuestResolveCard(serialized, fallbackFaction, ownerPlayer, availa
 	used.add(card);
 	if (serialized.uid !== undefined) {
 		card.uid = serialized.uid;
+		if (typeof Card !== "undefined" && Number.isSafeInteger(serialized.uid))
+			Card._uidCounter = Math.max(Number(Card._uidCounter) || 0, serialized.uid);
 		ONLINE_CARD_CACHE.set(serialized.uid, card);
 		_restoreUsedUids.add(serialized.uid);
 	} else if (card.uid !== undefined) {
@@ -346,10 +352,18 @@ function onlineGuestReconcileSpecial(row, desired, containers) {
 	}
 	if (row.special) onlineGuestDetachCard(row.special, containers);
 	if (!desired) return;
+	const oldRect = _oldRects.get(desired.uid) || null;
 	onlineGuestDetachCard(desired, containers);
 	row.special = desired;
 	row.elem_special.appendChild(desired.elem);
 	desired.elem.classList.add("noclick");
+	if (oldRect) onlineAnimateMove(desired.elem, oldRect);
+	else {
+		desired.elem.classList.remove("online-card-enter");
+		void desired.elem.offsetWidth;
+		desired.elem.classList.add("online-card-enter");
+		setTimeout(() => desired.elem.classList.remove("online-card-enter"), 320);
+	}
 }
 function onlineGuestCaptureCardPositions(containers) {
 	_oldRects = new Map();
@@ -407,12 +421,12 @@ function onlineGuestRestoreWeather(state) {
 		const stateWeather = Boolean(stateRow && stateRow.effects && stateRow.effects.weather);
 		const ncWeather = typeof ncWeatherEffectCounts !== "undefined" &&
 			(ncWeatherEffectCounts[row.type] || 0) > 0;
-		row.effects.weather = stateWeather || ncWeather;
 		let activeType = null;
 		Object.keys(weather.types).forEach(typeName => {
 			const type = weather.types[typeName];
 			if (type.count && type.rows.includes(row)) activeType = typeName;
 		});
+		row.effects.weather = stateWeather || ncWeather || Boolean(activeType);
 		const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
 		if (!overlay) return;
 		if (activeType) {
