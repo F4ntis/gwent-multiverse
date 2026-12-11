@@ -307,6 +307,28 @@
         );
     }
 
+    // Mirrors the host's notification banners to the guest, swapping the
+    // perspective-dependent keys so "Your turn" / "Opponent passed" are right.
+    function mapNotificationKey(key) {
+        if (typeof key !== "string") return null;
+        if (key === "win-round") return "lose-round";
+        if (key === "lose-round") return "win-round";
+        if (key === "draw-round") return key;
+        if (/^skellige-(me|op)$/.test(key))
+            return "skellige-" + (key.endsWith("me") ? "op" : "me");
+        if (/^(me|op)-(turn|pass|coin|first)$/.test(key))
+            return key.replace(/^(me|op)/, side => side === "me" ? "op" : "me");
+        if (/^(north|monsters|scoiatael|round-start)$/.test(key)) return key;
+        return null;
+    }
+
+    function forwardNotification(key, duration) {
+        if (role() !== "host" || !game || !game.onlineMatchContext) return;
+        const mapped = mapNotificationKey(key);
+        if (!mapped) return;
+        sendRaw({ t: "notify", key: mapped, duration: Math.max(500, Math.round((duration || 1200) * 0.6)) });
+    }
+
     function pushSnapshot() {
         if (role() !== "host") return;
         if (pushPending) return;                // already scheduled - merge
@@ -773,6 +795,11 @@
                 handleGuestRedrawStart(message.myLimit, message.theirLimit);
                 return true;
             }
+            if (message.t === "notify" && role() === "guest") {
+                if (typeof ui !== "undefined" && typeof ui.notification === "function")
+                    ui.notification(message.key, message.duration || 900);
+                return true;
+            }
             return false;
         },
         sendIntent(intent) {
@@ -791,6 +818,7 @@
         sendRedrawStart(myLimit, theirLimit) {
             sendRaw({ t: "redraw_start", myLimit: myLimit, theirLimit: theirLimit });
         },
+        forwardNotification: forwardNotification,
         // Clears pending synchronisation state when a match is left. Called for
         // both hosts and guests so a new match never inherits an old seq/queue.
         reset() {
