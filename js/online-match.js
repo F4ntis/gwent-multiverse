@@ -95,8 +95,12 @@
         });
 
         const privateSeat = player => ({
-            hand: player.hand.cards.map(card => serializeCard(card, seats)),
-            deckOrder: player.deck.cards.map(card => serializeCard(card, seats))
+            // Keep the original name arrays for older clients and compatibility.
+            hand: player.hand.cards.map(card => card.name),
+            deckOrder: player.deck.cards.map(card => card.name),
+            // Stable card IDs let newer guests reuse the same card elements and animate moves.
+            handCards: player.hand.cards.map(card => serializeCard(card, seats)),
+            deckCards: player.deck.cards.map(card => serializeCard(card, seats))
         });
 
         const state = {
