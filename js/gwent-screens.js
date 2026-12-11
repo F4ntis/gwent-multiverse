@@ -446,6 +446,18 @@ function alignRowScores() {
 	});
 }
 
+// Coalesce repeated row-score layout work into one animation frame. A snapshot
+// can update all six rows at once; measuring and writing each row synchronously
+// causes avoidable layout thrashing.
+let alignRowScoresFrame = 0;
+function scheduleAlignRowScores() {
+	if (alignRowScoresFrame) return;
+	alignRowScoresFrame = requestAnimationFrame(() => {
+		alignRowScoresFrame = 0;
+		alignRowScores();
+	});
+}
+
 // Run alignment at start and whenever game updates scores
 window.addEventListener("load", () => setTimeout(() => {
 	alignRowScores();
@@ -453,7 +465,7 @@ window.addEventListener("load", () => setTimeout(() => {
 }, 150));
 // MutationObserver to re-align whenever row-score content changes
 (function setupScoreObserver() {
-	const obs = new MutationObserver(() => alignRowScores());
+	const obs = new MutationObserver(() => scheduleAlignRowScores());
 	document.querySelectorAll(".row-score").forEach(el =>
 		obs.observe(el, { childList: true, characterData: true, subtree: true })
 	);
