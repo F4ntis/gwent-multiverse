@@ -369,9 +369,9 @@ function onlineGuestRebuildWeatherEffects(state) {
 		Object.keys(ncWeatherEffectCounts).forEach(key => delete ncWeatherEffectCounts[key]);
 	}
 	weather.cards.forEach(card => {
-		let abilities = typeof ncWeatherAbilities === "function" ? ncWeatherAbilities(card) : card.abilities;
-		if (typeof swIsSW === "function" && swIsSW(card) && typeof swWeatherAbilities === "function")
-			abilities = swWeatherAbilities(card);
+		let abilities = typeof swIsSW === "function" && swIsSW(card) && typeof swWeatherAbilities === "function"
+			? swWeatherAbilities(card)
+			: typeof ncWeatherAbilities === "function" ? ncWeatherAbilities(card) : card.abilities;
 		abilities.forEach(ability => {
 			const type = weather.types[ability];
 			if (!type) return;
@@ -415,6 +415,8 @@ function onlineGuestCanRestoreIncrementally(room, state, hostDeck, guestDeck) {
 }
 
 function onlineGuestRestoreIncrementally(options, context) {
+	const previousRowTotals = board.row.map(row => row.total || 0);
+	const previousPlayerTotals = [Number(player_me.total) || 0, Number(player_op.total) || 0];
 	const room = context.room;
 	const state = context.state;
 	const hostUserId = context.hostUserId;
@@ -475,9 +477,16 @@ function onlineGuestRestoreIncrementally(options, context) {
 		const hand = handNames.map(name =>
 			onlineGuestResolveName(name, player, player.hand, available, used)
 		).filter(Boolean);
-		const deck = deckNames
+		let deck = deckNames
 			? deckNames.map(name => onlineGuestResolveName(name, player, player.deck, available, used)).filter(Boolean)
 			: player.deck.cards.filter(card => available.has(card) && !used.has(card));
+		if (!deckNames) {
+			deck.forEach(card => {
+				available.delete(card);
+				used.add(card);
+				if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
+			});
+		}
 
 		const handCount = Number.isInteger(publicPlayer.handCount) ? publicPlayer.handCount : hand.length;
 		const deckCount = Number.isInteger(publicPlayer.deckCount) ? publicPlayer.deckCount : deck.length;
@@ -539,6 +548,14 @@ function onlineGuestRestoreIncrementally(options, context) {
 		const publicTotal = Number.isFinite(entry.publicPlayer.total) ? entry.publicPlayer.total : entry.player.total;
 		entry.player.total = publicTotal;
 		document.getElementById("score-total-" + entry.player.tag).children[0].textContent = String(publicTotal);
+	});
+	board.row.forEach((row, index) => {
+		if (row.total !== previousRowTotals[index])
+			onlinePulseScore(row.elem_parent?.getElementsByClassName("row-score")[0]);
+	});
+	[player_me, player_op].forEach((player, index) => {
+		if (player.total !== previousPlayerTotals[index])
+			onlinePulseScore(document.getElementById("score-total-" + player.tag)?.children[0]);
 	});
 	board.updateLeader();
 
