@@ -61,10 +61,12 @@ function onlineRestoreDeckFromSnapshot(options, userId) {
 	const names = [];
 	const seatPrivate = onlineRestoreSeatPrivate(options.privateState, userId, options.room.userId);
 	if (seatPrivate) {
-		if (Array.isArray(seatPrivate.hand))
-			names.push(...seatPrivate.hand.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
-		if (Array.isArray(seatPrivate.deckOrder))
-			names.push(...seatPrivate.deckOrder.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
+		const handEntries = Array.isArray(seatPrivate.handCards) ? seatPrivate.handCards : seatPrivate.hand;
+		const deckEntries = Array.isArray(seatPrivate.deckCards) ? seatPrivate.deckCards : seatPrivate.deckOrder;
+		if (Array.isArray(handEntries))
+			names.push(...handEntries.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
+		if (Array.isArray(deckEntries))
+			names.push(...deckEntries.map(card => typeof card === "string" ? card : card && card.name).filter(Boolean));
 	}
 	(publicPlayer.graveyard || []).forEach(card => names.push(card.name));
 	(options.state.rows || []).forEach(row => {
@@ -473,8 +475,12 @@ function onlineGuestReconcileSnapshot(options, context) {
 		const grave = (publicPlayer.graveyard || []).map(serialized =>
 			onlineGuestResolveCard(serialized, player.deck.faction, player, available, used, playersByUserId)
 		).filter(Boolean);
-		const handEntries = privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : [];
-		const deckEntries = privatePlayer && Array.isArray(privatePlayer.deckOrder) ? privatePlayer.deckOrder : [];
+		const handEntries = privatePlayer && Array.isArray(privatePlayer.handCards)
+			? privatePlayer.handCards
+			: privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : [];
+		const deckEntries = privatePlayer && Array.isArray(privatePlayer.deckCards)
+			? privatePlayer.deckCards
+			: privatePlayer && Array.isArray(privatePlayer.deckOrder) ? privatePlayer.deckOrder : [];
 		const hand = handEntries.map(entry =>
 			onlineGuestResolvePrivateCard(entry, player, player.hand, available, used, playersByUserId)
 		).filter(Boolean);
@@ -771,16 +777,21 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			card.elem.classList.add("noclick");
 			onlineRestoreAddCard(player.grave, card);
 		});
-		(privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : []).forEach(entry => {
+		const handEntries = privatePlayer && Array.isArray(privatePlayer.handCards)
+			? privatePlayer.handCards
+			: privatePlayer && Array.isArray(privatePlayer.hand) ? privatePlayer.hand : [];
+		handEntries.forEach(entry => {
 			const serialized = typeof entry === "string" ? { name: entry } : entry;
 			if (!serialized || !serialized.name) return;
 			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
 			onlineRestoreCardState(card, serialized, playersByUserId);
 			onlineRestoreAddCard(player.hand, card);
 		});
-		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckOrder)
-			? privatePlayer.deckOrder
-			: null;
+		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckCards)
+			? privatePlayer.deckCards
+			: privatePlayer && Array.isArray(privatePlayer.deckOrder)
+				? privatePlayer.deckOrder
+				: null;
 		if (deckOrder) {
 			deckOrder.forEach(entry => {
 				const serialized = typeof entry === "string" ? { name: entry } : entry;
