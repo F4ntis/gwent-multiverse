@@ -344,17 +344,42 @@
 
     let lastAppliedSeq = -1;
     let applyChain = Promise.resolve();
+    let pendingGuestSnapshot = null;
+    let guestApplyScheduled = false;
+    let applyGeneration = 0;
+
+    // Snapshots are complete states, not incremental events. If several arrive
+    // while the guest is rebuilding the board, applying every intermediate
+    // state only creates visible lag. Keep the newest pending state and skip
+    // snapshots that have already been superseded.
+    function scheduleGuestSnapshotDrain() {
+        if (guestApplyScheduled || !pendingGuestSnapshot) return;
+        guestApplyScheduled = true;
+        const generation = applyGeneration;
+        applyChain = applyChain.then(async () => {
+            while (generation === applyGeneration && pendingGuestSnapshot) {
+                const newest = pendingGuestSnapshot;
+                pendingGuestSnapshot = null;
+                await applySnapshot(newest);
+            }
+        }).catch(error => {
+            if (online()) online().reportError(error);
+        }).finally(() => {
+            if (generation !== applyGeneration) return;
+            guestApplyScheduled = false;
+            if (pendingGuestSnapshot) scheduleGuestSnapshotDrain();
+        });
+    }
 
     function guestApply(snapshot) {
-        if (role() !== "guest") return;
+        if (role() !== "guest" || !snapshot || !snapshot.state || !snapshot.privateState) return;
         if (Number.isInteger(snapshot.seq)) {
             if (snapshot.seq === 1) lastRedrawKey = "";
             if (snapshot.seq <= lastAppliedSeq) return;
             lastAppliedSeq = snapshot.seq;
         }
-        const mirrored = mirrorSnapshot(snapshot);
-        applyChain = applyChain.then(() => applySnapshot(mirrored))
-            .catch(error => online().reportError(error));
+        pendingGuestSnapshot = mirrorSnapshot(snapshot);
+        scheduleGuestSnapshotDrain();
     }
 
     function applySnapshot(mirrored) {
@@ -803,7 +828,13 @@
             return false;
         },
         sendIntent(intent) {
-            sendRaw({ t: "intent", intent: intent });
+            const sent = sendRaw({ t: "intent", intent: intent });
+            // Do not lock the guest's controls if the DataChannel is already
+            // closed: otherwise a failed send leaves the local game unusable.
+            if (!sent) {
+                if (online()) online().reportError(new Error("The connection is unavailable. Reconnect before making a move."));
+                return false;
+            }
             // The guest cannot act again until the host publishes the resulting
             // snapshot. Locking here also prevents a double click from queueing
             // a second action for the next turn.
@@ -814,6 +845,7 @@
                 const pass = document.getElementById("pass-button");
                 if (pass) pass.classList.add("noclick");
             }
+            return true;
         },
         sendRedrawStart(myLimit, theirLimit) {
             sendRaw({ t: "redraw_start", myLimit: myLimit, theirLimit: theirLimit });
@@ -825,6 +857,9 @@
             pushPending = false;
             if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
             lastAppliedSeq = -1;
+            applyGeneration += 1;
+            pendingGuestSnapshot = null;
+            guestApplyScheduled = false;
             applyChain = Promise.resolve();
             lastRedrawKey = "";
             guestRedrawPromise = null;
