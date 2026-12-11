@@ -333,7 +333,7 @@
         if (role() !== "host") return;
         if (pushPending) return;                // already scheduled - merge
         pushPending = true;
-        pushTimer = setTimeout(flushSnapshotNow, 50);
+        pushTimer = setTimeout(flushSnapshotNow, 0);
     }
 
     function pushSnapshotImmediate() {
