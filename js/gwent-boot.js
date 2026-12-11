@@ -373,14 +373,7 @@ function onlineGuestRestoreWeather(state) {
 	Object.keys(weather.types).forEach(type => { weather.types[type].count = 0; });
 	if (typeof ncWeatherEffectCounts !== "undefined")
 		Object.keys(ncWeatherEffectCounts).forEach(key => delete ncWeatherEffectCounts[key]);
-	board.row.forEach(row => {
-		const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
-		if (!overlay) return;
-		overlay.dataset.weatherToken = String(Number(overlay.dataset.weatherToken || 0) + 1);
-		overlay.classList.remove("frost", "fog", "rain");
-		overlay.classList.add("hide");
-		overlay.style.opacity = "0";
-	});
+
 	weather.cards.forEach(card => {
 		if (typeof ncOnWeatherCardPlaced === "function") ncOnWeatherCardPlaced(card);
 		const isStarWars = (typeof swIsSW === "function" && swIsSW(card)) ||
@@ -393,27 +386,53 @@ function onlineGuestRestoreWeather(state) {
 			if (type) type.count++;
 		});
 	});
-	Object.keys(weather.types).forEach(typeName => {
-		const type = weather.types[typeName];
-		if (!type.count) return;
-		type.rows.forEach(row => {
-			const rowIndex = board.row.indexOf(row);
-			const stateRow = rowIndex >= 0 ? state.rows[rowIndex] : null;
-			if (stateRow && stateRow.effects && stateRow.effects.weather === false) return;
-			row.effects.weather = true;
-			const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
-			if (overlay) {
-				overlay.classList.add(typeName);
-				overlay.classList.remove("hide");
-				overlay.style.opacity = "1";
-			}
+
+	// Re-apply only the active overlays. Do not hide/fade every row first:
+	// snapshots arrive after card moves, and resetting opacity caused visible flicker.
+	board.row.forEach((row, index) => {
+		const stateRow = state.rows && state.rows[index];
+		const stateWeather = Boolean(stateRow && stateRow.effects && stateRow.effects.weather);
+		row.effects.weather = stateWeather || Boolean(row.effects.weather);
+		let activeType = null;
+		Object.keys(weather.types).forEach(typeName => {
+			const type = weather.types[typeName];
+			if (type.count && type.rows.includes(row)) activeType = typeName;
 		});
+		const overlay = row.elem_parent?.getElementsByClassName("row-weather")[0];
+		if (!overlay) return;
+		if (activeType) {
+			overlay.classList.remove("frost", "fog", "rain");
+			overlay.classList.add(activeType);
+			overlay.classList.remove("hide");
+			overlay.style.opacity = "1";
+		} else if (!row.effects.weather) {
+			overlay.classList.remove("frost", "fog", "rain");
+			overlay.classList.add("hide");
+			overlay.style.opacity = "0";
+		} else {
+			// A Night City row-specific condition has no classic weather icon,
+			// but must still remain active for score calculation.
+			overlay.classList.remove("frost", "fog", "rain");
+			overlay.classList.remove("hide");
+			overlay.style.opacity = "1";
+		}
 	});
-	(state.rows || []).forEach((rowState, index) => {
-		if (board.row[index] && rowState && rowState.effects)
-			board.row[index].effects.weather = Boolean(rowState.effects.weather);
-	});
+
+	if (typeof ncSpecialCards !== "undefined" && typeof ncRowMap !== "undefined" &&
+		typeof ncWeatherEffectCounts !== "undefined") {
+		weather.cards.forEach(card => {
+			const definition = ncSpecialCards[card.name];
+			if (!definition || !definition.row) {
+				delete card.ncEffectRow;
+				return;
+			}
+			const rowName = ncRowMap[definition.row] || definition.row;
+			card.ncEffectRow = rowName;
+			ncWeatherEffectCounts[rowName] = (ncWeatherEffectCounts[rowName] || 0) + 1;
+		});
+	}
 }
+
 function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
 	const context = game && game.onlineMatchContext;
 	return Boolean(
