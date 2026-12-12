@@ -6675,7 +6675,7 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
 	z-index: -1;
 	left: 0;
 	bottom: 0;
-	width: calc(var(--draft-progress, 0) * 1%);
+	width: var(--draft-progress-width, 0%);
 	height: 3px;
 	background: linear-gradient(90deg, #39bd91, #e1ba62);
 	box-shadow: 0 0 10px rgba(91, 240, 189, .3);
@@ -7084,4 +7084,56 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
 	}
 	#portrait-game-notice h2 { font-size: clamp(18px, 5vw, 26px); }
 	#portrait-game-notice p { font-size: clamp(13px, 3.5vw, 17px); }
+}
+
+
+/* Mobile finishing touches: reliable landscape board sizing and larger tap zones. */
+@media (max-width: 1100px) and (orientation: landscape) {
+	main {
+		width: min(100vw, calc(100dvh * 16 / 9));
+		height: auto;
+		aspect-ratio: 16 / 9;
+		max-height: none;
+		left: 50%;
+		transform: translateX(-50%);
+		background-size: 100% 100%;
+	}
+	#pass-button {
+		min-height: 34px;
+		min-width: 58px;
+		padding-inline: 8px;
+		touch-action: manipulation;
+	}
+	#exit-game {
+		width: clamp(36px, 5vw, 48px);
+		height: clamp(36px, 5vw, 48px);
+		touch-action: manipulation;
+	}
+	.card-selectable > .card,
+	#hand-row > .card {
+		touch-action: manipulation;
+	}
+}
+@media (max-width: 760px) and (orientation: portrait) {
+	#deck-customization {
+		padding-bottom: calc(154px + env(safe-area-inset-bottom));
+	}
+	#deck-actions {
+		gap: 6px;
+	}
+	#deck-actions .deck-options {
+		flex: 1 1 calc(50% - 6px);
+		min-height: 42px;
+		padding-inline: 8px;
+		white-space: normal;
+		text-align: center;
+	}
+	#start-game {
+		min-height: 46px;
+	}
+	#card-bank,
+	#card-deck {
+		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
+	}
 }
