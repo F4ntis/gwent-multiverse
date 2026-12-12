@@ -20,10 +20,12 @@ function scorchPower(card) {
 // optional `exclude` keeps the triggering card out of its own effect.
 function strongestScorchCards(cards, exclude) {
 	const pool = (cards || []).filter(card =>
-		card && card !== exclude && card.isUnit() && !card.hero);
+		card && card !== exclude && card.isUnit() && !card.hero &&
+		(typeof card.isResurrectableUnit !== "function" || card.isResurrectableUnit()));
 	if (!pool.length) return [];
-	const max = Math.max(...pool.map(scorchPower));
-	return pool.filter(card => scorchPower(card) === max);
+	const scores = pool.map(card => ({ card, power: scorchPower(card) }));
+	const max = Math.max(...scores.map(entry => entry.power));
+	return scores.filter(entry => entry.power === max).map(entry => entry.card);
 }
 
 // Weather leaders: use the deck copy, or supply one if the deck has none (Draft).
