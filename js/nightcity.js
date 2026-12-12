@@ -388,7 +388,10 @@ async function ncFinishSpecial(card, row) {
 // Every unit a Scorch-type special can hit: both sides, spies and horn units
 // included, Heroes excluded.
 function scorchUnits() {
-	return board.row.flatMap(row => row.cards.filter(card => card.isUnit() && !card.hero));
+	return board.row.flatMap(row => row.cards.filter(card =>
+		card.isUnit() && !card.hero &&
+		(typeof card.isResurrectableUnit !== "function" || card.isResurrectableUnit())
+	));
 }
 async function ncDestroy(cards) {
 	await Promise.all(cards.map(async card => {
