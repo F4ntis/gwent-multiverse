@@ -654,21 +654,28 @@
             if (choice === "no" && typeof no === "function") return no();
         }
 
-        async startTurn(player) {
+        async startTurn(player, runId = this.game && this.game.runId) {
             if (role() !== "host") return;
-            // Publish the board before waiting so the guest sees its hand and
-            // the current row totals while deciding on a move. This one is
-            // immediate: the guest cannot send an intent for a board it has
-            // not seen yet.
-            pushSnapshotImmediate();
-            const intent = await this.waitForIntent();
-            if (!intent) return;
-            try {
-                await this.applyIntent(player, intent);
-            } finally {
-                // Coalesced: the next startTurn's immediate flush will pick
-                // this up too if it happens within the same 50 ms window.
-                pushSnapshot();
+            // Keep the host authoritative. If a stale card UID or an invalid
+            // target arrives, publish the current state and let the guest retry
+            // the same turn instead of bubbling an exception into Player.startTurn
+            // (which would otherwise pass the round on an opponent-turn error).
+            while (this.game && this.game.isCurrentRun(runId) && this.game.currPlayer === player) {
+                pushSnapshotImmediate();
+                const intent = await this.waitForIntent();
+                if (!intent) return;
+                try {
+                    await this.applyIntent(player, intent);
+                    pushSnapshot();
+                    return;
+                } catch (error) {
+                    if (online()) online().reportError(new Error(
+                        "The opponent's move was not accepted. The board has been resynchronized; ask them to try again. " +
+                        (error && error.message ? error.message : "")
+                    ));
+                    pushSnapshotImmediate();
+                    // Do not change the turn or leave the guest controls locked.
+                }
             }
         }
 
