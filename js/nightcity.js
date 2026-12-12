@@ -506,8 +506,8 @@ ncRegister("nc_cyberpsychosis", "Cyberpsychosis",
 	{ placed: async (card, row) => {
 		const units = scorchUnits();
 		if (units.length) {
-			const max = Math.max(...units.map(c => c.power));
-			await ncDestroy(units.filter(c => c.power === max));
+			const max = Math.max(...units.map(ncPower));
+			await ncDestroy(units.filter(c => ncPower(c) === max));
 		}
 		await ncFinishSpecial(card, row);
 	} }, "scorch");
