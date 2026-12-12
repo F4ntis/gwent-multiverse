@@ -693,7 +693,6 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	game.endingTurn = false;
 	game.pendingEndTurn = false;
 	game.placedEffectsActive = false;
-	game.cyberMedicDepth = 0;
 	game.roundDamage = 0;
 	const redrawOpen = typeof document !== "undefined" &&
 		document.getElementById("initial-redraw") &&

@@ -57,8 +57,9 @@ check("S06", ncCleaveTargets(strong).map(c => c.name), ["B"], "Cleave at 10 tota
 // S07 — Take Control: a Spy from hand draws 2, a resurrected one draws 1
 check("S07", [ncSpyDrawCount(card("Kiwi", 5, ["spy"])), ncSpyDrawCount(card("Kiwi", 5, ["spy"], { fromMedic: true }))], [2, 1], "Spy from hand draws 2, resurrected draws 1");
 
-// S08 — Medic: max 2 resurrections in a chain
-check("S08", [0, 1, 2].map(ncMedicResurrections), [true, true, false], "Medic revives a Medic, chain ends after 2 resurrections");
+// S08 — Medic: no artificial chain limit; the graveyard controls available revives
+check("S08", [0, 1, 2, 10, 100, -1].map(ncMedicResurrections),
+	[true, true, true, true, true, false], "Medic chains continue while eligible cards remain in the graveyard");
 
 // S09 — Hero ignores row effect
 const hero = card("V", 15, [], { hero: true });

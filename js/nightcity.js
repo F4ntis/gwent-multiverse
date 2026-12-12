@@ -385,10 +385,13 @@ async function ncFinishSpecial(card, row) {
 	if (!card || !row) return;
 	if (row.cards.includes(card) || row.special === card) await board.toGrave(card, row);
 }
-// Every unit a Scorch-type special can hit: both sides, spies and horn units
-// included, Heroes excluded.
+// Scorchable units from both sides, including Spies and boosted units.
+// Heroes and non-combat replacement tokens are excluded.
 function scorchUnits() {
-	return board.row.flatMap(row => row.cards.filter(card => card.isUnit() && !card.hero));
+	return board.row.flatMap(row => row.cards.filter(card =>
+		card.isUnit() && !card.hero &&
+		(typeof card.isResurrectableUnit !== "function" || card.isResurrectableUnit())
+	));
 }
 async function ncDestroy(cards) {
 	await Promise.all(cards.map(async card => {
@@ -506,8 +509,8 @@ ncRegister("nc_cyberpsychosis", "Cyberpsychosis",
 	{ placed: async (card, row) => {
 		const units = scorchUnits();
 		if (units.length) {
-			const max = Math.max(...units.map(c => c.power));
-			await ncDestroy(units.filter(c => c.power === max));
+			const max = Math.max(...units.map(ncPower));
+			await ncDestroy(units.filter(c => ncPower(c) === max));
 		}
 		await ncFinishSpecial(card, row);
 	} }, "scorch");

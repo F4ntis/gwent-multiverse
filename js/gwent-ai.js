@@ -195,9 +195,44 @@ class ControllerAI {
 			await this.player.playCard(c);
 	}
 
+	// Shared Take Control / Mind Trick behavior for Night City and Star Wars.
+	async playDecoyStyleSpecial(card, faction) {
+		const ownRows = this.player === player_me ? board.row.slice(3) : board.row.slice(0, 3);
+		const candidates = ownRows.flatMap(row => row.cards
+			.filter(unit => unit.isUnit() && !unit.hero &&
+				(unit.isResurrectableUnit ? unit.isResurrectableUnit() : !unit.isDecoy())));
+		if (!candidates.length) {
+			await board.toGrave(card, this.player.hand);
+			this.player.endTurn();
+			return;
+		}
+		// Prefer recovering a Spy, then a Medic, then a high-value ordinary unit.
+		const target = candidates.find(unit => unit.abilities.includes("spy")) ||
+			candidates.find(unit => unit.abilities.includes("medic")) ||
+			candidates.reduce((best, unit) => !best || unit.power > best.power ? unit : best, null);
+		const row = ownRows.find(item => item.cards.includes(target));
+		if (!row) {
+			await board.toGrave(card, this.player.hand);
+			this.player.endTurn();
+			return;
+		}
+		target.holder = this.player;
+		target.owner = this.player;
+		await board.moveTo(target, this.player.hand, row);
+		const tokenIndex = faction === "starwars" ? swIndices.token : ncIndices.token;
+		const token = new Card(card_dict[tokenIndex], this.player);
+		await board.moveTo(token, row);
+		await board.toGrave(card, this.player.hand);
+		this.player.endTurn();
+	}
+
 	// Night City globals have no row of their own. Pick a sensible row on the
 	// AI side instead of sending them to board.getRow("", ...) which is invalid.
 	async ncSpecial(card){
+		if (card.abilities.includes("nc_take_control")) {
+			await this.playDecoyStyleSpecial(card, "nightcity");
+			return;
+		}
 		let row = null;
 		if (typeof ncSideRows === "function") {
 			const rows = ncSideRows(this.player);
@@ -223,6 +258,10 @@ class ControllerAI {
 	// Star Wars specials have no row of their own. Pick a sensible row on the
 	// AI side instead of sending them to board.getRow("", ...) which is invalid.
 	async swSpecial(card){
+		if (card.abilities.includes("sw_mind_trick")) {
+			await this.playDecoyStyleSpecial(card, "starwars");
+			return;
+		}
 		let row = null;
 		if (typeof swSideRows === "function") {
 			const rows = swSideRows(this.player);

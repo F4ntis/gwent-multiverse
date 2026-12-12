@@ -57,9 +57,9 @@ function ncCleaveTargets(units, threshold = 10) {
 	return ordinary.filter(card => ncScoreCard(card, card.ctx || {}) === max);
 }
 
-/** Maximum number of resurrections from one played Medic card. */
+/** Medics have no artificial chain-depth cap; each revive consumes a real graveyard card. */
 function ncMedicResurrections(depth) {
-	return depth < 2;
+	return Number.isInteger(depth) && depth >= 0;
 }
 
 /** S07: a Spy played from hand draws 2 cards, a resurrected one draws 1. */

@@ -10,7 +10,14 @@ class DraftManager {
 		];
 
 		this.choiceElems.forEach((el, idx) => {
+			el.setAttribute("role", "button");
+			el.setAttribute("aria-label", "Draft choice " + (idx + 1));
 			el.addEventListener("click", () => this.chooseDraftCard(idx));
+			el.addEventListener("keydown", event => {
+				if (event.key !== "Enter" && event.key !== " ") return;
+				event.preventDefault();
+				this.chooseDraftCard(idx);
+			});
 			el.addEventListener("mouseenter", CLICK_EVENT_SFX);
 		});
 		this.poolSelect = document.getElementById("draft-card-pool");
@@ -294,17 +301,29 @@ class DraftManager {
 	renderStep() {
 		const totalPicks = this.playerPairs.length;
 		let pair;
+		const totalSteps = totalPicks + 1;
+		const stepNumber = this.step === -1 ? 1 : this.step + 2;
 		if (this.step === -1) {
-			this.progressElem.textContent = "Step 1 of " + (totalPicks + 1) + " - Choose Your Leader (Opponent gets the other)";
+			this.progressElem.textContent = "LEADER PICK · 1 of " + totalSteps + " · Your opponent receives the other leader";
 			pair = this.leaderPair;
 		} else {
-			this.progressElem.textContent = "Pick " + (this.step + 1) + " of " + totalPicks + " - Choose 1 card (Opponent gets the other)";
+			this.progressElem.textContent = "CARD PICK · " + (this.step + 1) + " of " + totalPicks + " · Choose one, opponent receives the other";
 			pair = this.playerPairs[this.step];
 		}
+		const progress = Math.round((stepNumber / totalSteps) * 100);
+		this.progressElem.dataset.progress = String(progress);
+		this.progressElem.style.setProperty("--draft-progress-width", progress + "%");
+		this.progressElem.setAttribute("role", "progressbar");
+		this.progressElem.setAttribute("aria-valuemin", "0");
+		this.progressElem.setAttribute("aria-valuemax", "100");
+		this.progressElem.setAttribute("aria-valuenow", String(progress));
 
 		pair.forEach((item, idx) => {
 			const el = this.choiceElems[idx];
 			const card = item.card;
+			el.setAttribute("aria-label", (this.step === -1 ? "Choose leader: " : "Choose card: ") + card.name);
+			el.dataset.choiceIndex = String(idx);
+			el.dataset.currentStep = String(stepNumber);
 			setCardArtwork(el.querySelector(".draft-card-art"), card);
 			el.querySelector(".draft-badge-faction").textContent = factions[card.deck] ? factions[card.deck].name : card.deck;
 			el.querySelector(".draft-badge-row").textContent = card.row || card.deck;
@@ -385,7 +404,7 @@ class DraftManager {
 		countEl.textContent = totalShown + " / 34";
 
 		const listEl = document.getElementById("draft-picked-list");
-		listEl.innerHTML = "";
+		const fragment = document.createDocumentFragment();
 
 		const grouped = new Map();
 		const addGroup = (item, fromOp) => {
@@ -420,9 +439,10 @@ class DraftManager {
 				cardEl.appendChild(qty);
 			}
 
-			listEl.appendChild(cardEl);
+			fragment.appendChild(cardEl);
 		});
 
+		listEl.replaceChildren(fragment);
 		listEl.scrollTop = listEl.scrollHeight;
 	}
 
@@ -458,7 +478,10 @@ class DraftManager {
 	showComplete() {
 		this.choicesWrap.classList.add("hide");
 		this.completeWrap.classList.remove("hide");
-		this.progressElem.textContent = "Draft Complete - Ready for Battle!";
+		this.progressElem.textContent = "DRAFT COMPLETE · Your deck is ready for battle.";
+		this.progressElem.dataset.progress = "100";
+		this.progressElem.style.setProperty("--draft-progress-width", "100%");
+		this.progressElem.setAttribute("aria-valuenow", "100");
 
 		const opStats = this.computeDeckStats(this.opCards);
 		const meStats = this.computeDeckStats(this.meCards);

@@ -209,7 +209,6 @@ class DeckMaker {
 				x.elem.classList.add("hide");
 		}
 		let total = 0, units = 0, special = 0, strength = 0, hero = 0, spies = 0, superUnits = 0;
-		const neutralTypes = new Set();
 		for (let x of this.deck) {
 			let card_data = card_dict[x.index];
 			if (x.count)
@@ -221,8 +220,6 @@ class DeckMaker {
 				special += x.count;
 				continue;
 			}
-			if (card_data.deck === "neutral" && factions[this.faction]?.group === "starwars" && x.count)
-				neutralTypes.add(card_data.name);
 			units += x.count;
 			strength += card_data.strength * x.count;
 			if (card_data.ability.split(" ").includes("hero"))
@@ -233,7 +230,7 @@ class DeckMaker {
 				superUnits += x.count;
 		}
 		this.stats = {total: total, units: units, special: special, strength: strength,
-			hero: hero, spies: spies, superUnits: superUnits, neutralTypes: neutralTypes.size};
+			hero: hero, spies: spies, superUnits: superUnits};
 		this.updateFauxCard(this.bank_elem);
 		this.updateFauxCard(this.deck_elem);
 		this.updateStats();
@@ -262,7 +259,7 @@ class DeckMaker {
 	// Updates and displays the statistics describing the cards currently in the deck
 	updateStats(){
 		let stats = document.getElementById("deck-stats");
-		const specialCap = factions[this.faction]?.group === "starwars" ? 11 : 10;
+		const specialCap = 10;
 		stats.children[1].innerHTML = this.stats.total;
 		stats.children[3].innerHTML = this.stats.units +(this.stats.units < 22 ? "/22" : "");
 		stats.children[5].innerHTML = this.stats.special + "/" + specialCap;
@@ -351,13 +348,11 @@ class DeckMaker {
 	// Verifies current deck, creates the players and their decks, then starts a new game
 	startNewGame(){
 		let warning = "";
-		const specialCap = factions[this.faction]?.group === "starwars" ? 11 : 10;
+		const specialCap = 10;
 		if (this.stats.units < 22)
 			warning += "Your deck must have at least 22 unit cards. \n";
 		if (this.stats.special > specialCap)
 			warning += "Your deck must have no more than " + specialCap + " special cards. \n";
-		if (factions[this.faction]?.group === "starwars" && this.stats.neutralTypes > 2)
-			warning += "Star Wars decks may have at most 2 different neutral cards. \n";
 		if (factions[this.faction]?.group === "cyberpunk") {
 			if (this.stats.superUnits > 2)
 				warning += "Cyberpunk decks may have no more than 2 Super-units. \n";

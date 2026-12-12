@@ -64,7 +64,9 @@ assert.match(gameSource, /name: "Brothel",\s*shield: "img\/icons\/deck_logo_brot
 assert.doesNotMatch(gameSource, /name: "Brothel \(Witcher 1\)"/);
 assert.match(nightcitySource, /deckBack: "img\/icons\/deck_back_brothel\.png"/);
 assert.match(gameSource, /img\/logos\/witcher-1\.png/);
-assert.doesNotMatch(index, /id="turn-status"/);
+assert.match(index, /id="turn-status"/);
+assert.match(index, /id="turn-current-player"/);
+assert.doesNotMatch(index, /id="turn-first-player"/);
 assert.match(styles, /#carousel \.card-lg\.hide\s*\{\s*visibility:\s*hidden\s*!important;/);
 assert.match(gameSource, /classList\.add\("leader-disabled"\)/);
 assert.match(gameSource, /classList\.remove\("leader-disabled"\)/);
