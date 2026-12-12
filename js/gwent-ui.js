@@ -284,8 +284,8 @@ class UI {
 		}
 
 		const isDecoy = pCard.isDecoy();
-		const isTakeControl = pCard.abilities.includes("nc_take_control") || pCard.abilities.includes("sw_mind_trick");
-		if (!isDecoy && !isTakeControl)
+		const isTakeControl = pCard.isDecoySwap && pCard.isDecoySwap() && !isDecoy;
+		if (!pCard.isDecoySwap || !pCard.isDecoySwap())
 			return;
 
 		// Read the row from the clicked unit itself. Never reuse a stale
@@ -293,8 +293,9 @@ class UI {
 		const targetRow = board.row.find(r => r.cards.includes(card));
 		if (!targetRow)
 			return;
-		const player = pCard.owner || pCard.holder;
-		const onOwnSide = typeof ncSideRows === "function" && ncSideRows(player).includes(targetRow);
+		const player = pCard.holder || pCard.owner;
+		const ownRows = player === player_me ? board.row.slice(3) : board.row.slice(0, 3);
+		const onOwnSide = ownRows.includes(targetRow);
 		const ordinary = typeof ncIsOrdinary === "function"
 			? ncIsOrdinary(card)
 			: card.isUnit() && !card.abilities.includes("spy") && !card.hero;
@@ -345,8 +346,7 @@ class UI {
 			await ui.viewCardsInContainer(row);
 			return;
 		}
-		if (this.previewCard.isDecoy() || this.previewCard.abilities.includes("nc_take_control") ||
-			this.previewCard.abilities.includes("sw_mind_trick"))
+		if (this.previewCard.isDecoySwap && this.previewCard.isDecoySwap())
 			return;
 		let card = this.previewCard;
 		let holder = card.holder;
