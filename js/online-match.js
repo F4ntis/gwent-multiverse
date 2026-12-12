@@ -716,11 +716,18 @@
                     break;
                 }
                 case "decoy": {
-                    const pCard = player.hand.cards.find(item => item.name === intent.cardName);
+                    const pCard = player.hand.cards.find(item =>
+                        intent.cardUid !== undefined ? item.uid === intent.cardUid : item.name === intent.cardName
+                    );
                     if (!pCard) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
                     const sideRows = typeof ncSideRows === "function" ? ncSideRows(player) : board.row.slice(0, 3);
-                    const targetRow = sideRows.find(r => (!intent.row || rowTypeOf(r) === intent.row) && r.cards.some(c => c.name === intent.targetName));
-                    const targetCard = targetRow && targetRow.cards.find(c => c.name === intent.targetName);
+                    const targetMatches = card => intent.targetUid !== undefined
+                        ? card.uid === intent.targetUid
+                        : card.name === intent.targetName;
+                    const targetRow = sideRows.find(r =>
+                        (!intent.row || rowTypeOf(r) === intent.row) && r.cards.some(targetMatches)
+                    );
+                    const targetCard = targetRow && targetRow.cards.find(targetMatches);
                     if (!targetRow || !targetCard) throw new Error("The remote target card is not on the board: " + intent.targetName + ".");
                     if (!pCard.isDecoySwap || !pCard.isDecoySwap())
                         throw new Error("The selected card is not a Decoy-style special.");
