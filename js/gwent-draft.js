@@ -829,7 +829,7 @@ class DraftManager {
 		await game.startGame();
 	}
 
-	startMatch() {
+	async startMatch() {
 		const onlineRoom = window.GwentOnline && window.GwentOnline.getRoom();
 		if (onlineRoom && onlineRoom.game_mode === "draft" && onlineRoom.status === "paired") {
 			if (onlineRoom.userId === onlineRoom.hostUserId) {
@@ -837,6 +837,10 @@ class DraftManager {
 			} else {
 				window.GwentOnline.reportError(new Error("Waiting for the host to start the draft."));
 			}
+			return;
+		}
+		if (!this.meLeader || !this.opLeader) {
+			window.GwentOnline?.reportError(new Error("Draft not complete: leader not chosen."));
 			return;
 		}
 		game.reset();
@@ -849,7 +853,11 @@ class DraftManager {
 
 		this.screen.classList.add("hide");
 		document.body.classList.remove("menu-open", "start-open", "draft-open");
-		game.startGame();
+		try {
+			await game.startGame();
+		} catch (error) {
+			window.GwentOnline?.reportError(error);
+			ui.enablePlayer(false);
+		}
 	}
 }
-

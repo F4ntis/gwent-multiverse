@@ -298,8 +298,9 @@ class UI {
 		const ordinary = typeof ncIsOrdinary === "function"
 			? ncIsOrdinary(card)
 			: card.isUnit() && !card.abilities.includes("spy") && !card.hero;
+		const anyUnitSwap = isDecoy || pCard.abilities.includes("sw_mind_trick");
 		const valid = card.isUnit() && onOwnSide &&
-			(isDecoy || ordinary || card.abilities.includes("spy"));
+			(anyUnitSwap || ordinary || card.abilities.includes("spy"));
 		if (!valid)
 			return;
 
@@ -322,15 +323,18 @@ class UI {
 		// matters when the target is an enemy Spy sitting on our side.
 		card.holder = player;
 		card.owner = player;
+		card.fromMedic = false;
 		await board.moveTo(card, player.hand, targetRow);
-		if (isDecoy) {
+		// Both the Witcher Decoy and the Night City / Star Wars swaps keep their
+		// own card on the board as a 0-power marker. It reaches the graveyard
+		// only when the round is cleared. Suppress the entry ability so placing
+		// the special does not ask for a target a second time.
+		const placed = pCard.placed;
+		pCard.placed = [];
+		try {
 			await board.moveTo(pCard, targetRow, pCard.holder.hand);
-		} else {
-			const tokenIndex = pCard.abilities.includes("sw_mind_trick") && typeof swIndices !== "undefined"
-				? swIndices.token : ncIndices.token;
-			const token = new Card(card_dict[tokenIndex], player);
-			await board.moveTo(token, targetRow);
-			await board.toGrave(pCard, pCard.holder.hand);
+		} finally {
+			pCard.placed = placed;
 		}
 		pCard.holder.endTurn();
 	}
@@ -362,10 +366,10 @@ class UI {
 			));
 			return;
 		}
-		if (card.abilities.includes("scorch")){
+		if (card.faction === "special" && card.abilities.includes("scorch")){
 			this.hidePreview();
 			await ability_dict["scorch"].activated(card);
-		} else if (card.abilities.includes("cyber_scorch")) {
+		} else if (card.faction === "special" && card.abilities.includes("cyber_scorch")) {
 			await cyberScorch(card);
 			await board.toGrave(card, holder.hand);
 		} else if (card.isDecoy()) {
@@ -653,7 +657,8 @@ class UI {
 		
 		weather.elem.classList.add("noclick");
 		
-		if (card.abilities.includes("scorch") || card.abilities.includes("cyber_scorch")) {
+		if (card.faction === "special" &&
+			(card.abilities.includes("scorch") || card.abilities.includes("cyber_scorch"))) {
 			for (let r of board.row){
 				r.elem.classList.add("row-selectable");
 				r.elem_special.classList.add("row-selectable");
@@ -669,10 +674,13 @@ class UI {
 			}
 			const player = card.owner || card.holder;
 			const sideRows = typeof ncSideRows === "function" ? ncSideRows(player) : [];
+			const anyUnit = card.abilities.includes("sw_mind_trick");
 			for (let r of board.row) {
 				if (!sideRows.includes(r)) continue;
 				for (let c of r.cards) {
-					if (c !== card && (ncIsOrdinary(c) || c.abilities.includes("spy")))
+					// Witcher Decoy may bounce any own unit; Mind Trick keeps the
+					// same flexibility, Take Control stays limited to ordinary/spy.
+					if (c !== card && (anyUnit ? c.isUnit() : (ncIsOrdinary(c) || c.abilities.includes("spy"))))
 						c.elem.classList.remove("noclick");
 				}
 			}
@@ -690,8 +698,10 @@ class UI {
 			}
 			return;
 		}
-		if (((ncIsNC(card) && card.faction === "special") || ((typeof swIsSW === "function" && swIsSW(card)) && card.faction === "special")) ) {
+		if (((ncIsNC(card) && card.faction === "special") || ((typeof swIsSW === "function" && swIsSW(card)) && card.faction === "special")) &&
+			!(card.isDecoySwap && card.isDecoySwap())) {
 			// Night City / Star Wars specials are global: they may be dropped on any row.
+			// Decoy / Hologram and Mind Trick are swap cards, not global specials.
 			for (let r of board.row){
 				r.elem.classList.add("row-selectable");
 				r.elem_special.classList.add("row-selectable");

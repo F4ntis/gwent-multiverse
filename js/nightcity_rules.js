@@ -62,9 +62,9 @@ function ncMedicResurrections(depth) {
 	return Number.isInteger(depth) && depth >= 0;
 }
 
-/** S07: a Spy played from hand draws 2 cards, a resurrected one draws 1. */
+/** S07: a Spy always draws 2 cards, including one revived by a Medic. */
 function ncSpyDrawCount(card) {
-	return card && card.fromMedic ? 1 : 2;
+	return 2;
 }
 
 if (typeof module !== "undefined" && module.exports) {

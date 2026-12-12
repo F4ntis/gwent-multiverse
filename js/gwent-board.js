@@ -167,7 +167,7 @@ class Player {
 		if (this.passed || game.currPlayer !== this || !game.isCurrentRun(runId)) return;
 		if (this === player_me && window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
 			window.GwentOnline.isGuestInput()) {
-			window.GwentOnline.sendIntent(Object.assign({ kind: "play", cardName: card.name }, payload));
+			window.GwentOnline.sendIntent(Object.assign({ kind: "play", cardName: card.name, cardUid: card.uid }, payload));
 			return;
 		}
 		if (shouldSubmitOnlineAction(this)) {
@@ -181,16 +181,13 @@ class Player {
 				return;
 			}
 		}
-		// Plain units go straight to the board; only cards with a visible effect
-		// (specials, weather, spies, medics, scorch...) get the enlarged preview.
-		const abilities = card.abilities || [];
-		const isScorch = abilities.some(a => a === "scorch" || a === "cyber_scorch" || /^scorch_[crs]$/.test(a));
-		const needsPreview = cardNeedsPreview(card);
-		if (needsPreview) {
+		// Plain units go straight to the board; only cards with a visible effect get the enlarged preview.
+		if (cardNeedsPreview(card)) {
+			const abilities = card.abilities || [];
+			const isScorch = abilities.some(a => a === "scorch" || a === "cyber_scorch" || /^scorch_[crs]$/.test(a));
 			ui.showPreviewVisuals(card);
 			const online = typeof game !== "undefined" && game.onlineMatchContext;
 			let delay = this.controller instanceof ControllerAI ? 300 : (online ? 200 : 600);
-			// Scorch used to vanish before the player could see which card it was.
 			if (isScorch) delay = Math.max(delay, 900);
 			await sleep(delay);
 			ui.hidePreview(card);
@@ -699,10 +696,6 @@ class Row extends CardContainer {
 			this.addCardElement(card, index);
 			this.resize();
 			await this.playPlacementAudio(card);
-			// Animate card play (not during snapshot restore, which uses
-			// onlineRestoreAddCard with its own enter animation).
-			card.elem.classList.add("online-card-play");
-			setTimeout(() => card.elem.classList.remove("online-card-play"), 350);
 		}
 		this.updateState(card, true);
 		game.placedEffectsActive = true;
@@ -726,7 +719,7 @@ class Row extends CardContainer {
 			return;
 		else if (card.abilities.includes('berserker') && this.effects.mardroeme >= 1)
 			return;
-		else if (card.abilities.includes('decoy'))
+		else if (card.abilities.includes('decoy') || card.abilities.includes('nc_take_control') || card.abilities.includes('sw_mind_trick'))
 			key = 'decoy';
 		else if (card.isHero())
 		{
@@ -960,7 +953,9 @@ class Row extends CardContainer {
 	
 	// Calculates the current power of a card affected by row affects
 	calcCardScore(card) {
-		if (card.isDecoy())
+		// Decoy and the Take Control / Mind Trick board markers are worth 0,
+		// even when their row has Morale or a row buff.
+		if (card.isDecoy() || (typeof card.isDecoySwap === "function" && card.isDecoySwap()))
 			return 0;
 		// Night City (GDD v4): base â†’ row effect â†’ Pair/Bond â†’ Morale â†’ row buff.
 		if ((ncIsNC(card) || ncModeActive(card) || ncIsBrothel(card)) && typeof ncScoreCard === "function") {
@@ -1054,8 +1049,7 @@ class Row extends CardContainer {
 		let maxPower = -1;
 		for (let i=0; i<this.cards.length; ++i){
 			let card = this.cards[i];
-			if (!card.isUnit() || card.hero ||
-				(typeof card.isResurrectableUnit === "function" && !card.isResurrectableUnit()))
+			if (!card.isUnit())
 				continue;
 			// Use fresh effective power so weather, Morale, Pair/Bond and row
 			// buffs are respected and placement timing cannot leave it stale.

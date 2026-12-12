@@ -7,7 +7,7 @@ const DURATION_CARD_PLACEMENT = 1000;
 const DUR_FADE_STEP = 10;
 
 // Bumped whenever local artwork/CSS/JS changes so Brave cannot serve stale files.
-const GC_ASSET_VERSION = "20261208t";
+const GC_ASSET_VERSION = "20261213-swap5";
 
 const CLICK_EVENT_SFX = () => AudioManager.playSFX('ui_card');
 
@@ -181,9 +181,9 @@ class ControllerAI {
 			await this.mardroeme(c);
 		else if (c.isDecoy())
 			await this.decoy(c, max, data);
-		else if (c.abilities.includes("scorch"))
+		else if (c.isSpecial() && c.abilities.includes("scorch"))
 			await this.scorch(c, max, data);
-		else if (c.abilities.includes("cyber_scorch")) {
+		else if (c.isSpecial() && c.abilities.includes("cyber_scorch")) {
 			await cyberScorch(c);
 			await board.toGrave(c, c.holder.hand);
 		}
@@ -218,11 +218,17 @@ class ControllerAI {
 		}
 		target.holder = this.player;
 		target.owner = this.player;
+		target.fromMedic = false;
 		await board.moveTo(target, this.player.hand, row);
-		const tokenIndex = faction === "starwars" ? swIndices.token : ncIndices.token;
-		const token = new Card(card_dict[tokenIndex], this.player);
-		await board.moveTo(token, row);
-		await board.toGrave(card, this.player.hand);
+		// Leave the special itself in the row as a 0-power marker (like a
+		// Witcher Decoy) instead of sending it to the graveyard right away.
+		const placed = card.placed;
+		card.placed = [];
+		try {
+			await board.moveTo(card, row, this.player.hand);
+		} finally {
+			card.placed = placed;
+		}
 		this.player.endTurn();
 	}
 
@@ -625,4 +631,3 @@ function shouldSubmitOnlineAction(player) {
 		room.userId === room.hostUserId
 	);
 }
-

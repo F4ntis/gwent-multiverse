@@ -729,21 +729,21 @@
                         intent.cardUid !== undefined ? item.uid === intent.cardUid : item.name === intent.cardName
                     );
                     if (!card) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
-                    if (card.abilities && card.abilities.includes("scorch")) {
+                    if (card.faction === "special" && card.abilities && card.abilities.includes("scorch")) {
                         await player.playScorch(card);
-                    } else if (card.abilities && card.abilities.includes("cyber_scorch") && typeof cyberScorch === "function") {
+                    } else if (card.faction === "special" && card.abilities && card.abilities.includes("cyber_scorch") && typeof cyberScorch === "function") {
                         await player.playCardAction(card, async () => {
                             await cyberScorch(card);
                             await board.toGrave(card, player.hand);
                         });
+                    } else if (card.abilities && card.abilities.includes("scorch")) {
+                        // Non-special scorch unit (e.g. Clan Dimun Pirate): burn the
+                        // strongest unit(s) on the board, then discard itself.
+                        await player.playScorch(card);
                     } else if (intent.row === "weather") {
                         await player.playCardToRow(card, weather);
                     } else if (intent.row && typeof player.playCardToRow === "function") {
                         await player.playCardToRow(card, intent.row);
-                        // playCardToRow may map the row string differently for
-                        // player_op than for player_me; make sure the card
-                        // physically sits in the row whose type matches the
-                        // intent (close/ranged/siege on the guest's own side).
                         await enforceIntentRow(player, card, intent);
                     } else {
                         await player.playCard(card);
@@ -775,15 +775,18 @@
                     await player.playCardAction(pCard, async () => {
                         targetCard.holder = player;
                         targetCard.owner = player;
+                        targetCard.fromMedic = false;
                         await board.moveTo(targetCard, player.hand, targetRow);
-                        if (isDecoy) {
+                        // Every swap (classic Decoy, Take Control, Mind Trick)
+                        // leaves its own card on the board and only sends it to
+                        // the graveyard when the round is cleared. Suppress the
+                        // entry ability so it cannot ask for a target again.
+                        const placed = pCard.placed;
+                        pCard.placed = [];
+                        try {
                             await board.moveTo(pCard, targetRow, player.hand);
-                        } else {
-                            const tokenIndex = pCard.abilities.includes("sw_mind_trick") && typeof swIndices !== "undefined"
-                                ? swIndices.token : ncIndices.token;
-                            const token = new Card(card_dict[tokenIndex], player);
-                            await board.moveTo(token, targetRow);
-                            await board.toGrave(pCard, player.hand);
+                        } finally {
+                            pCard.placed = placed;
                         }
                     });
                     break;

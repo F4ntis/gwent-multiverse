@@ -8,11 +8,9 @@ const GameState = Object.freeze({
 class Game {
 	constructor() {
 		this.endScreen = document.getElementById("end-screen");
-		let buttons = this.endScreen.getElementsByTagName("button");
-		// Order on screen: New Game, Customize, Rematch.
-		this.newGame_elem = buttons[0];
-		this.customize_elem = buttons[1];
-		this.rematch_elem = buttons[2];
+		this.customize_elem = document.getElementById("end-customize");
+		this.rematch_elem = document.getElementById("end-rematch");
+		this.newGame_elem = document.getElementById("end-new-game");
 		this.customize_elem.addEventListener("click", () => this.returnToCustomization(), false);
 		this.rematch_elem.addEventListener("click", () => this.rematchGame(), false);
 		this.newGame_elem.addEventListener("click", () => this.newOpponentGame(), false);
@@ -136,8 +134,8 @@ class Game {
 			p1.disableLeader();
 			p2.disableLeader();
 		} else {
-			initLeader(p1, l1);
-			initLeader(p2, l2);
+			if (l1) initLeader(p1, l1);
+			if (l2) initLeader(p2, l2);
 		}
 		if (p1.deck.faction === p2.deck.faction && p1.deck.faction === "scoiatael")
 			return;
@@ -145,6 +143,7 @@ class Game {
 		initFaction(p2);
 		
 		function initLeader(player, leader){
+			if (!leader) return;
 			if (leader.placed)
 				leader.placed(player.leader);
 			Object.keys(leader).filter(key => game[key]).map(key => game[key].push(leader[key]));
