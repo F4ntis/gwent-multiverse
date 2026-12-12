@@ -1044,7 +1044,8 @@ class Row extends CardContainer {
 		let maxPower = -1;
 		for (let i=0; i<this.cards.length; ++i){
 			let card = this.cards[i];
-			if (!card.isUnit())
+			if (!card.isUnit() || card.hero ||
+				(typeof card.isResurrectableUnit === "function" && !card.isResurrectableUnit()))
 				continue;
 			// Use fresh effective power so weather, Morale, Pair/Bond and row
 			// buffs are respected and placement timing cannot leave it stale.
