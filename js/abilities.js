@@ -246,9 +246,6 @@ var ability_dict = {
 			// unit previously belonged to the opponent (for example, a Spy).
 			revived.holder = card.holder;
 			revived.owner = card.holder;
-			grave.removeCard(revived);
-			grave.addCard(revived);
-
 			let selectedRow = null;
 			const isAgile = revived.row === "agile";
 			if (isAgile) {
