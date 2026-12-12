@@ -708,7 +708,7 @@ class Row extends CardContainer {
 		}
 		if (typeof cyberRefreshConditions === "function") cyberRefreshConditions();
 		card.elem.classList.add("noclick");
-		await sleep(game.currPlayer?.controller instanceof ControllerAI ? 200 : 350);
+		await sleep(game.onlineMatchContext ? 120 : (game.currPlayer?.controller instanceof ControllerAI ? 200 : 350));
 		this.updateScore();
 	}
 
