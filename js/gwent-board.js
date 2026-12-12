@@ -181,10 +181,17 @@ class Player {
 				return;
 			}
 		}
-		ui.showPreviewVisuals(card);
-		const previewDelay = (typeof game !== "undefined" && game.onlineMatchContext) ? 200 : 600;
-		await sleep(this.controller instanceof ControllerAI ? 300 : previewDelay);
-		ui.hidePreview(card);
+		// Plain units go straight to the board; only cards with a visible effect get the enlarged preview.
+		if (cardNeedsPreview(card)) {
+			const abilities = card.abilities || [];
+			const isScorch = abilities.some(a => a === "scorch" || a === "cyber_scorch" || /^scorch_[crs]$/.test(a));
+			ui.showPreviewVisuals(card);
+			const online = typeof game !== "undefined" && game.onlineMatchContext;
+			let delay = this.controller instanceof ControllerAI ? 300 : (online ? 200 : 600);
+			if (isScorch) delay = Math.max(delay, 900);
+			await sleep(delay);
+			ui.hidePreview(card);
+		}
 		await action();
 		if (typeof cyberAfterPlay === "function") await cyberAfterPlay(this);
 		if (!game.isCurrentRun(runId)) return;

@@ -8139,3 +8139,45 @@ html[lang="pl"] .end-lose { background-image: url('img/icons/end_lose_pl.png'); 
 		max-height: 22vh;
 	}
 }
+/* Phone landscape: end screen / redraw follow the (CSS-fitted) board size */
+@media (max-width: 1100px) and (orientation: landscape) {
+	#end-screen { height: 100%; }
+	#initial-redraw-count { position: relative; z-index: 0; pointer-events: none; }
+	#initial-redraw-confirm { position: relative; z-index: 2; }
+}
+
+/* PL: draft empty-state text, Start game fits its frame, draft header on phones */
+html[lang="pl"] #draft-picked-list:empty::before { content: "Tu pojawią się wybrane karty. Wybierz jedną kartę z każdej pary."; }
+#start-game {
+	left: 50%;
+	transform: translateX(-50%);
+	width: auto;
+	min-width: 6%;
+	padding: 0 1.2vw;
+}
+@media (max-width: 1100px) and (orientation: landscape) and (max-height: 520px) {
+	#draft-header { grid-template-columns: auto minmax(0, 1fr) auto; }
+	.draft-link { max-width: none; white-space: nowrap; font-size: 10px; padding: 5px 8px; }
+	#draft-title-group h1 { font-size: clamp(14px, 4vh, 18px); }
+}
+
+/* Online button: richer look */
+#mode-online.mode-online-button {
+	background: linear-gradient(100deg, rgba(14,52,60,.95), rgba(20,26,40,.95) 55%, rgba(54,22,60,.9));
+	border: 1px solid rgba(90,220,210,.55);
+	box-shadow: 0 0 18px rgba(60,200,190,.22), inset 0 0 24px rgba(60,200,190,.08);
+	position: relative;
+	overflow: hidden;
+}
+#mode-online.mode-online-button::before {
+	content: "";
+	position: absolute; inset: 0;
+	background: linear-gradient(115deg, transparent 35%, rgba(150,255,245,.14) 50%, transparent 65%);
+	transform: translateX(-120%);
+	animation: onlineSheen 5s ease-in-out infinite;
+	pointer-events: none;
+}
+@keyframes onlineSheen { 0%,60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+#mode-online.mode-online-button:hover { box-shadow: 0 0 28px rgba(60,220,205,.45), inset 0 0 24px rgba(60,200,190,.14); transform: translateY(-1px); }
+.mode-online-tag { background: rgba(60,220,205,.18); border: 1px solid rgba(90,230,215,.6); color: #9ff5ec; }
+@media (prefers-reduced-motion: reduce) { #mode-online.mode-online-button::before { animation: none; } }

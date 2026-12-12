@@ -415,8 +415,8 @@
             "Niszczy najsilniejszą zwykłą wrogą jednostkę dystansową, jeśli siła jej rzędu wynosi co najmniej 10.",
         "Destroys the strongest ordinary opposing Siege unit if the row's total strength is at least 10.":
             "Niszczy najsilniejszą zwykłą wrogą jednostkę oblężniczą, jeśli łączna siła rzędu wynosi co najmniej 10.",
-        "Destroys the strongest ordinary unit(s) on the board if their combined strength is at least 10.":
-            "Niszczy najsilniejszą zwykłą jednostkę (jednostki) na planszy, jeśli ich łączna siła wynosi co najmniej 10.",
+        "Destroys the strongest ordinary unit(s) on the board (same as Scorch).":
+            "Niszczy najsilniejszą zwykłą jednostkę (jednostki) na planszy (tak jak Pożoga).",
         "Disables the opponent's leader ability for the rest of the game.":
             "Wyłącza zdolność lidera przeciwnika do końca gry.",
         "Discard 1 card, then draw 1 card.":
