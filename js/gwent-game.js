@@ -539,7 +539,9 @@ class Game {
 			this.endGame();
 		else
 		{
-			this.currPlayer = dif < 0 ? player_me : dif > 0 ? player_op : this.firstPlayer.opponent();
+			// The round winner leads the next round. On a draw, alternate
+			// from the player who opened the round that just ended.
+			this.currPlayer = dif > 0 ? player_me : dif < 0 ? player_op : this.firstPlayer.opponent();
 			this.startRound(runId);
 		}
 	}
@@ -935,6 +937,15 @@ class Card {
 
 	isHero() { return this.hero; }
 	isDecoy() { return this.abilities.includes("decoy"); }
+
+	// All collections use the same battlefield-to-hand exchange flow.
+	// Mind Trick and Take Control replace themselves with a token; classic
+	// Decoy returns its own card to the selected row.
+	isDecoySwap() {
+		return this.isDecoy() ||
+			this.abilities.includes("nc_take_control") ||
+			this.abilities.includes("sw_mind_trick");
+	}
 
 	isResurrectableUnit() {
 		return this.isUnit() && !this.hero && !this.isDecoy() &&
