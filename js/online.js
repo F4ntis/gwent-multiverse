@@ -12,7 +12,7 @@
     const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const CODE_LENGTH = 6;
     const PEER_PREFIX = "gwentmultiverse-";
-    const PROTOCOL_VERSION = 1;
+    const PROTOCOL_VERSION = 2;
 
     const state = {
         peer: null,
@@ -139,7 +139,14 @@
     }
 
     function handleMessage(message) {
-        if (!message || message.v !== PROTOCOL_VERSION) return;
+        if (!message) return;
+        if (message.v !== PROTOCOL_VERSION) {
+            feedback("The two players are using different game versions. Reload the page on both devices, then reconnect.", "error");
+            if (state.conn) {
+                try { state.conn.close(); } catch (error) { /* ignore */ }
+            }
+            return;
+        }
         if ((message.t === "snapshot" || message.t === "intent" || message.t === "redraw_start" ||
              message.t === "carousel_request" || message.t === "popup_request" || message.t === "row_request" ||
              message.t === "notify") &&
@@ -201,6 +208,7 @@
         state.conn = conn;
         state.connectTimer = setTimeout(() => {
             if (state.conn !== conn || conn.open) return;
+            clearConnectTimer();
             state.conn = null;
             try { conn.close(); } catch (error) { /* ignore */ }
             if (state.room) setStatus("waiting");
