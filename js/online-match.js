@@ -468,7 +468,7 @@
             }, 60000);
             ui.chooseRedrawCards(player_me.hand.cards, safeLimit, card => {
                 const before = new Set(player_me.hand.cards);
-                swapped.push(card.name);
+                swapped.push(card.uid !== undefined ? { name: card.name, uid: card.uid } : card.name);
                 player_me.deck.swap(player_me.hand, card);
                 return player_me.hand.cards.find(item => !before.has(item)) || card;
             }).then(() => {
@@ -551,7 +551,7 @@
             // For simultaneous redraw: host calls this, then sends redraw_start to guest
             // This returns a promise that resolves when guest sends their redraw intent
             return new Promise(resolve => {
-                this.redrawWaiter = { resolve: resolve, limit: limit, cards: (cards || []).map(card => card.name) };
+                this.redrawWaiter = { resolve: resolve, limit: limit, cards: (cards || []).map(card => ({ name: card.name, uid: card.uid })) };
             });
         }
 
