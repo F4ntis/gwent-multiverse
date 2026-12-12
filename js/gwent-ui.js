@@ -310,7 +310,9 @@ class UI {
 			window.GwentOnline.sendIntent({
 				kind: "decoy",
 				cardName: pCard.name,
+				cardUid: pCard.uid,
 				targetName: card.name,
+				targetUid: card.uid,
 				row: targetRow.type
 			});
 			return;
