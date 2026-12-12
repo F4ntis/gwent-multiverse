@@ -384,7 +384,10 @@ class UI {
 	
 	// Displays a card preview then enables and highlights potential card destinations
 	showPreview(card, allowClose = true) {
-		this.showPreviewVisuals(card);
+		// Plain units need no enlarged card: just mark the card as picked and
+		// highlight the rows it can go to.
+		if (allowClose && !cardNeedsPreview(card)) this.previewCard = card;
+		else this.showPreviewVisuals(card);
 		this.setSelectable(card, true);
 		AudioManager.playSFX('open');
 		if (allowClose)
@@ -1007,3 +1010,11 @@ class Popup {
 	
 }
 
+// True for cards whose effect is worth showing enlarged (specials, weather,
+// spies, medics, muster, scorch...). Plain units, heroes, agile, bond and
+// morale units go straight to the board.
+function cardNeedsPreview(card) {
+	const plain = ["hero", "agile", "bond", "morale"];
+	return typeof card.isUnit !== "function" || !card.isUnit() ||
+		(card.abilities || []).some(a => !plain.includes(a));
+}

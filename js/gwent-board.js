@@ -185,9 +185,7 @@ class Player {
 		// (specials, weather, spies, medics, scorch...) get the enlarged preview.
 		const abilities = card.abilities || [];
 		const isScorch = abilities.some(a => a === "scorch" || a === "cyber_scorch" || /^scorch_[crs]$/.test(a));
-		const plainAbilities = ["hero", "agile", "bond", "morale"];
-		const needsPreview = typeof card.isUnit !== "function" || !card.isUnit() ||
-			abilities.some(a => !plainAbilities.includes(a));
+		const needsPreview = cardNeedsPreview(card);
 		if (needsPreview) {
 			ui.showPreviewVisuals(card);
 			const online = typeof game !== "undefined" && game.onlineMatchContext;

@@ -311,8 +311,12 @@ function fitBoardToViewport() {
 	const mainEl = document.querySelector("main");
 	const deckEl = document.getElementById("deck-customization");
 	const carouselEl = document.getElementById("carousel");
+	// Phone landscape: CSS already sizes/centres <main> (16:9, translateX(-50%)),
+	// a JS scale would double-shrink it and push it off-centre.
+	const cssFitsMain = window.matchMedia("(max-width: 1100px) and (orientation: landscape)").matches;
 	[mainEl, deckEl, carouselEl].forEach(el => {
 		if (!el) return;
+		if (el === mainEl && cssFitsMain) { el.style.transform = ""; el.style.transformOrigin = ""; return; }
 		el.style.transformOrigin = "top center";
 		el.style.transform = scale < 1 ? `scale(${scale})` : "";
 	});

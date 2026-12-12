@@ -9,9 +9,10 @@ class Game {
 	constructor() {
 		this.endScreen = document.getElementById("end-screen");
 		let buttons = this.endScreen.getElementsByTagName("button");
-		this.customize_elem = buttons[0];
-		this.rematch_elem = buttons[1];
-		this.newGame_elem = buttons[2];
+		// Order on screen: New Game, Customize, Rematch.
+		this.newGame_elem = buttons[0];
+		this.customize_elem = buttons[1];
+		this.rematch_elem = buttons[2];
 		this.customize_elem.addEventListener("click", () => this.returnToCustomization(), false);
 		this.rematch_elem.addEventListener("click", () => this.rematchGame(), false);
 		this.newGame_elem.addEventListener("click", () => this.newOpponentGame(), false);

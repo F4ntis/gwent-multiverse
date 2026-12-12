@@ -158,7 +158,6 @@ async function cyberScorch(source) {
 	}));
 	const maximum = Math.max(...scored.map(entry => entry.power));
 	const targets = scored.filter(entry => entry.power === maximum);
-	if (targets.reduce((sum, entry) => sum + entry.power, 0) < 10) return;
 	await Promise.all(targets.map(entry => entry.card.animate("scorch", true, false)));
 	await Promise.all(targets.map(entry => {
 		const row = board.row.find(item => item.cards.includes(entry.card));
@@ -369,7 +368,7 @@ cyberRegisterAbility("cyber_river_summon", "Call for backup", "Plays one ordinar
 		!unit.abilities.includes("spy") && unit.row === "ranged" && unit.basePower <= 4,
 		"ranged", "Choose a Ranged unit with strength 4 or less", true)
 });
-cyberRegisterAbility("cyber_scorch", "System Overload", "Destroys the strongest ordinary unit(s) on the board if their combined strength is at least 10.", {
+cyberRegisterAbility("cyber_scorch", "System Overload", "Destroys the strongest ordinary unit(s) on the board (same as Scorch).", {
 	placed: cyberScorch
 });
 cyberRegisterAbility("cyber_brendan", "Street enforcer", "If the opponent's ordinary Close Combat units total at least 10 strength, destroys one strongest unit.", {
