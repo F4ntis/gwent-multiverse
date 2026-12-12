@@ -232,26 +232,46 @@
     function guestCarousel(message) {
         if (typeof Carousel === "undefined") return;
         const container = resolveGuestContainer(message.container);
-        const names = (message.cards || []).map(name => name.replace(/ \(copy \d+\)$/, ""));
+        const entries = (message.cards || []).map(entry => {
+            if (typeof entry === "string") return { name: entry.replace(/ \(copy \d+\)$/, "") };
+            return entry && typeof entry === "object"
+                ? { name: String(entry.name || "").replace(/ \(copy \d+\)$/, ""), uid: entry.uid }
+                : { name: "" };
+        }).filter(entry => entry.name);
         const cards = [];
+        const displayOnly = entry => {
+            const data = card_dict.find(card => card.name === entry.name && card.row !== "leader") ||
+                card_dict.find(card => card.name === entry.name);
+            if (!data) return null;
+            const copy = new Card(data, player_me);
+            if (entry.uid !== undefined) copy.remoteChoiceUid = entry.uid;
+            return copy;
+        };
         if (container) {
+            const byUid = new Map();
             const buckets = new Map();
             container.cards.forEach(card => {
+                if (card.uid !== undefined) byUid.set(card.uid, card);
                 if (!buckets.has(card.name)) buckets.set(card.name, []);
                 buckets.get(card.name).push(card);
             });
-            names.forEach(name => {
-                const list = buckets.get(name);
-                if (list && list.length) cards.push(list.shift());
+            entries.forEach(entry => {
+                let card = entry.uid !== undefined ? byUid.get(entry.uid) : null;
+                if (!card && entry.uid === undefined) {
+                    const list = buckets.get(entry.name);
+                    if (list && list.length) card = list.shift();
+                }
+                // A card can be in flight between a snapshot and a choice request.
+                // Show its art as a temporary card but return the host's UID on pick.
+                if (!card && entry.uid !== undefined) card = displayOnly(entry);
+                if (card) cards.push(card);
             });
         } else {
-            // Ad-hoc containers (e.g. "look at 3 random cards") have no local
-            // counterpart. Rebuild display-only Card objects from the artwork
-            // dictionary so the guest still sees the choice.
-            names.forEach(name => {
-                const data = card_dict.find(card => card.name === name && card.row !== "leader") ||
-                    card_dict.find(card => card.name === name);
-                if (data) cards.push(new Card(data, player_me));
+            // Ad-hoc containers have no local counterpart; temporary cards retain
+            // the host UID so the selection still resolves to the original object.
+            entries.forEach(entry => {
+                const card = displayOnly(entry);
+                if (card) cards.push(card);
             });
         }
         if (!cards.length) {
@@ -263,7 +283,10 @@
         const fake = { cards: cards };
         const carousel = new Carousel(fake, count, (target, index) => {
             const card = target.cards[index];
-            if (card) picks.push(card.name);
+            if (card) {
+                const uid = card.remoteChoiceUid !== undefined ? card.remoteChoiceUid : card.uid;
+                picks.push(uid !== undefined ? { name: card.name, uid: uid } : card.name);
+            }
         }, null, false, false, "Choose a card");
         carousel.start();
         const timer = setInterval(() => {
@@ -445,7 +468,7 @@
             }, 60000);
             ui.chooseRedrawCards(player_me.hand.cards, safeLimit, card => {
                 const before = new Set(player_me.hand.cards);
-                swapped.push(card.name);
+                swapped.push(card.uid !== undefined ? { name: card.name, uid: card.uid } : card.name);
                 player_me.deck.swap(player_me.hand, card);
                 return player_me.hand.cards.find(item => !before.has(item)) || card;
             }).then(() => {
@@ -528,7 +551,7 @@
             // For simultaneous redraw: host calls this, then sends redraw_start to guest
             // This returns a promise that resolves when guest sends their redraw intent
             return new Promise(resolve => {
-                this.redrawWaiter = { resolve: resolve, limit: limit, cards: (cards || []).map(card => card.name) };
+                this.redrawWaiter = { resolve: resolve, limit: limit, cards: (cards || []).map(card => ({ name: card.name, uid: card.uid })) };
             });
         }
 
@@ -583,7 +606,7 @@
             const candidates = [];
             (container.cards || []).forEach((card, index) => {
                 if (predicate && !predicate(card)) return;
-                candidates.push({ name: card.name, index: index });
+                candidates.push({ name: card.name, uid: card.uid, index: index });
             });
             if (!candidates.length) return;
             const wanted = Math.max(1, Math.min(count || 1, candidates.length));
@@ -593,7 +616,7 @@
                 ids: this.actionCounter,
                 count: wanted,
                 container: this.describeContainer(container),
-                cards: candidates.map(candidate => candidate.name)
+                cards: candidates.map(candidate => ({ name: candidate.name, uid: candidate.uid }))
             });
             const picks = await this.waitForChoice();
             const picked = Array.isArray(picks) ? picks.slice(0, wanted) : [];
@@ -602,8 +625,13 @@
             // `this`; there is no carousel on the host for remote choices, so
             // provide a harmless stand-in.
             const context = { cancel() {}, exit() {}, container: container };
-            for (const name of picked) {
-                const hit = candidates.find(candidate => candidate.name === name && !used.has(candidate.index));
+            for (const pickedCard of picked) {
+                const hit = candidates.find(candidate =>
+                    !used.has(candidate.index) &&
+                    (pickedCard && typeof pickedCard === "object" && pickedCard.uid !== undefined
+                        ? candidate.uid === pickedCard.uid
+                        : candidate.name === (typeof pickedCard === "string" ? pickedCard : pickedCard?.name))
+                );
                 if (!hit) continue;
                 used.add(hit.index);
                 await action.call(context, container, hit.index);
@@ -640,21 +668,26 @@
             if (choice === "no" && typeof no === "function") return no();
         }
 
-        async startTurn(player) {
+        async startTurn(player, runId = this.game && this.game.runId) {
             if (role() !== "host") return;
-            // Publish the board before waiting so the guest sees its hand and
-            // the current row totals while deciding on a move. This one is
-            // immediate: the guest cannot send an intent for a board it has
-            // not seen yet.
-            pushSnapshotImmediate();
-            const intent = await this.waitForIntent();
-            if (!intent) return;
-            try {
-                await this.applyIntent(player, intent);
-            } finally {
-                // Coalesced: the next startTurn's immediate flush will pick
-                // this up too if it happens within the same 50 ms window.
-                pushSnapshot();
+            // Keep the host authoritative. Invalid or stale actions are rejected
+            // locally and the guest receives a fresh snapshot so the same turn
+            // can be retried without accidentally passing the round.
+            while (this.game && this.game.isCurrentRun(runId) && this.game.currPlayer === player) {
+                pushSnapshotImmediate();
+                const intent = await this.waitForIntent();
+                if (!intent) return;
+                try {
+                    await this.applyIntent(player, intent);
+                    pushSnapshot();
+                    return;
+                } catch (error) {
+                    if (online()) online().reportError(new Error(
+                        "The opponent's move was not accepted. The board has been resynchronized; ask them to try again. " +
+                        (error && error.message ? error.message : "")
+                    ));
+                    pushSnapshotImmediate();
+                }
             }
         }
 
@@ -692,7 +725,9 @@
                     await player.activateLeader(this.game.runId);
                     break;
                 case "play": {
-                    const card = player.hand.cards.find(item => item.name === intent.cardName);
+                    const card = player.hand.cards.find(item =>
+                        intent.cardUid !== undefined ? item.uid === intent.cardUid : item.name === intent.cardName
+                    );
                     if (!card) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
                     if (card.abilities && card.abilities.includes("scorch")) {
                         await player.playScorch(card);

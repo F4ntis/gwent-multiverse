@@ -850,6 +850,48 @@
         "The bonus counts once this row has exactly 5 friendly cards.":
             "Bonus liczy się, gdy w tym rzędzie jest dokładnie 5 twoich kart.",
         // ---- Online lobby -------------------------------------------------
+        "Play online with a friend": "Zagraj online ze znajomym",
+        "Online 1 vs 1": "Online 1 na 1",
+        "Challenge a friend over the internet": "Rzuć wyzwanie znajomemu przez internet",
+        "Create a room": "Utwórz pokój",
+        "Host a private match and invite a friend.": "Utwórz prywatny pokój i zaproś znajomego.",
+        "Join a room": "Dołącz do pokoju",
+        "Enter the code shared by your friend.": "Wpisz kod otrzymany od znajomego.",
+        "Your room": "Twój pokój",
+        "Your room details will appear here after you create or join a room.":
+            "Szczegóły pokoju pojawią się tutaj po utworzeniu pokoju lub dołączeniu do niego.",
+        "Reconnect to room": "Połącz ponownie z pokojem",
+        "Create a private room or join a friend with a six-character code.":
+            "Utwórz prywatny pokój lub dołącz do znajomego za pomocą kodu składającego się z sześciu znaków.",
+        "Waiting for a player to join or reconnect…": "Oczekiwanie na dołączenie lub ponowne połączenie gracza…",
+        "Connection lost. Reconnect to return to the same room.":
+            "Połączenie zostało utracone. Połącz się ponownie, aby wrócić do tego samego pokoju.",
+        "Opponent disconnected. The room remains open for them to rejoin.":
+            "Przeciwnik rozłączył się. Pokój pozostaje otwarty, aby mógł ponownie dołączyć.",
+        "The other player left. Your room is still open.":
+            "Drugi gracz opuścił pokój. Twój pokój pozostaje otwarty.",
+        "The host closed the room. You can join again with a new invite.":
+            "Gospodarz zamknął pokój. Możesz dołączyć ponownie za pomocą nowego zaproszenia.",
+        "Reconnecting to your room…": "Ponowne łączenie z pokojem…",
+        "Could not reconnect. Check your connection and try again.":
+            "Nie udało się połączyć ponownie. Sprawdź połączenie i spróbuj jeszcze raz.",
+        "Could not restore the room connection. Close the room and join again.":
+            "Nie udało się przywrócić połączenia z pokojem. Zamknij pokój i dołącz ponownie.",
+        "This room no longer has a valid code. Join again with your friend's code.":
+            "Ten pokój nie ma już prawidłowego kodu. Dołącz ponownie, używając kodu od znajomego.",
+        "The opponent's move was not accepted. The board has been resynchronized; ask them to try again.":
+            "Ruch przeciwnika nie został zaakceptowany. Plansza została ponownie zsynchronizowana. Poproś o ponowną próbę.",
+        "The room handshake was not completed. Both players should refresh the game and reconnect.":
+            "Nie udało się zakończyć uzgadniania pokoju. Obaj gracze powinni odświeżyć grę i połączyć się ponownie.",
+        "Connection handshake timed out. Check your internet and try reconnecting.":
+            "Przekroczono czas łączenia. Sprawdź internet i spróbuj ponownie.",
+        "The two players are using different game versions. Reload the page on both devices, then reconnect.":
+            "Obaj gracze używają różnych wersji gry. Odśwież stronę na obu urządzeniach i połącz się ponownie.",
+        "There is no active online room.": "Brak aktywnego pokoju online.",
+        "The selected deck is incomplete.": "Wybrana talia jest niekompletna.",
+        "The connection is unavailable. Reconnect before saving your deck.":
+            "Połączenie jest niedostępne. Połącz się ponownie przed zapisaniem talii.",
+        "The other player left the room.": "Drugi gracz opuścił pokój.",
         "Play with a friend · Online 1 vs 1":
             "Zagraj ze znajomym · Online 1 na 1",
         "Online 1 vs 1": "Online 1 na 1",

@@ -12,7 +12,7 @@
     const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const CODE_LENGTH = 6;
     const PEER_PREFIX = "gwentmultiverse-";
-    const PROTOCOL_VERSION = 1;
+    const PROTOCOL_VERSION = 2;
 
     const state = {
         peer: null,
@@ -23,7 +23,9 @@
         hostSelection: null,
         guestSelection: null,
         showJoin: false,
-        pendingHostStart: false
+        pendingHostStart: false,
+        connectTimer: null,
+        protocolMismatch: false
     };
 
     function $(id) { return document.getElementById(id); }
@@ -46,7 +48,10 @@
         if (!raw) return "";
         let value = String(raw).trim();
         const hashMatch = value.match(/[#?&]room=([^&]+)/i);
-        if (hashMatch) value = decodeURIComponent(hashMatch[1]);
+        if (hashMatch) {
+            try { value = decodeURIComponent(hashMatch[1]); }
+            catch (error) { return ""; }
+        }
         value = value.replace(/^.*\//, "").replace(/[^a-z0-9]/gi, "").toUpperCase();
         if (value.startsWith("GWENTMULTIVERSE")) value = value.slice("GWENTMULTIVERSE".length);
         return value.slice(0, CODE_LENGTH);
@@ -108,6 +113,13 @@
         };
     }
 
+    function clearConnectTimer() {
+        if (state.connectTimer) {
+            clearTimeout(state.connectTimer);
+            state.connectTimer = null;
+        }
+    }
+
     function send(message) {
         if (!state.conn || !state.conn.open) return false;
         try {
@@ -129,15 +141,23 @@
 
     function handleMessage(message) {
         if (!message) return;
+        if (message.v !== PROTOCOL_VERSION) {
+            state.protocolMismatch = true;
+            feedback("The two players are using different game versions. Reload the page on both devices, then reconnect.", "error");
+            if (state.conn) {
+                try { state.conn.close(); } catch (error) { /* ignore */ }
+            }
+            return;
+        }
         if ((message.t === "snapshot" || message.t === "intent" || message.t === "redraw_start" ||
              message.t === "carousel_request" || message.t === "popup_request" || message.t === "row_request" ||
              message.t === "notify") &&
             window.GwentOnlineMatch && window.GwentOnlineMatch.handleMessage(message))
             return;
-        if (message.v !== PROTOCOL_VERSION) return;
         switch (message.t) {
             case "welcome":
                 if (state.role !== "guest") return;
+                clearConnectTimer();
                 state.room.hostUserId = message.hostUserId;
                 state.room.host_user_id = message.hostUserId;
                 state.room.guestUserId = message.guestUserId;
@@ -146,9 +166,13 @@
                 state.room.code = message.code;
                 setStatus("paired");
                 feedback("Connected to the host.", "success");
+                // The host can assign a fresh seat ID after reconnecting.
+                // Re-publish a saved deck under that authoritative ID.
+                broadcastSelections();
                 break;
             case "selection":
-                if (!message.userId) return;
+                if (!state.room || !message.userId ||
+                    (message.userId !== state.room.hostUserId && message.userId !== state.room.guestUserId)) return;
                 state.selections.set(message.userId, message.selection || null);
                 if (message.userId === state.room.hostUserId) state.hostSelection = message.selection || null;
                 if (message.userId === state.room.guestUserId) state.guestSelection = message.selection || null;
@@ -174,8 +198,18 @@
                 }
                 break;
             case "bye":
-                feedback("The other player left the room.", "error");
-                if (!abandonOnlineMatch()) disconnect(false);
+                if (abandonOnlineMatch()) break;
+                if (state.role === "host") {
+                    // Keep the host Peer and room alive so the guest can reconnect
+                    // with the same code after leaving the lobby.
+                    if (state.conn) {
+                        try { state.conn.close(); } catch (error) { /* ignore */ }
+                    }
+                    feedback("The other player left. Your room is still open.", "info");
+                } else {
+                    disconnect(false);
+                    feedback("The host closed the room. You can join again with a new invite.", "error");
+                }
                 break;
             default:
                 break;
@@ -183,9 +217,32 @@
     }
 
     function attachConnection(conn) {
+        clearConnectTimer();
         state.conn = conn;
+        state.protocolMismatch = false;
+        state.connectTimer = setTimeout(() => {
+            if (state.conn !== conn) return;
+            const channelOpened = Boolean(conn.open);
+            clearConnectTimer();
+            state.conn = null;
+            try { conn.close(); } catch (error) { /* ignore */ }
+            if (state.room) setStatus("waiting");
+            feedback(
+                channelOpened
+                    ? "The room handshake was not completed. Both players should refresh the game and reconnect."
+                    : "Connection handshake timed out. Check your internet and try reconnecting.",
+                "error"
+            );
+            hideConnectionProgress();
+            render();
+        }, 25000);
+
         conn.on("open", () => {
-            if (!state.room) return;
+            if (state.role === "host") clearConnectTimer();
+            if (state.conn !== conn || !state.room) {
+                try { conn.close(); } catch (error) { /* ignore */ }
+                return;
+            }
             setStatus("paired");
             feedback("Connected. Choose your deck to get ready.", "success");
             if (state.role === "host") {
@@ -198,32 +255,54 @@
                 broadcastSelections();
             } else {
                 send({ t: "hello", userId: state.room.userId });
-                broadcastSelections();
             }
-            // Connection fully established
             showConnectionProgress(4);
             setTimeout(hideConnectionProgress, 1200);
-            // Animate connection success
             const panel = $("online-panel");
             if (panel) {
                 panel.classList.add("connected");
                 setTimeout(() => panel.classList.remove("connected"), 800);
             }
+            render();
         });
         conn.on("data", handleMessage);
         conn.on("close", () => {
-            if (!state.conn) return;
+            clearConnectTimer();
+            if (state.conn !== conn) return;
             state.conn = null;
-            if (abandonOnlineMatch()) return;
-            feedback("The connection was closed.", "error");
-            setStatus("waiting");
+            state.pendingHostStart = false;
+            const wasHost = state.role === "host";
+            const protocolMismatch = state.protocolMismatch;
+            state.protocolMismatch = false;
+            if (wasHost && state.room) {
+                const departedId = state.room.guestUserId;
+                if (departedId) state.selections.delete(departedId);
+                state.guestSelection = null;
+                state.room.guestUserId = null;
+                state.room.guest_user_id = null;
+            }
+            if (state.room) setStatus("waiting");
             const panel = $("online-panel");
-            if (panel) panel.classList.remove("connected");
+            if (panel) panel.classList.remove("connected", "starting-match");
             hideConnectionProgress();
+            feedback(
+                protocolMismatch
+                    ? "The two players are using different game versions. Refresh both devices, then reconnect."
+                    : wasHost
+                        ? "Opponent disconnected. The room remains open for them to rejoin."
+                        : "Connection lost. Reconnect to return to the same room.",
+                "error"
+            );
+            render();
+            if (abandonOnlineMatch()) return;
         });
-        conn.on("error", error => reportError(error));
+        conn.on("error", error => {
+            reportError(error);
+            if (!conn.open) {
+                try { conn.close(); } catch (closeError) { /* ignore */ }
+            }
+        });
     }
-
     function makePeer(id) {
         if (typeof window.Peer !== "function") {
             feedback("The PeerJS library did not load. Check your connection and reload.", "error");
@@ -273,10 +352,17 @@
             render();
         });
         peer.on("connection", conn => {
-            if (state.conn) {
+            if (state.conn && state.conn.open) {
                 try { conn.close(); } catch (error) { /* ignore */ }
                 return;
             }
+            if (state.conn) {
+                try { state.conn.close(); } catch (error) { /* ignore */ }
+                state.conn = null;
+            }
+            if (state.room.guestUserId) state.selections.delete(state.room.guestUserId);
+            state.guestSelection = null;
+            state.pendingHostStart = false;
             state.room.guestUserId = "guest-" + Math.random().toString(36).slice(2, 10);
             state.room.guest_user_id = state.room.guestUserId;
             showConnectionProgress(3);
@@ -326,6 +412,51 @@
             attachConnection(conn);
         });
         peer.on("error", handlePeerError);
+        peer.on("disconnected", () => {
+            if (state.peer === peer && !peer.destroyed) {
+                try { peer.reconnect(); } catch (error) { reportError(error); }
+            }
+        });
+    }
+
+    function reconnectGuest() {
+        if (!state.room || state.role !== "guest" || !state.peer || state.conn) return;
+        const peer = state.peer;
+        const code = state.room.code;
+        if (!code) {
+            feedback("This room no longer has a valid code. Join again with your friend's code.", "error");
+            return;
+        }
+        state.room.status = "connecting";
+        render();
+        showConnectionProgress(2);
+        feedback("Reconnecting to your room…", "info");
+        if (peer.disconnected || !peer.open) {
+            clearConnectTimer();
+            state.connectTimer = setTimeout(() => {
+                if (state.peer !== peer || state.conn) return;
+                clearConnectTimer();
+                if (state.room) setStatus("waiting");
+                feedback("Could not reconnect to the room. Check your internet and try again.", "error");
+                hideConnectionProgress();
+                render();
+            }, 25000);
+            try { peer.reconnect(); }
+            catch (error) {
+                clearConnectTimer();
+                if (state.room) setStatus("waiting");
+                feedback("Could not restore the room connection. Close the room and join again.", "error");
+                hideConnectionProgress();
+                render();
+            }
+            return;
+        }
+        try {
+            attachConnection(peer.connect(PEER_PREFIX + code, { reliable: true }));
+        } catch (error) {
+            feedback("Could not reconnect. Check your connection and try again.", "error");
+            hideConnectionProgress();
+        }
     }
 
     function handlePeerError(error) {
@@ -340,9 +471,14 @@
             disconnect(false);
             return;
         }
+        const message = (error && error.message) || "The connection failed.";
         reportError(error);
-        feedback((error && error.message) || "The connection failed.", "error");
-        hideConnectionProgress();
+        if (state.conn && state.conn.open) {
+            feedback("Connection warning: " + message, "error");
+            return;
+        }
+        disconnect(false);
+        feedback(message + " You can try again.", "error");
     }
 
     // If the peer disappears while a match is running, the local player must
@@ -357,15 +493,21 @@
     }
 
     function disconnect(closeScreen) {
-        if (state.conn) {
-            try { send({ t: "bye" }); } catch (error) { /* ignore */ }
-            try { state.conn.close(); } catch (error) { /* ignore */ }
-        }
-        if (state.peer) {
-            try { state.peer.destroy(); } catch (error) { /* ignore */ }
+        clearConnectTimer();
+        const conn = state.conn;
+        const peer = state.peer;
+        if (conn) {
+            try { conn.send(Object.assign({ v: PROTOCOL_VERSION }, { t: "bye" })); } catch (error) { /* ignore */ }
         }
         state.conn = null;
         state.peer = null;
+        state.protocolMismatch = false;
+        if (conn) {
+            try { conn.close(); } catch (error) { /* ignore */ }
+        }
+        if (peer) {
+            try { peer.destroy(); } catch (error) { /* ignore */ }
+        }
         state.role = null;
         state.room = null;
         state.selections.clear();
@@ -465,6 +607,11 @@
         screen.dataset.mode = room ? room.mode : "classic";
         screen.dataset.visibility = room ? room.visibility : "private";
 
+        const lobby = $("online-lobby");
+        if (lobby) lobby.dataset.state = room ? room.status : "idle";
+        const emptyRoom = $("online-room-empty");
+        if (emptyRoom) emptyRoom.hidden = Boolean(room);
+
         const code = room && room.code ? room.code : "";
         const codeEl = $("online-room-code");
         if (codeEl) codeEl.textContent = code ? code.slice(0, 3) + "-" + code.slice(3) : "—";
@@ -487,7 +634,9 @@
             const labels = {
                 idle: "Not connected",
                 connecting: "Connecting…",
-                waiting: "Waiting for the other player…",
+                waiting: state.role === "guest"
+                    ? "Connection lost. Reconnect to return to this room."
+                    : "Waiting for a player to join or reconnect…",
                 paired: "Both players connected",
                 closed: "Connection closed"
             };
@@ -509,6 +658,13 @@
                     (state.pendingHostStart ? "Starting match…" : (selection ? "Deck ready" : "Choosing deck")) + "</span></strong></div>");
             });
             list.innerHTML = rows.join("") || '<p class="online-empty">No players yet.</p>';
+        }
+
+        const retry = $("online-retry");
+        if (retry) {
+            retry.classList.toggle("hide", !(room && state.role === "guest" &&
+                room.status === "waiting" && state.peer && !state.conn));
+            retry.disabled = Boolean(state.connectTimer);
         }
 
         const choose = $("online-choose-deck");
@@ -591,11 +747,14 @@
             return matchSync;
         },
         saveDeckSelection(selection) {
-            if (!state.room) return Promise.resolve();
+            if (!state.room) return Promise.reject(new Error("There is no active online room."));
+            if (!selection || !selection.faction || !Array.isArray(selection.cards))
+                return Promise.reject(new Error("The selected deck is incomplete."));
+            if (!send({ t: "selection", userId: state.room.userId, selection: selection }))
+                return Promise.reject(new Error("The connection is unavailable. Reconnect before saving your deck."));
             state.selections.set(state.room.userId, selection);
             if (state.room.userId === state.room.hostUserId) state.hostSelection = selection;
             else state.guestSelection = selection;
-            send({ t: "selection", userId: state.room.userId, selection: selection });
             render();
             return Promise.resolve();
         },
@@ -662,6 +821,10 @@
             $("online-code")?.focus();
         });
         $("online-join-submit")?.addEventListener("click", () => joinRoom($("online-code")?.value));
+        $("online-retry")?.addEventListener("click", reconnectGuest);
+        $("online-code")?.addEventListener("input", event => {
+            event.target.value = normalizeCode(event.target.value);
+        });
         $("online-code")?.addEventListener("keydown", event => {
             if (event.key === "Enter") joinRoom(event.target.value);
         });
@@ -689,7 +852,7 @@
         const inviteMatch = (window.location.hash + "&" + window.location.search).match(/[?#&]room=([^&]+)/i);
         render();
         if (inviteMatch) {
-            const inviteCode = normalizeCode(decodeURIComponent(inviteMatch[1]));
+            const inviteCode = normalizeCode(inviteMatch[1]);
             if (inviteCode.length === CODE_LENGTH) {
                 showOnlineScreen("classic", "private");
                 state.showJoin = false;

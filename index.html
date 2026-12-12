@@ -55,7 +55,7 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link rel="icon" type="image/png" href="icona.png">
 	<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
-	<link rel="stylesheet" href="style.css?v=20261212-rule-ui" />
+	<link rel="stylesheet" href="style.css?v=20261213-online-ux" />
 	<link rel="stylesheet" href="css/poker.css?v=20261208t" />
 </head>
 
@@ -308,7 +308,7 @@
 		<header id="online-header">
 			<div>
 				<h1>Online 1 vs 1</h1>
-				<p id="online-route-description">Play a Classic match with a friend.</p>
+				<p id="online-route-description">Create a private room or join a friend with a six-character code.</p>
 			</div>
 			<button id="online-close" type="button" aria-label="Back to menu"></button>
 		</header>
@@ -335,8 +335,16 @@
 			<div class="progress-bar"><div class="progress-fill"></div></div>
 		</div>
 		<div id="online-quick-actions">
-			<button id="online-host" type="button">Create room</button>
-			<button id="online-join" type="button">Join with code</button>
+			<button id="online-host" type="button">
+				<span class="online-action-icon" aria-hidden="true">+</span>
+				<span class="online-action-copy"><strong>Create a room</strong><small>Host a private match and invite a friend.</small></span>
+				<span class="online-action-arrow" aria-hidden="true">›</span>
+			</button>
+			<button id="online-join" type="button">
+				<span class="online-action-icon online-action-icon-join" aria-hidden="true">↗</span>
+				<span class="online-action-copy"><strong>Join a room</strong><small>Enter the code shared by your friend.</small></span>
+				<span class="online-action-arrow" aria-hidden="true">›</span>
+			</button>
 		</div>
 		<div id="online-join-row" class="hide">
 			<label for="online-code">Room code</label>
@@ -344,8 +352,9 @@
 			<button id="online-join-submit" type="button">Connect</button>
 		</div>
 		<div id="online-columns">
-			<div id="online-lobby">
-				<h2>Room</h2>
+			<div id="online-lobby" data-state="idle">
+				<h2>Your room</h2>
+				<p id="online-room-empty">Your room details will appear here after you create or join a room.</p>
 				<p id="online-room-code">&mdash;</p>
 				<label class="online-invite-label" for="online-invite-link">Invite link</label>
 				<input id="online-invite-link" type="text" readonly value="" />
@@ -353,6 +362,7 @@
 					<button id="online-copy-link" type="button" disabled>Copy invite link</button>
 				</div>
 				<p id="online-room-status">Not connected</p>
+				<button id="online-retry" class="hide" type="button">Reconnect to room</button>
 				<div id="online-player-list"></div>
 				<p id="online-deck-selection-status" class="hide"></p>
 				<button id="online-choose-deck" type="button" disabled>Choose deck</button>
@@ -440,9 +450,14 @@
 				</button>
 			</div>
 		</div>
-		<button id="mode-online" class="mode-online-button" type="button">
+		<button id="mode-online" class="mode-online-button" type="button" aria-label="Play online with a friend">
+			<span class="mode-online-mark" aria-hidden="true">01</span>
+			<span class="mode-online-copy">
+				<strong>Online 1 vs 1</strong>
+				<small>Challenge a friend over the internet</small>
+			</span>
 			<span class="mode-online-tag">P2P Beta</span>
-			<span>Play with a friend &middot; Online 1 vs 1</span>
+			<span class="mode-online-arrow" aria-hidden="true">›</span>
 		</button>
 	</div>
 </section>
@@ -712,10 +727,10 @@
 	<p>Popular search terms: gwint online, gwent online, gwent multiverse, gwint multiverse, gwint karciana, gwent card game, play gwent online, zagraj w gwinta, darmowy gwint, the witcher 3 gwent, cyberpunk 2077 card game, night city card game, star wars card game, multiverse draft, gwint draft, gwent draft, gwint poker, free card game, gra karciana online.</p>
 </section>
 
-<script src="js/i18n.js?v=20261208t"></script>
+<script src="js/i18n.js?v=20261213-online-ux2"></script>
 <script src="js/vendor/peerjs.min.js?v=20261208t"></script>
-<script src="js/online.js?v=20261208t"></script>
-<script src="js/online-match.js?v=20261212-rule-ui"></script>
+<script src="js/online.js?v=20261213-online-ux"></script>
+<script src="js/online-match.js?v=20261213-online-ux"></script>
 <script src="js/common.js?v=20261208t"></script>
 <script src="js/cards.js?v=20261208t"></script>
 <script src="js/decks.js?v=20261208t"></script>
@@ -735,7 +750,7 @@
 <script src="js/gwent-ai.js?v=20261212-rule-ui"></script>
 <script src="js/gwent-board.js?v=20261212-rule-ui"></script>
 <script src="js/gwent-game.js?v=20261212-rule-ui"></script>
-<script src="js/gwent-ui.js?v=20261212-rule-ui"></script>
+<script src="js/gwent-ui.js?v=20261213-online-ux"></script>
 <script src="js/gwent-deckmaker.js?v=20261212-rule-ui"></script>
 <script src="js/gwent-systems.js?v=20261211-perf"></script>
 <script src="js/gwent-draft.js?v=20261212-rule-ui"></script>

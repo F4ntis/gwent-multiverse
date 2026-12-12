@@ -357,7 +357,7 @@ class UI {
 			window.GwentOnline.isGuestInput()) {
 			const rowName = row === weather ? "weather" : (row?.type || row?.elem?.dataset?.row);
 			window.GwentOnline.sendIntent(Object.assign(
-				{ kind: "play", cardName: card.name },
+				{ kind: "play", cardName: card.name, cardUid: card.uid },
 				rowName ? { row: rowName } : {}
 			));
 			return;
