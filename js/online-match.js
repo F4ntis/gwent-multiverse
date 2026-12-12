@@ -232,25 +232,34 @@
     function guestCarousel(message) {
         if (typeof Carousel === "undefined") return;
         const container = resolveGuestContainer(message.container);
-        const names = (message.cards || []).map(name => name.replace(/ \(copy \d+\)$/, ""));
+        const entries = (message.cards || []).map(entry => {
+            if (typeof entry === "string") return { name: entry.replace(/ \(copy \d+\)$/, "") };
+            return entry && typeof entry === "object"
+                ? { name: String(entry.name || "").replace(/ \(copy \d+\)$/, ""), uid: entry.uid }
+                : { name: "" };
+        }).filter(entry => entry.name);
         const cards = [];
         if (container) {
+            const byUid = new Map();
             const buckets = new Map();
             container.cards.forEach(card => {
+                if (card.uid !== undefined) byUid.set(card.uid, card);
                 if (!buckets.has(card.name)) buckets.set(card.name, []);
                 buckets.get(card.name).push(card);
             });
-            names.forEach(name => {
-                const list = buckets.get(name);
-                if (list && list.length) cards.push(list.shift());
+            entries.forEach(entry => {
+                let card = entry.uid !== undefined ? byUid.get(entry.uid) : null;
+                if (!card) {
+                    const list = buckets.get(entry.name);
+                    if (list && list.length) card = list.shift();
+                }
+                if (card) cards.push(card);
             });
         } else {
-            // Ad-hoc containers (e.g. "look at 3 random cards") have no local
-            // counterpart. Rebuild display-only Card objects from the artwork
-            // dictionary so the guest still sees the choice.
-            names.forEach(name => {
-                const data = card_dict.find(card => card.name === name && card.row !== "leader") ||
-                    card_dict.find(card => card.name === name);
+            // Ad-hoc containers have no local counterpart; rebuild display-only cards.
+            entries.forEach(entry => {
+                const data = card_dict.find(card => card.name === entry.name && card.row !== "leader") ||
+                    card_dict.find(card => card.name === entry.name);
                 if (data) cards.push(new Card(data, player_me));
             });
         }
@@ -263,7 +272,7 @@
         const fake = { cards: cards };
         const carousel = new Carousel(fake, count, (target, index) => {
             const card = target.cards[index];
-            if (card) picks.push(card.name);
+            if (card) picks.push(card.uid !== undefined ? { name: card.name, uid: card.uid } : card.name);
         }, null, false, false, "Choose a card");
         carousel.start();
         const timer = setInterval(() => {
@@ -583,7 +592,7 @@
             const candidates = [];
             (container.cards || []).forEach((card, index) => {
                 if (predicate && !predicate(card)) return;
-                candidates.push({ name: card.name, index: index });
+                candidates.push({ name: card.name, uid: card.uid, index: index });
             });
             if (!candidates.length) return;
             const wanted = Math.max(1, Math.min(count || 1, candidates.length));
@@ -593,7 +602,7 @@
                 ids: this.actionCounter,
                 count: wanted,
                 container: this.describeContainer(container),
-                cards: candidates.map(candidate => candidate.name)
+                cards: candidates.map(candidate => ({ name: candidate.name, uid: candidate.uid }))
             });
             const picks = await this.waitForChoice();
             const picked = Array.isArray(picks) ? picks.slice(0, wanted) : [];
@@ -602,8 +611,13 @@
             // `this`; there is no carousel on the host for remote choices, so
             // provide a harmless stand-in.
             const context = { cancel() {}, exit() {}, container: container };
-            for (const name of picked) {
-                const hit = candidates.find(candidate => candidate.name === name && !used.has(candidate.index));
+            for (const pickedCard of picked) {
+                const hit = candidates.find(candidate =>
+                    !used.has(candidate.index) &&
+                    (pickedCard && typeof pickedCard === "object" && pickedCard.uid !== undefined
+                        ? candidate.uid === pickedCard.uid
+                        : candidate.name === (typeof pickedCard === "string" ? pickedCard : pickedCard?.name))
+                );
                 if (!hit) continue;
                 used.add(hit.index);
                 await action.call(context, container, hit.index);
@@ -692,7 +706,9 @@
                     await player.activateLeader(this.game.runId);
                     break;
                 case "play": {
-                    const card = player.hand.cards.find(item => item.name === intent.cardName);
+                    const card = player.hand.cards.find(item =>
+                        intent.cardUid !== undefined ? item.uid === intent.cardUid : item.name === intent.cardName
+                    );
                     if (!card) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
                     if (card.abilities && card.abilities.includes("scorch")) {
                         await player.playScorch(card);
