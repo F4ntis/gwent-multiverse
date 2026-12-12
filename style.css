@@ -7935,3 +7935,30 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
 	#online-quick-actions button:hover,
 	#online-panel button:hover { transform: none; }
 }
+
+/* The opponent-deck "Random" picker was removed from the deck builders. */
+#opponent-preview { display: none !important; }
+
+/* Polish turn / round banners (they are CSS generated content) */
+html[lang="pl"] #notif-me-first::after { content: "Zaczynasz pierwszy"; }
+html[lang="pl"] #notif-op-first::after { content: "Przeciwnik zaczyna pierwszy"; }
+html[lang="pl"] #notif-me-coin::after { content: "Zaczynasz pierwszy"; }
+html[lang="pl"] #notif-op-coin::after { content: "Przeciwnik zaczyna pierwszy"; }
+html[lang="pl"] #notif-round-start::after { content: "Początek rundy"; }
+html[lang="pl"] #notif-me-pass::after { content: "Pasujesz w tej rundzie"; }
+html[lang="pl"] #notif-op-pass::after { content: "Przeciwnik spasował"; }
+html[lang="pl"] #notif-win-round::after { content: "Wygrywasz rundę!"; }
+html[lang="pl"] #notif-lose-round::after { content: "Przeciwnik wygrywa rundę"; }
+html[lang="pl"] #notif-draw-round::after { content: "Runda zakończyła się remisem"; }
+html[lang="pl"] #notif-me-turn::after { content: "Twoja tura!"; }
+html[lang="pl"] #notif-op-turn::after { content: "Tura przeciwnika"; }
+html[lang="pl"] #notif-north::after { content: "Zdolność frakcji Królestw Północy - dobierasz dodatkową kartę."; }
+html[lang="pl"] #notif-monsters::after { content: "Zdolność frakcji Potworów - jedna losowa jednostka Potworów zostaje na planszy"; }
+html[lang="pl"] #notif-scoiatael::after { content: "Przeciwnik użył zdolności Scoia'tael i zaczyna pierwszy."; }
+html[lang="pl"] #notif-skellige-op::after { content: "Zdolność Skellige przeciwnika aktywowana!"; }
+html[lang="pl"] #notif-skellige-me::after { content: "Zdolność Skellige aktywowana!"; }
+
+/* Polish end-screen banners (text is baked into the artwork) */
+html[lang="pl"] .end-draw { background-image: url('img/icons/end_draw_pl.png'); }
+html[lang="pl"] .end-win  { background-image: url('img/icons/end_win_pl.png'); }
+html[lang="pl"] .end-lose { background-image: url('img/icons/end_lose_pl.png'); }
