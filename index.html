@@ -55,8 +55,8 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link rel="icon" type="image/png" href="icona.png">
 	<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Cinzel:wght@600;700;800&display=swap" rel="stylesheet" />
-	<link rel="stylesheet" href="style.css?v=20261213-online-ux3" />
-	<link rel="stylesheet" href="css/poker.css?v=20261208t" />
+	<link rel="stylesheet" href="style.css?v=20261213-swap5" />
+	<link rel="stylesheet" href="css/poker.css?v=20261213-swap5" />
 </head>
 
 <body class="menu-open start-open">
@@ -131,6 +131,10 @@
 	</section>
 	
 	<section id="panel-mid" class="panel">
+		<div id="turn-status" class="turn-status hide" aria-live="polite" aria-atomic="true">
+			<div id="turn-round">ROUND 1</div>
+			<div id="turn-current-player">WAITING</div>
+		</div>
 		<section id="field-op" class="field">
 			<div class="field-row" data-row="siege">
 				<div class="row-score center">12</div>
@@ -193,11 +197,6 @@
 
 	<div id="hand-op"></div>
 	
-	<div id="turn-status" class="turn-status hide" aria-live="polite" aria-atomic="true">
-		<div id="turn-round">ROUND 1</div>
-		<div id="turn-current-player">WAITING</div>
-	</div>
-	
 	<section class="card-preview hide">
 		<div class="card-lg"></div>
 		<div class="card-description">
@@ -254,9 +253,9 @@
 			</tbody>
 		</table>
 		<p class="hide">The battle cannot end in a draw. You can play a rematch using the same decks or surrender.</p>
-		<button type="button">Customize</button>
-		<button type="button">Rematch</button>
-		<button type="button">New Game</button>
+		<button id="end-new-game" type="button">New Game</button>
+		<button id="end-customize" type="button">Customize</button>
+		<button id="end-rematch" type="button">Rematch</button>
 	</section>
 	
 </main>
@@ -451,12 +450,10 @@
 			</div>
 		</div>
 		<button id="mode-online" class="mode-online-button" type="button" aria-label="Play online with a friend">
-			<span class="mode-online-mark" aria-hidden="true">01</span>
 			<span class="mode-online-copy">
 				<strong>Online 1 vs 1</strong>
-				<small>Challenge a friend over the internet</small>
+				<small>Challenge a friend</small>
 			</span>
-			<span class="mode-online-tag">P2P Beta</span>
 			<span class="mode-online-arrow" aria-hidden="true">›</span>
 		</button>
 	</div>
@@ -727,36 +724,36 @@
 	<p>Popular search terms: gwint online, gwent online, gwent multiverse, gwint multiverse, gwint karciana, gwent card game, play gwent online, zagraj w gwinta, darmowy gwint, the witcher 3 gwent, cyberpunk 2077 card game, night city card game, star wars card game, multiverse draft, gwint draft, gwent draft, gwint poker, free card game, gra karciana online.</p>
 </section>
 
-<script src="js/i18n.js?v=20261213-online-ux3"></script>
-<script src="js/vendor/peerjs.min.js?v=20261208t"></script>
-<script src="js/online.js?v=20261213-online-ux"></script>
-<script src="js/online-match.js?v=20261213-online-ux"></script>
-<script src="js/common.js?v=20261208t"></script>
-<script src="js/cards.js?v=20261208t"></script>
-<script src="js/decks.js?v=20261208t"></script>
-<script src="js/abilities.js?v=20261212-rule-ui"></script>
-<script src="js/factions.js?v=20261208t"></script>
-<script src="js/cyberpunk.js?v=20261212-rule-ui"></script>
-<script src="js/nightcity_rules.js?v=20261212-rule-ui"></script>
-<script src="js/nightcity_data.js?v=20261208t"></script>
-<script src="js/nightcity.js?v=20261212-rule-ui"></script>
-<script src="js/starwars_data.js?v=20261208t"></script>
-<script src="js/starwars.js?v=20261208t"></script>
-<script src="js/draft_pools.js?v=20261208t"></script>
-<script src="js/poker_config.js?v=20261208t"></script>
-<script src="js/poker_rules.js?v=20261208t"></script>
-<script src="js/poker_ai.js?v=20261208t"></script>
-<script src="js/poker_ui.js?v=20261208t"></script>
-<script src="js/gwent-ai.js?v=20261212-rule-ui"></script>
-<script src="js/gwent-board.js?v=20261213-preview"></script>
-<script src="js/gwent-game.js?v=20261212-rule-ui"></script>
-<script src="js/gwent-ui.js?v=20261213-online-ux"></script>
-<script src="js/gwent-deckmaker.js?v=20261212-rule-ui"></script>
-<script src="js/gwent-systems.js?v=20261211-perf"></script>
-<script src="js/gwent-draft.js?v=20261212-rule-ui"></script>
-<script src="js/gwent-boot.js?v=20261212-rule-ui"></script>
-<script src="js/gwent-screens.js?v=20261211-perf"></script>
-<script src="js/poker_controller.js?v=20261208t"></script>
+<script src="js/i18n.js?v=20261213-swap5"></script>
+<script src="js/vendor/peerjs.min.js?v=20261213-swap5"></script>
+<script src="js/online.js?v=20261213-swap5"></script>
+<script src="js/online-match.js?v=20261213-swap5"></script>
+<script src="js/common.js?v=20261213-swap5"></script>
+<script src="js/cards.js?v=20261213-swap5"></script>
+<script src="js/decks.js?v=20261213-swap5"></script>
+<script src="js/abilities.js?v=20261213-swap5"></script>
+<script src="js/factions.js?v=20261213-swap5"></script>
+<script src="js/cyberpunk.js?v=20261213-swap5"></script>
+<script src="js/nightcity_rules.js?v=20261213-swap5"></script>
+<script src="js/nightcity_data.js?v=20261213-swap5"></script>
+<script src="js/nightcity.js?v=20261213-swap5"></script>
+<script src="js/starwars_data.js?v=20261213-swap5"></script>
+<script src="js/starwars.js?v=20261213-swap5"></script>
+<script src="js/draft_pools.js?v=20261213-swap5"></script>
+<script src="js/poker_config.js?v=20261213-swap5"></script>
+<script src="js/poker_rules.js?v=20261213-swap5"></script>
+<script src="js/poker_ai.js?v=20261213-swap5"></script>
+<script src="js/poker_ui.js?v=20261213-swap5"></script>
+<script src="js/gwent-ai.js?v=20261213-swap5"></script>
+<script src="js/gwent-board.js?v=20261213-swap5"></script>
+<script src="js/gwent-game.js?v=20261213-swap5"></script>
+<script src="js/gwent-ui.js?v=20261213-swap5"></script>
+<script src="js/gwent-deckmaker.js?v=20261213-swap5"></script>
+<script src="js/gwent-systems.js?v=20261213-swap5"></script>
+<script src="js/gwent-draft.js?v=20261213-swap5"></script>
+<script src="js/gwent-boot.js?v=20261213-swap5"></script>
+<script src="js/gwent-screens.js?v=20261213-swap5"></script>
+<script src="js/poker_controller.js?v=20261213-swap5"></script>
 
 <script>
 // Poker mode menu wiring.
