@@ -209,7 +209,6 @@ class DeckMaker {
 				x.elem.classList.add("hide");
 		}
 		let total = 0, units = 0, special = 0, strength = 0, hero = 0, spies = 0, superUnits = 0;
-		const neutralTypes = new Set();
 		for (let x of this.deck) {
 			let card_data = card_dict[x.index];
 			if (x.count)
@@ -221,8 +220,6 @@ class DeckMaker {
 				special += x.count;
 				continue;
 			}
-			if (card_data.deck === "neutral" && factions[this.faction]?.group === "starwars" && x.count)
-				neutralTypes.add(card_data.name);
 			units += x.count;
 			strength += card_data.strength * x.count;
 			if (card_data.ability.split(" ").includes("hero"))
@@ -233,7 +230,7 @@ class DeckMaker {
 				superUnits += x.count;
 		}
 		this.stats = {total: total, units: units, special: special, strength: strength,
-			hero: hero, spies: spies, superUnits: superUnits, neutralTypes: neutralTypes.size};
+			hero: hero, spies: spies, superUnits: superUnits};
 		this.updateFauxCard(this.bank_elem);
 		this.updateFauxCard(this.deck_elem);
 		this.updateStats();
