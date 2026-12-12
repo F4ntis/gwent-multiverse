@@ -284,7 +284,6 @@ class UI {
 		}
 
 		const isDecoy = pCard.isDecoy();
-		const isTakeControl = pCard.isDecoySwap && pCard.isDecoySwap() && !isDecoy;
 		if (!pCard.isDecoySwap || !pCard.isDecoySwap())
 			return;
 
