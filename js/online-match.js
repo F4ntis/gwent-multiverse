@@ -729,17 +729,14 @@
                         intent.cardUid !== undefined ? item.uid === intent.cardUid : item.name === intent.cardName
                     );
                     if (!card) throw new Error("The remote card is not in the hand: " + intent.cardName + ".");
-                    if (card.faction === "special" && card.abilities && card.abilities.includes("scorch")) {
+                    const abil = card.abilities || [];
+                    if (card.faction === "special" && abil.includes("scorch")) {
                         await player.playScorch(card);
-                    } else if (card.faction === "special" && card.abilities && card.abilities.includes("cyber_scorch") && typeof cyberScorch === "function") {
+                    } else if (card.faction === "special" && abil.includes("cyber_scorch") && typeof cyberScorch === "function") {
                         await player.playCardAction(card, async () => {
                             await cyberScorch(card);
                             await board.toGrave(card, player.hand);
                         });
-                    } else if (card.abilities && card.abilities.includes("scorch")) {
-                        // Non-special scorch unit (e.g. Clan Dimun Pirate): burn the
-                        // strongest unit(s) on the board, then discard itself.
-                        await player.playScorch(card);
                     } else if (intent.row === "weather") {
                         await player.playCardToRow(card, weather);
                     } else if (intent.row && typeof player.playCardToRow === "function") {

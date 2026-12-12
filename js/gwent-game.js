@@ -11,6 +11,8 @@ class Game {
 		this.customize_elem = document.getElementById("end-customize");
 		this.rematch_elem = document.getElementById("end-rematch");
 		this.newGame_elem = document.getElementById("end-new-game");
+		this.mainMenu_elem = document.getElementById("end-main-menu");
+		this.mainMenu_elem.addEventListener("click", () => this.onlineMatchContext ? this.leaveOnlineMatch() : this.returnToStartMenu(), false);
 		this.customize_elem.addEventListener("click", () => this.returnToCustomization(), false);
 		this.rematch_elem.addEventListener("click", () => this.rematchGame(), false);
 		this.newGame_elem.addEventListener("click", () => this.newOpponentGame(), false);
@@ -589,6 +591,10 @@ class Game {
 			if (this.newGame_elem)
 				this.newGame_elem.textContent = "New Game";
 		}
+		// Customize already leads to the main menu online / in poker, so the
+		// dedicated Main Menu button is only needed in the other modes.
+		if (this.mainMenu_elem)
+			this.mainMenu_elem.classList.toggle("hide", !!(this.onlineMatchContext || (this.pokerMode && !this.isDraftMode)));
 		let rows = endScreen.getElementsByTagName("tr");
 		rows[1].children[0].innerHTML = player_me.name;
 		rows[2].children[0].innerHTML = player_op.name;
