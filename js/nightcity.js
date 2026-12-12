@@ -385,8 +385,8 @@ async function ncFinishSpecial(card, row) {
 	if (!card || !row) return;
 	if (row.cards.includes(card) || row.special === card) await board.toGrave(card, row);
 }
-// Every unit a Scorch-type special can hit: both sides, spies and horn units
-// included, Heroes excluded.
+// Scorchable units from both sides, including Spies and boosted units.
+// Heroes and non-combat replacement tokens are excluded.
 function scorchUnits() {
 	return board.row.flatMap(row => row.cards.filter(card =>
 		card.isUnit() && !card.hero &&
