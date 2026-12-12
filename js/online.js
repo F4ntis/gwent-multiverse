@@ -24,7 +24,8 @@
         guestSelection: null,
         showJoin: false,
         pendingHostStart: false,
-        connectTimer: null
+        connectTimer: null,
+        protocolMismatch: false
     };
 
     function $(id) { return document.getElementById(id); }
@@ -141,6 +142,7 @@
     function handleMessage(message) {
         if (!message) return;
         if (message.v !== PROTOCOL_VERSION) {
+            state.protocolMismatch = true;
             feedback("The two players are using different game versions. Reload the page on both devices, then reconnect.", "error");
             if (state.conn) {
                 try { state.conn.close(); } catch (error) { /* ignore */ }
@@ -155,6 +157,7 @@
         switch (message.t) {
             case "welcome":
                 if (state.role !== "guest") return;
+                clearConnectTimer();
                 state.room.hostUserId = message.hostUserId;
                 state.room.host_user_id = message.hostUserId;
                 state.room.guestUserId = message.guestUserId;
@@ -206,19 +209,26 @@
     function attachConnection(conn) {
         clearConnectTimer();
         state.conn = conn;
+        state.protocolMismatch = false;
         state.connectTimer = setTimeout(() => {
-            if (state.conn !== conn || conn.open) return;
+            if (state.conn !== conn) return;
+            const channelOpened = Boolean(conn.open);
             clearConnectTimer();
             state.conn = null;
             try { conn.close(); } catch (error) { /* ignore */ }
             if (state.room) setStatus("waiting");
-            feedback("Connection handshake timed out. Check your internet and try reconnecting.", "error");
+            feedback(
+                channelOpened
+                    ? "The room handshake was not completed. Both players should refresh the game and reconnect."
+                    : "Connection handshake timed out. Check your internet and try reconnecting.",
+                "error"
+            );
             hideConnectionProgress();
             render();
         }, 25000);
 
         conn.on("open", () => {
-            clearConnectTimer();
+            if (state.role === "host") clearConnectTimer();
             if (state.conn !== conn || !state.room) {
                 try { conn.close(); } catch (error) { /* ignore */ }
                 return;
@@ -252,6 +262,8 @@
             state.conn = null;
             state.pendingHostStart = false;
             const wasHost = state.role === "host";
+            const protocolMismatch = state.protocolMismatch;
+            state.protocolMismatch = false;
             if (wasHost && state.room) {
                 const departedId = state.room.guestUserId;
                 if (departedId) state.selections.delete(departedId);
@@ -264,9 +276,11 @@
             if (panel) panel.classList.remove("connected", "starting-match");
             hideConnectionProgress();
             feedback(
-                wasHost
-                    ? "Opponent disconnected. The room remains open for them to rejoin."
-                    : "Connection lost. Reconnect to return to the same room.",
+                protocolMismatch
+                    ? "The two players are using different game versions. Refresh both devices, then reconnect."
+                    : wasHost
+                        ? "Opponent disconnected. The room remains open for them to rejoin."
+                        : "Connection lost. Reconnect to return to the same room.",
                 "error"
             );
             render();
@@ -403,7 +417,7 @@
         render();
         showConnectionProgress(2);
         feedback("Reconnecting to your room…", "info");
-        if (peer.disconnected) {
+        if (peer.disconnected || !peer.open) {
             try { peer.reconnect(); }
             catch (error) {
                 feedback("Could not restore the room connection. Close the room and join again.", "error");
@@ -461,6 +475,7 @@
         }
         state.conn = null;
         state.peer = null;
+        state.protocolMismatch = false;
         if (conn) {
             try { conn.close(); } catch (error) { /* ignore */ }
         }
