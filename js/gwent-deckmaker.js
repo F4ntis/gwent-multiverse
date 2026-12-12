@@ -262,7 +262,7 @@ class DeckMaker {
 	// Updates and displays the statistics describing the cards currently in the deck
 	updateStats(){
 		let stats = document.getElementById("deck-stats");
-		const specialCap = factions[this.faction]?.group === "starwars" ? 11 : 10;
+		const specialCap = 10;
 		stats.children[1].innerHTML = this.stats.total;
 		stats.children[3].innerHTML = this.stats.units +(this.stats.units < 22 ? "/22" : "");
 		stats.children[5].innerHTML = this.stats.special + "/" + specialCap;
@@ -351,13 +351,11 @@ class DeckMaker {
 	// Verifies current deck, creates the players and their decks, then starts a new game
 	startNewGame(){
 		let warning = "";
-		const specialCap = factions[this.faction]?.group === "starwars" ? 11 : 10;
+		const specialCap = 10;
 		if (this.stats.units < 22)
 			warning += "Your deck must have at least 22 unit cards. \n";
 		if (this.stats.special > specialCap)
 			warning += "Your deck must have no more than " + specialCap + " special cards. \n";
-		if (factions[this.faction]?.group === "starwars" && this.stats.neutralTypes > 2)
-			warning += "Star Wars decks may have at most 2 different neutral cards. \n";
 		if (factions[this.faction]?.group === "cyberpunk") {
 			if (this.stats.superUnits > 2)
 				warning += "Cyberpunk decks may have no more than 2 Super-units. \n";
