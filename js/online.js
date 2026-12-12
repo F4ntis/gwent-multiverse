@@ -432,10 +432,22 @@
         showConnectionProgress(2);
         feedback("Reconnecting to your room…", "info");
         if (peer.disconnected || !peer.open) {
+            clearConnectTimer();
+            state.connectTimer = setTimeout(() => {
+                if (state.peer !== peer || state.conn) return;
+                clearConnectTimer();
+                if (state.room) setStatus("waiting");
+                feedback("Could not reconnect to the room. Check your internet and try again.", "error");
+                hideConnectionProgress();
+                render();
+            }, 25000);
             try { peer.reconnect(); }
             catch (error) {
+                clearConnectTimer();
+                if (state.room) setStatus("waiting");
                 feedback("Could not restore the room connection. Close the room and join again.", "error");
                 hideConnectionProgress();
+                render();
             }
             return;
         }
