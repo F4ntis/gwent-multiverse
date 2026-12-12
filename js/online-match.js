@@ -239,6 +239,14 @@
                 : { name: "" };
         }).filter(entry => entry.name);
         const cards = [];
+        const displayOnly = entry => {
+            const data = card_dict.find(card => card.name === entry.name && card.row !== "leader") ||
+                card_dict.find(card => card.name === entry.name);
+            if (!data) return null;
+            const copy = new Card(data, player_me);
+            if (entry.uid !== undefined) copy.remoteChoiceUid = entry.uid;
+            return copy;
+        };
         if (container) {
             const byUid = new Map();
             const buckets = new Map();
@@ -249,18 +257,21 @@
             });
             entries.forEach(entry => {
                 let card = entry.uid !== undefined ? byUid.get(entry.uid) : null;
-                if (!card) {
+                if (!card && entry.uid === undefined) {
                     const list = buckets.get(entry.name);
                     if (list && list.length) card = list.shift();
                 }
+                // A card can be in flight between a snapshot and a choice request.
+                // Show its art as a temporary card but return the host's UID on pick.
+                if (!card && entry.uid !== undefined) card = displayOnly(entry);
                 if (card) cards.push(card);
             });
         } else {
-            // Ad-hoc containers have no local counterpart; rebuild display-only cards.
+            // Ad-hoc containers have no local counterpart; temporary cards retain
+            // the host UID so the selection still resolves to the original object.
             entries.forEach(entry => {
-                const data = card_dict.find(card => card.name === entry.name && card.row !== "leader") ||
-                    card_dict.find(card => card.name === entry.name);
-                if (data) cards.push(new Card(data, player_me));
+                const card = displayOnly(entry);
+                if (card) cards.push(card);
             });
         }
         if (!cards.length) {
@@ -272,7 +283,10 @@
         const fake = { cards: cards };
         const carousel = new Carousel(fake, count, (target, index) => {
             const card = target.cards[index];
-            if (card) picks.push(card.uid !== undefined ? { name: card.name, uid: card.uid } : card.name);
+            if (card) {
+                const uid = card.remoteChoiceUid !== undefined ? card.remoteChoiceUid : card.uid;
+                picks.push(uid !== undefined ? { name: card.name, uid: uid } : card.name);
+            }
         }, null, false, false, "Choose a card");
         carousel.start();
         const timer = setInterval(() => {
@@ -656,10 +670,9 @@
 
         async startTurn(player, runId = this.game && this.game.runId) {
             if (role() !== "host") return;
-            // Keep the host authoritative. If a stale card UID or an invalid
-            // target arrives, publish the current state and let the guest retry
-            // the same turn instead of bubbling an exception into Player.startTurn
-            // (which would otherwise pass the round on an opponent-turn error).
+            // Keep the host authoritative. Invalid or stale actions are rejected
+            // locally and the guest receives a fresh snapshot so the same turn
+            // can be retried without accidentally passing the round.
             while (this.game && this.game.isCurrentRun(runId) && this.game.currPlayer === player) {
                 pushSnapshotImmediate();
                 const intent = await this.waitForIntent();
@@ -674,7 +687,6 @@
                         (error && error.message ? error.message : "")
                     ));
                     pushSnapshotImmediate();
-                    // Do not change the turn or leave the guest controls locked.
                 }
             }
         }
