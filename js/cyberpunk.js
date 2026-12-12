@@ -132,27 +132,34 @@ async function cyberDamage(card, amount) {
 
 async function cyberDamageStrongest(source, rowName, amount, threshold = 0, random = false) {
 	const row = board.getRow(source, rowName, source.holder.opponent());
-	const units = row.cards.filter(card => card.isUnit());
-	if (!units.length || units.reduce((sum, card) => sum + card.power, 0) < threshold) return;
+	const scored = row.cards
+		.filter(card => card.isUnit() && !card.hero)
+		.map(card => ({ card, power: typeof scorchPower === "function" ? scorchPower(card) : row.calcCardScore(card) }));
+	if (!scored.length || scored.reduce((sum, entry) => sum + entry.power, 0) < threshold) return;
 	if (random) {
-		await cyberDamage(units[gameRandomInt(units.length)], amount);
+		await cyberDamage(scored[gameRandomInt(scored.length)].card, amount);
 		return;
 	}
-	const maximum = Math.max(...units.map(card => card.power));
-	const targets = units.filter(card => card.power === maximum);
-	await cyberDamage(targets[0], amount);
+	const maximum = Math.max(...scored.map(entry => entry.power));
+	const target = scored.find(entry => entry.power === maximum);
+	if (target) await cyberDamage(target.card, amount);
 }
 
 async function cyberScorch(source) {
-	const units = cyberUnits();
+	const units = cyberUnits(card => !card.hero);
 	if (!units.length) return;
-	const maximum = Math.max(...units.map(card => card.power));
-	const targets = units.filter(card => card.power === maximum);
-	if (targets.reduce((sum, card) => sum + card.power, 0) < 10) return;
-	await Promise.all(targets.map(card => card.animate("scorch", true, false)));
-	await Promise.all(targets.map(card => {
-		const row = board.row.find(item => item.cards.includes(card));
-		return row ? board.toGrave(card, row) : Promise.resolve();
+	const scored = units.map(card => ({
+		card,
+		power: typeof scorchPower === "function" ? scorchPower(card) :
+			(board.row.find(row => row.cards.includes(card))?.calcCardScore(card) ?? Number(card.power) ?? 0)
+	}));
+	const maximum = Math.max(...scored.map(entry => entry.power));
+	const targets = scored.filter(entry => entry.power === maximum);
+	if (targets.reduce((sum, entry) => sum + entry.power, 0) < 10) return;
+	await Promise.all(targets.map(entry => entry.card.animate("scorch", true, false)));
+	await Promise.all(targets.map(entry => {
+		const row = board.row.find(item => item.cards.includes(entry.card));
+		return row ? board.toGrave(entry.card, row) : Promise.resolve();
 	}));
 }
 
