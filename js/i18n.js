@@ -862,7 +862,7 @@
             "Szczegóły pokoju pojawią się tutaj po utworzeniu pokoju lub dołączeniu do niego.",
         "Reconnect to room": "Połącz ponownie z pokojem",
         "Create a private room or join a friend with a six-character code.":
-            "Utwórz prywatny pokój lub dołącz do znajomego za pomocą sześci znakowego kodu.",
+            "Utwórz prywatny pokój lub dołącz do znajomego za pomocą kodu składającego się z sześciu znaków.",
         "Waiting for a player to join or reconnect…": "Oczekiwanie na dołączenie lub ponowne połączenie gracza…",
         "Connection lost. Reconnect to return to the same room.":
             "Połączenie zostało utracone. Połącz się ponownie, aby wrócić do tego samego pokoju.",
@@ -877,6 +877,10 @@
             "Nie udało się połączyć ponownie. Sprawdź połączenie i spróbuj jeszcze raz.",
         "Could not restore the room connection. Close the room and join again.":
             "Nie udało się przywrócić połączenia z pokojem. Zamknij pokój i dołącz ponownie.",
+        "This room no longer has a valid code. Join again with your friend's code.":
+            "Ten pokój nie ma już prawidłowego kodu. Dołącz ponownie, używając kodu od znajomego.",
+        "The opponent's move was not accepted. The board has been resynchronized; ask them to try again.":
+            "Ruch przeciwnika nie został zaakceptowany. Plansza została ponownie zsynchronizowana. Poproś o ponowną próbę.",
         "The room handshake was not completed. Both players should refresh the game and reconnect.":
             "Nie udało się zakończyć uzgadniania pokoju. Obaj gracze powinni odświeżyć grę i połączyć się ponownie.",
         "Connection handshake timed out. Check your internet and try reconnecting.":
