@@ -81,7 +81,6 @@ class Game {
 		this.roundHistory = [];
 		this.roundDamage = 0;
 		this.lastRoundWinner = null;
-		this.cyberMedicDepth = 0;
 		if (typeof cyberResetEffects === "function") cyberResetEffects();
 		
 		this.randomRespawn = false;
