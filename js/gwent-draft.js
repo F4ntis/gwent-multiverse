@@ -312,6 +312,7 @@ class DraftManager {
 		}
 		const progress = Math.round((stepNumber / totalSteps) * 100);
 		this.progressElem.dataset.progress = String(progress);
+		this.progressElem.style.setProperty("--draft-progress-width", progress + "%");
 		this.progressElem.setAttribute("role", "progressbar");
 		this.progressElem.setAttribute("aria-valuemin", "0");
 		this.progressElem.setAttribute("aria-valuemax", "100");
@@ -479,6 +480,7 @@ class DraftManager {
 		this.completeWrap.classList.remove("hide");
 		this.progressElem.textContent = "DRAFT COMPLETE · Your deck is ready for battle.";
 		this.progressElem.dataset.progress = "100";
+		this.progressElem.style.setProperty("--draft-progress-width", "100%");
 		this.progressElem.setAttribute("aria-valuenow", "100");
 
 		const opStats = this.computeDeckStats(this.opCards);
