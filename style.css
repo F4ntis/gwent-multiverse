@@ -8184,3 +8184,11 @@ html[lang="pl"] #draft-picked-list:empty::before { content: "Tu pojawią się wy
 
 /* End screen must overlay the board, never sit in the flow below it */
 #end-screen { top: 0; left: 0; right: auto; bottom: auto; height: 100%; }
+
+/* End screen: four buttons (New Game, Customize, Rematch, Main Menu) */
+#end-screen button:nth-of-type(1) { left: 24%; }
+#end-screen button:nth-of-type(2) { left: 38%; }
+#end-screen button:nth-of-type(3) { left: 52%; }
+#end-screen button:nth-of-type(4) { left: 66%; }
+#end-screen button.hide { display: none; }
+#end-screen button { white-space: nowrap; font-size: 1.35vw; }
