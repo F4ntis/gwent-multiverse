@@ -311,8 +311,12 @@ class Game {
 						return;
 					}
 				}
-				for (const cardName of theirResult.cards) {
-					const card = op.hand.cards.find(item => item.name === cardName);
+				for (const cardRef of theirResult.cards) {
+					const card = op.hand.cards.find(item =>
+						cardRef && typeof cardRef === "object" && cardRef.uid !== undefined
+							? item.uid === cardRef.uid
+							: item.name === (typeof cardRef === "string" ? cardRef : cardRef?.name)
+					);
 					if (card) {
 						AudioManager.playSFX('redraw');
 						op.deck.swap(op.hand, card);
@@ -325,8 +329,12 @@ class Game {
 				const result = await remoteRedraw;
 				if (!this.isCurrentRun(runId)) return;
 				if (result) {
-					for (const cardName of result.cards) {
-						const card = op.hand.cards.find(item => item.name === cardName);
+					for (const cardRef of result.cards) {
+						const card = op.hand.cards.find(item =>
+						cardRef && typeof cardRef === "object" && cardRef.uid !== undefined
+							? item.uid === cardRef.uid
+							: item.name === (typeof cardRef === "string" ? cardRef : cardRef?.name)
+					);
 						if (card) {
 							AudioManager.playSFX('redraw');
 							op.deck.swap(op.hand, card);
