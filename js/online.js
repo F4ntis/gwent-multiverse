@@ -198,8 +198,18 @@
                 }
                 break;
             case "bye":
-                feedback("The other player left the room.", "error");
-                if (!abandonOnlineMatch()) disconnect(false);
+                if (abandonOnlineMatch()) break;
+                if (state.role === "host") {
+                    // Keep the host Peer and room alive so the guest can reconnect
+                    // with the same code after leaving the lobby.
+                    if (state.conn) {
+                        try { state.conn.close(); } catch (error) { /* ignore */ }
+                    }
+                    feedback("The other player left. Your room is still open.", "info");
+                } else {
+                    disconnect(false);
+                    feedback("The host closed the room. You can join again with a new invite.", "error");
+                }
                 break;
             default:
                 break;
@@ -342,9 +352,13 @@
             render();
         });
         peer.on("connection", conn => {
-            if (state.conn) {
+            if (state.conn && state.conn.open) {
                 try { conn.close(); } catch (error) { /* ignore */ }
                 return;
+            }
+            if (state.conn) {
+                try { state.conn.close(); } catch (error) { /* ignore */ }
+                state.conn = null;
             }
             if (state.room.guestUserId) state.selections.delete(state.room.guestUserId);
             state.guestSelection = null;
