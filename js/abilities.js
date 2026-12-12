@@ -220,87 +220,64 @@ var ability_dict = {
 		description: "Choose one card from your discard pile and play it instantly (no Heroes or Special Cards). ",
 		audio: "medic",
 		placed: async (card) => {
-			// All collections use the medic chain guard so revived medics cannot
-			// recurse indefinitely (max 2 levels of medic resurrection).
-			if ((game.cyberMedicDepth || 0) >= 2) return;
-			game.cyberMedicDepth = (game.cyberMedicDepth || 0) + 1;
-			try {
-			let grave = board.getRow(card, "grave", card.holder);
-			let units = card.holder.grave.findCards(c => c.isResurrectableUnit());
-			if (units.length <= 0)
-				return;
-			let wrapper = {card : null};
+			// A revived Medic may revive another Medic. The chain is naturally
+			// bounded by the cards left in the graveyard, not an artificial depth cap.
+			const grave = board.getRow(card, "grave", card.holder);
+			const units = card.holder.grave.findCards(c => c.isResurrectableUnit());
+			if (units.length <= 0) return;
+
+			const wrapper = { card: null };
 			if (game.randomRespawn) {
 				const cards = grave.findCardsRandom(c => c.isResurrectableUnit());
-				if (cards.length > 0)
-					wrapper.card = cards[0];
-			} else if (card.holder.controller instanceof ControllerAI)
-				wrapper.card =  card.holder.controller.medic(card, grave);
-			else
-				await ui.queueCarousel(card.holder.grave, 1, (c, i) => wrapper.card=c.cards[i], c => c.isResurrectableUnit(), true);
-			if (wrapper.card)
-			{
-				// move card visual to top of grave
-				const res = wrapper.card;
-				// A revived card belongs to the player who revived it. This clears
-				// stale holder/owner state left by Spy, Take Control and Mind Trick.
-				res.holder = card.holder;
-				res.owner = card.holder;
-				grave.removeCard(res);
-				grave.addCard(res);
-				let selectedRow = null;
-				const isAgile = res.row === "agile";
-				if (isAgile)
-				{
-					if (card.holder.controller instanceof ControllerAI)
-					{
-						// The reviving player may be either side; never hard-code player_op.
-						const close = board.getRow(res, "close", card.holder);
-						const ranged = board.getRow(res, "ranged", card.holder);
-						const closeVirtual = close.getVirtualCopy();
-						const rangedVirtual = ranged.getVirtualCopy();
+				if (cards.length > 0) wrapper.card = cards[0];
+			} else if (card.holder.controller instanceof ControllerAI) {
+				wrapper.card = card.holder.controller.medic(card, grave);
+			} else {
+				await ui.queueCarousel(card.holder.grave, 1, (container, index) => {
+					wrapper.card = container.cards[index];
+				}, candidate => candidate.isResurrectableUnit(), true);
+			}
 
-						closeVirtual.cards.push(res);
-						closeVirtual.updateState(res, true);
-						rangedVirtual.cards.push(res);
-						rangedVirtual.updateState(res, true);
+			if (!wrapper.card) return;
+			const revived = wrapper.card;
+			// Ownership follows the player using the Medic, even when the revived
+			// unit previously belonged to the opponent (for example, a Spy).
+			revived.holder = card.holder;
+			revived.owner = card.holder;
+			grave.removeCard(revived);
+			grave.addCard(revived);
 
-						const closeDif = closeVirtual.calcScore() - close.calcScore();
-						const rangedDif = rangedVirtual.calcScore() - ranged.calcScore();
-						const rowName = closeDif > rangedDif ? "close" 
-							: closeDif < rangedDif ? "ranged"
-							: gameRandom() < 0.5 ? "close" : "ranged";
-						selectedRow = board.getRow(res, rowName, card.holder);
-					}
-					else
-					{
-						selectedRow = await ui.waitForRowSelection(res);
-						if (!selectedRow)
-						{
-							return;
-						}
-					}
-
-				}
-				await res.animate("medic");
-				// Mark the entry for every collection so Spy/Brotherhood entry
-				// effects know this card came back from the graveyard.
-				res.fromMedic = true;
-				try {
-					if (isAgile)
-					{
-						await board.moveTo(res, selectedRow, grave);
-					}
-					else
-					{
-						await res.autoplay(grave);
-					}
-				} finally {
-					delete res.fromMedic;
+			let selectedRow = null;
+			const isAgile = revived.row === "agile";
+			if (isAgile) {
+				if (card.holder.controller instanceof ControllerAI) {
+					const close = board.getRow(revived, "close", card.holder);
+					const ranged = board.getRow(revived, "ranged", card.holder);
+					const closeVirtual = close.getVirtualCopy();
+					const rangedVirtual = ranged.getVirtualCopy();
+					closeVirtual.cards.push(revived);
+					closeVirtual.updateState(revived, true);
+					rangedVirtual.cards.push(revived);
+					rangedVirtual.updateState(revived, true);
+					const closeDif = closeVirtual.calcScore() - close.calcScore();
+					const rangedDif = rangedVirtual.calcScore() - ranged.calcScore();
+					const rowName = closeDif > rangedDif ? "close"
+						: closeDif < rangedDif ? "ranged"
+						: gameRandom() < 0.5 ? "close" : "ranged";
+					selectedRow = board.getRow(revived, rowName, card.holder);
+				} else {
+					selectedRow = await ui.waitForRowSelection(revived);
+					if (!selectedRow) return;
 				}
 			}
+
+			await revived.animate("medic");
+			revived.fromMedic = true;
+			try {
+				if (isAgile) await board.moveTo(revived, selectedRow, grave);
+				else await revived.autoplay(grave);
 			} finally {
-				game.cyberMedicDepth--;
+				delete revived.fromMedic;
 			}
 		}
 	},
