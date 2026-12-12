@@ -133,7 +133,8 @@ async function cyberDamage(card, amount) {
 async function cyberDamageStrongest(source, rowName, amount, threshold = 0, random = false) {
 	const row = board.getRow(source, rowName, source.holder.opponent());
 	const scored = row.cards
-		.filter(card => card.isUnit() && !card.hero)
+		.filter(card => card.isUnit() && !card.hero &&
+			(typeof card.isResurrectableUnit !== "function" || card.isResurrectableUnit()))
 		.map(card => ({ card, power: typeof scorchPower === "function" ? scorchPower(card) : row.calcCardScore(card) }));
 	if (!scored.length || scored.reduce((sum, entry) => sum + entry.power, 0) < threshold) return;
 	if (random) {
@@ -146,7 +147,8 @@ async function cyberDamageStrongest(source, rowName, amount, threshold = 0, rand
 }
 
 async function cyberScorch(source) {
-	const units = cyberUnits(card => !card.hero);
+	const units = cyberUnits(card => !card.hero &&
+		(typeof card.isResurrectableUnit !== "function" || card.isResurrectableUnit()));
 	if (!units.length) return;
 	const scored = units.map(card => ({
 		card,
