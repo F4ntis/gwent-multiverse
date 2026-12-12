@@ -8181,3 +8181,6 @@ html[lang="pl"] #draft-picked-list:empty::before { content: "Tu pojawią się wy
 #mode-online.mode-online-button:hover { box-shadow: 0 0 28px rgba(60,220,205,.45), inset 0 0 24px rgba(60,200,190,.14); transform: translateY(-1px); }
 .mode-online-tag { background: rgba(60,220,205,.18); border: 1px solid rgba(90,230,215,.6); color: #9ff5ec; }
 @media (prefers-reduced-motion: reduce) { #mode-online.mode-online-button::before { animation: none; } }
+
+/* End screen must overlay the board, never sit in the flow below it */
+#end-screen { top: 0; left: 0; right: auto; bottom: auto; height: 100%; }
