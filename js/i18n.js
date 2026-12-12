@@ -31,6 +31,9 @@
     var PL = {
         // ---- General UI / navigation -------------------------------------
         "Exit game": "Wyjdź z gry",
+        "YOUR TURN": "TWOJA TURA",
+        "OPPONENT'S TURN": "TURA PRZECIWNIKA",
+        "WAITING": "OCZEKIWANIE",
         "Pass this round": "Pasuj w tej rundzie",
         "Pass round": "Pasuj",
         "Pass": "Pas",
@@ -966,6 +969,12 @@
         [/^(\d+)\s*\/\s*(\d+)\s+redraws left$/i,
             function (m) { return m[1] + " / " + m[2] + " pozostałych przerysowań"; }],
         [/^Round (\d+)$/i, function (m) { return "Runda " + m[1]; }],
+        [/^LEADER PICK · (\d+) of (\d+) · Your opponent receives the other leader$/i,
+            function (m) { return "WYBÓR LIDERA · " + m[1] + " z " + m[2] + " · Przeciwnik dostaje drugiego lidera"; }],
+        [/^CARD PICK · (\d+) of (\d+) · Choose one, opponent receives the other$/i,
+            function (m) { return "WYBÓR KARTY · " + m[1] + " z " + m[2] + " · Wybierz jedną, przeciwnik dostaje drugą"; }],
+        [/^Choose leader: (.+)$/i, function (m) { return "Wybierz lidera: " + m[1]; }],
+        [/^Choose card: (.+)$/i, function (m) { return "Wybierz kartę: " + m[1]; }],
         [/^Power (\d+)$/i, function (m) { return "Siła " + m[1]; }],
         [/^Step (\d+) of (\d+) - Choose Your Leader \(Opponent gets the other\)$/i,
             function (m) { return "Krok " + m[1] + " z " + m[2] + " - Wybierz lidera (przeciwnik dostaje drugiego)"; }],

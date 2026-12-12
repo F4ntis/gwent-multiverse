@@ -181,10 +181,22 @@ class Player {
 				return;
 			}
 		}
-		ui.showPreviewVisuals(card);
-		const previewDelay = (typeof game !== "undefined" && game.onlineMatchContext) ? 200 : 600;
-		await sleep(this.controller instanceof ControllerAI ? 300 : previewDelay);
-		ui.hidePreview(card);
+		// Plain units go straight to the board; only cards with a visible effect
+		// (specials, weather, spies, medics, scorch...) get the enlarged preview.
+		const abilities = card.abilities || [];
+		const isScorch = abilities.some(a => a === "scorch" || a === "cyber_scorch" || /^scorch_[crs]$/.test(a));
+		const plainAbilities = ["hero", "agile", "bond", "morale"];
+		const needsPreview = typeof card.isUnit !== "function" || !card.isUnit() ||
+			abilities.some(a => !plainAbilities.includes(a));
+		if (needsPreview) {
+			ui.showPreviewVisuals(card);
+			const online = typeof game !== "undefined" && game.onlineMatchContext;
+			let delay = this.controller instanceof ControllerAI ? 300 : (online ? 200 : 600);
+			// Scorch used to vanish before the player could see which card it was.
+			if (isScorch) delay = Math.max(delay, 900);
+			await sleep(delay);
+			ui.hidePreview(card);
+		}
 		await action();
 		if (typeof cyberAfterPlay === "function") await cyberAfterPlay(this);
 		if (!game.isCurrentRun(runId)) return;
