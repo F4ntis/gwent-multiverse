@@ -153,7 +153,8 @@ async function cyberScorch(source) {
 	const scored = units.map(card => ({
 		card,
 		power: typeof scorchPower === "function" ? scorchPower(card) :
-			(board.row.find(row => row.cards.includes(card))?.calcCardScore(card) ?? Number(card.power) ?? 0)
+			Math.max(0, Number(board.row.find(row => row.cards.includes(card))?.calcCardScore(card)) ||
+				Number(card.power) || 0)
 	}));
 	const maximum = Math.max(...scored.map(entry => entry.power));
 	const targets = scored.filter(entry => entry.power === maximum);
