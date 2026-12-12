@@ -228,9 +228,8 @@ var ability_dict = {
 		description: "Choose one card from your discard pile and play it instantly (no Heroes or Special Cards). ",
 		audio: "medic",
 		placed: async (card) => {
-			// All collections use the medic chain guard so revived medics cannot
-			// recurse indefinitely (max 2 levels of medic resurrection).
-			if ((game.cyberMedicDepth || 0) >= 2) return;
+			// Medic chains are unlimited, as in the Witcher deck: each revival
+			// removes a card from the graveyard, so the chain always ends.
 			game.cyberMedicDepth = (game.cyberMedicDepth || 0) + 1;
 			try {
 			let grave = board.getRow(card, "grave", card.holder);
