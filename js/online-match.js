@@ -479,7 +479,11 @@
             optimisticCard = card;
             optimisticMeta = { own: false, opCount: player_op.hand.cards.length };
             optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
-            translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay());
+            // The opponent's hand sits above the visible board, so a very short
+            // flight from there looks like the card pops in: give it a bit more time.
+            window.GwentFlightMs = 380;
+            try { translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay()); }
+            finally { window.GwentFlightMs = 0; }
         } catch (error) { clearOptimisticPlay(); }
     }
 

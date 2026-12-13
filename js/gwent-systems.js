@@ -507,8 +507,9 @@ async function translate(elem, x, y, hold){
 	// Online matches: the guest only sees a move after the host finishes
 	// animating it, so card flights run at about half length there.
 	const fast = typeof game !== "undefined" && game && game.onlineMatchContext;
-	if (fast) elem.style.transition = "margin-bottom .05s, margin-left .15s, margin-right .15s, transform .24s ease";
-	await sleep(fast ? 250 : 499);
+	const flightMs = fast ? (window.GwentFlightMs || 250) : 499;
+	if (fast) elem.style.transition = "margin-bottom .05s, margin-left .15s, margin-right .15s, transform " + ((flightMs - 10) / 1000) + "s ease";
+	await sleep(flightMs);
 	if (fast) elem.style.transition = "";
 	if (hold) return;   // online prediction: stay in place until the snapshot arrives
 	elem.style.transform = "";
