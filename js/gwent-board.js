@@ -1241,6 +1241,8 @@ class Board {
 			const movedCard = source ? source.removeCard(card) : card;
 			if (movedCard)
 				await dest.addCard(movedCard);
+			if (game.onlineMatchContext && source === card.holder.hand && window.GwentOnlineMatch &&
+				window.GwentOnlineMatch.pushSnapshot) window.GwentOnlineMatch.pushSnapshot();
 		} finally {
 			if (playedFromHand) delete card.playedFromHand;
 			if (preserveBoardState) delete card.preserveBoardState;

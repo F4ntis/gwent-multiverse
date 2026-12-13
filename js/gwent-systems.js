@@ -425,7 +425,7 @@ class EventManager
 }
 
 // Translates a card between two containers
-async function translateTo(card, container_source, container_dest){
+async function translateTo(card, container_source, container_dest, hold){
 	if (!container_dest || !container_source)
 		return;
 	if (container_dest === player_op.hand && container_source === player_op.deck)
@@ -449,7 +449,7 @@ async function translateTo(card, container_source, container_dest){
 	}
 	if (container_source instanceof Row && container_dest === player_me.hand)
 		y *= 7/8;
-	await translate(elem, x, y);
+	await translate(elem, x, y, hold);
 	
 	// Returns true if the element is visible in the viewport
 	function isInDocument(elem){
@@ -496,7 +496,7 @@ async function translateTo(card, container_source, container_dest){
 }
 
 // Translates an element by x from the left and y from the top
-async function translate(elem, x, y){
+async function translate(elem, x, y, hold){
 	let vw100 = 100 / document.getElementById("dimensions").offsetWidth;
 	x*=vw100;
 	y*=vw100 ;
@@ -510,6 +510,7 @@ async function translate(elem, x, y){
 	if (fast) elem.style.transition = "margin-bottom .05s, margin-left .15s, margin-right .15s, transform .24s ease";
 	await sleep(fast ? 250 : 499);
 	if (fast) elem.style.transition = "";
+	if (hold) return;   // online prediction: stay in place until the snapshot arrives
 	elem.style.transform = "";
 	elem.style.position = "";
 	elem.style.marginLeft = margin;

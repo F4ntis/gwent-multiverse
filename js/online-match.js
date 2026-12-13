@@ -418,7 +418,11 @@
     let optimisticTimer = null;
     function clearOptimisticPlay() {
         if (optimisticTimer) { clearTimeout(optimisticTimer); optimisticTimer = null; }
-        if (optimisticCard && optimisticCard.elem) optimisticCard.elem.style.visibility = "";
+        if (optimisticCard && optimisticCard.elem) {
+            const st = optimisticCard.elem.style;
+            st.visibility = ""; st.transform = ""; st.position = ""; st.transition = "";
+            st.marginLeft = ""; st.marginRight = "";
+        }
         optimisticCard = null;
     }
     function guestOptimisticPlay(intent) {
@@ -439,9 +443,7 @@
             clearOptimisticPlay();
             optimisticCard = card;
             optimisticTimer = setTimeout(clearOptimisticPlay, 3000);
-            translateTo(card, player_me.hand, dest).then(() => {
-                if (optimisticCard === card) card.elem.style.visibility = "hidden";
-            }).catch(() => clearOptimisticPlay());
+            translateTo(card, player_me.hand, dest, true).catch(() => clearOptimisticPlay());
         } catch (error) {
             clearOptimisticPlay();
         }
@@ -473,14 +475,15 @@
             clearOptimisticPlay();
             optimisticCard = card;
             optimisticTimer = setTimeout(clearOptimisticPlay, 3000);
-            translateTo(card, player_op.hand, dest).then(() => {
-                if (optimisticCard === card) card.elem.style.visibility = "hidden";
-            }).catch(() => clearOptimisticPlay());
+            translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay());
         } catch (error) { clearOptimisticPlay(); }
     }
 
     function applySnapshot(mirrored) {
+        const hadPrediction = Boolean(optimisticCard);
         clearOptimisticPlay();
+        window.GwentSkipFlip = hadPrediction;
+        setTimeout(() => { window.GwentSkipFlip = false; }, 60);
         if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
         return Promise.resolve(window.GwentRestoreOnlineMatch({
             room: online().getRoom(),
@@ -489,6 +492,7 @@
             privateState: mirrored.privateState,
             selections: online()._selections ? online()._selections() : []
         })).then(() => {
+            window.GwentSkipFlip = false;
             const localTurn = game.currPlayer === player_me;
             ui.enablePlayer(localTurn);
             const pass = document.getElementById("pass-button");
