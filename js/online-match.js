@@ -419,7 +419,9 @@
     let optimisticTimer = null;
     function clearOptimisticPlay() {
         if (optimisticTimer) { clearTimeout(optimisticTimer); optimisticTimer = null; }
-        if (optimisticCard && optimisticCard.elem) {
+        if (optimisticMeta && optimisticMeta.ghost && optimisticCard && optimisticCard.elem) {
+            optimisticCard.elem.remove();
+        } else if (optimisticCard && optimisticCard.elem) {
             const st = optimisticCard.elem.style;
             st.visibility = ""; st.transform = ""; st.position = ""; st.transition = "";
             st.marginLeft = ""; st.marginRight = "";
@@ -465,7 +467,8 @@
             if (index < 0) return;
             destKey = 5 - index;      // guest board is the host board reversed
         }
-        sendRaw({ t: "move_hint", mover: card.holder === player_me ? "host" : "guest", dest: destKey });
+        sendRaw({ t: "move_hint", mover: card.holder === player_me ? "host" : "guest", dest: destKey,
+            name: card.name, faction: card.faction });
     }
     function handleMoveHint(message) {
         try {
@@ -473,20 +476,29 @@
             if (typeof player_op === "undefined" || !player_op || !player_op.hand.cards.length) return;
             const dest = message.dest === "weather" ? weather : board.row[message.dest];
             if (!dest) return;
-            const card = player_op.hand.cards[player_op.hand.cards.length - 1];
-            if (!card || !card.elem) return;
+            // Build a stand-in card with the real face (the opponent's hand is
+            // hidden on this side, so its cards carry no identity yet).
+            const data = card_dict.find(c => c.name === message.name && c.row !== "leader" &&
+                (!message.faction || c.deck === message.faction)) ||
+                card_dict.find(c => c.name === message.name && c.row !== "leader");
+            if (!data) return;
+            const card = new Card(data, player_op);
+            if (!card.elem) return;
             clearOptimisticPlay();
             optimisticCard = card;
-            optimisticMeta = { own: false, opCount: player_op.hand.cards.length };
+            optimisticMeta = { own: false, ghost: true, opCount: player_op.hand.cards.length };
             optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
-            // The opponent's hand sits above the visible board, so a very short
-            // flight from there looks like the card pops in: give it a bit more time.
             window.GwentFlightMs = 380;
             try { translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay()); }
             finally { window.GwentFlightMs = 0; }
         } catch (error) { clearOptimisticPlay(); }
     }
 
+    function setSkipFlip(elem, opHand) {
+        window.GwentSkipFlipElem = elem || null;
+        window.GwentSkipOpHandFlip = Boolean(opHand);
+        setTimeout(() => { window.GwentSkipFlipElem = null; window.GwentSkipOpHandFlip = false; }, 80);
+    }
     function snapshotReflectsPrediction(mirrored) {
         try {
             if (!optimisticMeta) return true;
@@ -507,15 +519,15 @@
         // A snapshot that predates the move (e.g. sent before the host's card
         // landed) must not wipe the predicted flight: keep it until a snapshot
         // actually contains the move.
-        let hadPrediction = Boolean(optimisticCard);
+        const hadPrediction = Boolean(optimisticCard);
+        const predOwn = Boolean(optimisticMeta && optimisticMeta.own);
+        const predElem = optimisticCard && optimisticCard.elem;
         if (hadPrediction && !snapshotReflectsPrediction(mirrored)) {
-            window.GwentSkipFlip = true;
-            setTimeout(() => { window.GwentSkipFlip = false; }, 60);
+            setSkipFlip(predOwn ? predElem : null, !predOwn);
         } else {
             clearOptimisticPlay();
-            window.GwentSkipFlip = hadPrediction;
+            if (hadPrediction) setSkipFlip(predOwn ? predElem : null, !predOwn);
         }
-        setTimeout(() => { window.GwentSkipFlip = false; }, 60);
         if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
         return Promise.resolve(window.GwentRestoreOnlineMatch({
             room: online().getRoom(),
@@ -524,7 +536,6 @@
             privateState: mirrored.privateState,
             selections: online()._selections ? online()._selections() : []
         })).then(() => {
-            window.GwentSkipFlip = false;
             const localTurn = game.currPlayer === player_me;
             ui.enablePlayer(localTurn);
             const pass = document.getElementById("pass-button");
