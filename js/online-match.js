@@ -415,6 +415,7 @@
     // the real card; the flying element is hidden until it arrives (with a
     // safety timeout in case the host rejects the move).
     let optimisticCard = null;
+    let optimisticMeta = null;
     let optimisticTimer = null;
     function clearOptimisticPlay() {
         if (optimisticTimer) { clearTimeout(optimisticTimer); optimisticTimer = null; }
@@ -424,6 +425,7 @@
             st.marginLeft = ""; st.marginRight = "";
         }
         optimisticCard = null;
+        optimisticMeta = null;
     }
     function guestOptimisticPlay(intent) {
         try {
@@ -442,7 +444,8 @@
             if (!dest) return;
             clearOptimisticPlay();
             optimisticCard = card;
-            optimisticTimer = setTimeout(clearOptimisticPlay, 3000);
+            optimisticMeta = { own: true, uid: card.uid };
+            optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
             translateTo(card, player_me.hand, dest, true).catch(() => clearOptimisticPlay());
         } catch (error) {
             clearOptimisticPlay();
@@ -474,15 +477,40 @@
             if (!card || !card.elem) return;
             clearOptimisticPlay();
             optimisticCard = card;
-            optimisticTimer = setTimeout(clearOptimisticPlay, 3000);
+            optimisticMeta = { own: false, opCount: player_op.hand.cards.length };
+            optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
             translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay());
         } catch (error) { clearOptimisticPlay(); }
     }
 
+    function snapshotReflectsPrediction(mirrored) {
+        try {
+            if (!optimisticMeta) return true;
+            if (optimisticMeta.own) {
+                const room = online().getRoom();
+                const seat = mirrored.privateState.seats && mirrored.privateState.seats[room.userId];
+                const hand = seat && seat.handCards;
+                if (!Array.isArray(hand)) return true;
+                return !hand.some(c => c && c.uid === optimisticMeta.uid);
+            }
+            const opPublic = mirrored.state.players && mirrored.state.players[1];
+            if (!opPublic || !Number.isInteger(opPublic.handCount)) return true;
+            return opPublic.handCount < optimisticMeta.opCount;
+        } catch (error) { return true; }
+    }
+
     function applySnapshot(mirrored) {
-        const hadPrediction = Boolean(optimisticCard);
-        clearOptimisticPlay();
-        window.GwentSkipFlip = hadPrediction;
+        // A snapshot that predates the move (e.g. sent before the host's card
+        // landed) must not wipe the predicted flight: keep it until a snapshot
+        // actually contains the move.
+        let hadPrediction = Boolean(optimisticCard);
+        if (hadPrediction && !snapshotReflectsPrediction(mirrored)) {
+            window.GwentSkipFlip = true;
+            setTimeout(() => { window.GwentSkipFlip = false; }, 60);
+        } else {
+            clearOptimisticPlay();
+            window.GwentSkipFlip = hadPrediction;
+        }
         setTimeout(() => { window.GwentSkipFlip = false; }, 60);
         if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
         return Promise.resolve(window.GwentRestoreOnlineMatch({
