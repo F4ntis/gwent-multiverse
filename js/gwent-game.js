@@ -483,7 +483,10 @@ class Game {
 					this.currPlayer = current.opponent();
 					this.updateTurnStatus();
 					AudioManager.playSFX(this.currPlayer === player_me ? "turn_me" : "turn_op");
-					await ui.notification(this.currPlayer.tag + "-turn", this.currPlayer === player_me ? 1200 : 700);
+					// Online: do not hold the turn handover behind the banner; the other
+					// player would otherwise wait for it before being able to act.
+					const turnBanner = ui.notification(this.currPlayer.tag + "-turn", this.currPlayer === player_me ? 1200 : 700);
+					if (!this.onlineMatchContext) await turnBanner;
 					if (!this.isCurrentRun(runId)) return;
 				}
 				await this.startTurn(runId);
