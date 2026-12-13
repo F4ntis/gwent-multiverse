@@ -24,7 +24,16 @@ function onlinePulseScore(elem) {
 }
 
 function onlineAnimateMove(elem, oldRect) {
-    if (window.GwentSkipFlip) return;   // a predicted flight already showed this move
+    // A predicted flight already showed this move: skip the replay for that
+    // card only (own card element, or any card that started in the opponent's
+    // hand), so muster/medic/spy moves in the same snapshot still animate.
+    if (window.GwentSkipFlipElem === elem) return;
+    if (window.GwentSkipOpHandFlip && oldRect) {
+        const hand = document.getElementById("hand-op");
+        const hr = hand ? hand.getBoundingClientRect() : null;
+        if (hr && oldRect.top < hr.bottom + 4 && oldRect.bottom > hr.top - 4 &&
+            oldRect.left < hr.right + 4 && oldRect.right > hr.left - 4) return;
+    }
     if (!oldRect || !elem || !elem.isConnected) return;
     const newRect = elem.getBoundingClientRect();
     const dx = oldRect.left - newRect.left;
