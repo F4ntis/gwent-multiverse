@@ -28,6 +28,11 @@ function onlineAnimateMove(elem, oldRect) {
     // card only (own card element, or any card that started in the opponent's
     // hand), so muster/medic/spy moves in the same snapshot still animate.
     if (window.GwentSkipFlipElem === elem) return;
+    if (window.GwentSkipZones && oldRect && window.GwentSkipZones.some(z => {
+        const r = z.getBoundingClientRect();
+        return oldRect.top < r.bottom + 4 && oldRect.bottom > r.top - 4 &&
+            oldRect.left < r.right + 4 && oldRect.right > r.left - 4;
+    })) return;
     if (window.GwentSkipOpHandFlip && oldRect) {
         const hand = document.getElementById("hand-op");
         const hr = hand ? hand.getBoundingClientRect() : null;
