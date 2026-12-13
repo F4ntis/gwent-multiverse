@@ -409,7 +409,42 @@
         scheduleGuestSnapshotDrain();
     }
 
+    // The guest only sees a move once the host has animated it and sent a
+    // snapshot. To make the guest's own plain-unit plays feel instant, fly the
+    // card towards its row right away. The authoritative snapshot then places
+    // the real card; the flying element is hidden until it arrives (with a
+    // safety timeout in case the host rejects the move).
+    let optimisticCard = null;
+    let optimisticTimer = null;
+    function clearOptimisticPlay() {
+        if (optimisticTimer) { clearTimeout(optimisticTimer); optimisticTimer = null; }
+        if (optimisticCard && optimisticCard.elem) optimisticCard.elem.style.visibility = "";
+        optimisticCard = null;
+    }
+    function guestOptimisticPlay(intent) {
+        try {
+            if (role() !== "guest" || !intent || intent.kind !== "play") return;
+            if (typeof player_me === "undefined" || !player_me || typeof cardNeedsPreview !== "function") return;
+            const card = player_me.hand.cards.find(c => c.uid === intent.cardUid) ||
+                player_me.hand.cards.find(c => c.name === intent.cardName);
+            if (!card || !card.elem || cardNeedsPreview(card)) return;
+            const rowName = intent.row || card.row;
+            if (!["close", "ranged", "siege"].includes(rowName)) return;
+            const dest = board.getRow(card, rowName, player_me);
+            if (!dest) return;
+            clearOptimisticPlay();
+            optimisticCard = card;
+            optimisticTimer = setTimeout(clearOptimisticPlay, 3000);
+            translateTo(card, player_me.hand, dest).then(() => {
+                if (optimisticCard === card) card.elem.style.visibility = "hidden";
+            }).catch(() => clearOptimisticPlay());
+        } catch (error) {
+            clearOptimisticPlay();
+        }
+    }
+
     function applySnapshot(mirrored) {
+        clearOptimisticPlay();
         if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
         return Promise.resolve(window.GwentRestoreOnlineMatch({
             room: online().getRoom(),
@@ -882,6 +917,7 @@
         },
         sendIntent(intent) {
             const sent = sendRaw({ t: "intent", intent: intent });
+            if (sent) guestOptimisticPlay(intent);
             // Do not lock the guest's controls if the DataChannel is already
             // closed: otherwise a failed send leaves the local game unusable.
             if (!sent) {
