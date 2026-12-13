@@ -1228,6 +1228,9 @@ class Board {
 			return;
 		if (isString(dest))
 			dest = this.getRow(card, dest);
+		if (game.onlineMatchContext && source && card.holder && source === card.holder.hand &&
+			window.GwentOnlineMatch && window.GwentOnlineMatch.sendMoveHint)
+			window.GwentOnlineMatch.sendMoveHint(card, dest);
 		await translateTo(card, source ? source : null, dest);
 		const playedFromHand = (card.collection === "cyberpunk" || card.collection === "starwars") &&
 			dest instanceof Row && source === card.holder.hand;
@@ -1238,6 +1241,8 @@ class Board {
 			const movedCard = source ? source.removeCard(card) : card;
 			if (movedCard)
 				await dest.addCard(movedCard);
+			if (game.onlineMatchContext && source === card.holder.hand && window.GwentOnlineMatch &&
+				window.GwentOnlineMatch.pushSnapshot) window.GwentOnlineMatch.pushSnapshot();
 		} finally {
 			if (playedFromHand) delete card.playedFromHand;
 			if (preserveBoardState) delete card.preserveBoardState;

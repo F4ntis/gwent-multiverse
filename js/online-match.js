@@ -415,11 +415,17 @@
     // the real card; the flying element is hidden until it arrives (with a
     // safety timeout in case the host rejects the move).
     let optimisticCard = null;
+    let optimisticMeta = null;
     let optimisticTimer = null;
     function clearOptimisticPlay() {
         if (optimisticTimer) { clearTimeout(optimisticTimer); optimisticTimer = null; }
-        if (optimisticCard && optimisticCard.elem) optimisticCard.elem.style.visibility = "";
+        if (optimisticCard && optimisticCard.elem) {
+            const st = optimisticCard.elem.style;
+            st.visibility = ""; st.transform = ""; st.position = ""; st.transition = "";
+            st.marginLeft = ""; st.marginRight = "";
+        }
         optimisticCard = null;
+        optimisticMeta = null;
     }
     function guestOptimisticPlay(intent) {
         try {
@@ -427,24 +433,85 @@
             if (typeof player_me === "undefined" || !player_me || typeof cardNeedsPreview !== "function") return;
             const card = player_me.hand.cards.find(c => c.uid === intent.cardUid) ||
                 player_me.hand.cards.find(c => c.name === intent.cardName);
-            if (!card || !card.elem || cardNeedsPreview(card)) return;
+            if (!card || !card.elem) return;
+            // Cards that need a target (decoy-like swaps) cannot be predicted.
+            if (typeof card.isDecoy === "function" && card.isDecoy()) return;
+            if ((card.abilities || []).some(a => /take_control|mind_trick|^scorch$|^cyber_scorch$|medic|spy/.test(a)) &&
+                !(intent.row)) return;
             const rowName = intent.row || card.row;
-            if (!["close", "ranged", "siege"].includes(rowName)) return;
+            if (!["close", "ranged", "siege", "weather"].includes(rowName)) return;
             const dest = board.getRow(card, rowName, player_me);
             if (!dest) return;
             clearOptimisticPlay();
             optimisticCard = card;
-            optimisticTimer = setTimeout(clearOptimisticPlay, 3000);
-            translateTo(card, player_me.hand, dest).then(() => {
-                if (optimisticCard === card) card.elem.style.visibility = "hidden";
-            }).catch(() => clearOptimisticPlay());
+            optimisticMeta = { own: true, uid: card.uid };
+            optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
+            translateTo(card, player_me.hand, dest, true).catch(() => clearOptimisticPlay());
         } catch (error) {
             clearOptimisticPlay();
         }
     }
 
+    // Host -> guest: the host announces a card flight the moment it starts so
+    // the guest can play the same animation instead of waiting for the end.
+    function sendMoveHint(card, dest) {
+        if (role() !== "host" || !card || !card.holder) return;
+        const seats = game.onlineMatchContext && game.onlineMatchContext.seatUsers;
+        if (!seats) return;
+        let destKey;
+        if (dest === weather) destKey = "weather";
+        else {
+            const index = board.row.indexOf(dest);
+            if (index < 0) return;
+            destKey = 5 - index;      // guest board is the host board reversed
+        }
+        sendRaw({ t: "move_hint", mover: card.holder === player_me ? "host" : "guest", dest: destKey });
+    }
+    function handleMoveHint(message) {
+        try {
+            if (role() !== "guest" || message.mover !== "host") return;
+            if (typeof player_op === "undefined" || !player_op || !player_op.hand.cards.length) return;
+            const dest = message.dest === "weather" ? weather : board.row[message.dest];
+            if (!dest) return;
+            const card = player_op.hand.cards[player_op.hand.cards.length - 1];
+            if (!card || !card.elem) return;
+            clearOptimisticPlay();
+            optimisticCard = card;
+            optimisticMeta = { own: false, opCount: player_op.hand.cards.length };
+            optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
+            translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay());
+        } catch (error) { clearOptimisticPlay(); }
+    }
+
+    function snapshotReflectsPrediction(mirrored) {
+        try {
+            if (!optimisticMeta) return true;
+            if (optimisticMeta.own) {
+                const room = online().getRoom();
+                const seat = mirrored.privateState.seats && mirrored.privateState.seats[room.userId];
+                const hand = seat && seat.handCards;
+                if (!Array.isArray(hand)) return true;
+                return !hand.some(c => c && c.uid === optimisticMeta.uid);
+            }
+            const opPublic = mirrored.state.players && mirrored.state.players[1];
+            if (!opPublic || !Number.isInteger(opPublic.handCount)) return true;
+            return opPublic.handCount < optimisticMeta.opCount;
+        } catch (error) { return true; }
+    }
+
     function applySnapshot(mirrored) {
-        clearOptimisticPlay();
+        // A snapshot that predates the move (e.g. sent before the host's card
+        // landed) must not wipe the predicted flight: keep it until a snapshot
+        // actually contains the move.
+        let hadPrediction = Boolean(optimisticCard);
+        if (hadPrediction && !snapshotReflectsPrediction(mirrored)) {
+            window.GwentSkipFlip = true;
+            setTimeout(() => { window.GwentSkipFlip = false; }, 60);
+        } else {
+            clearOptimisticPlay();
+            window.GwentSkipFlip = hadPrediction;
+        }
+        setTimeout(() => { window.GwentSkipFlip = false; }, 60);
         if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
         return Promise.resolve(window.GwentRestoreOnlineMatch({
             room: online().getRoom(),
@@ -453,6 +520,7 @@
             privateState: mirrored.privateState,
             selections: online()._selections ? online()._selections() : []
         })).then(() => {
+            window.GwentSkipFlip = false;
             const localTurn = game.currPlayer === player_me;
             ui.enablePlayer(localTurn);
             const pass = document.getElementById("pass-button");
@@ -908,6 +976,10 @@
                 handleGuestRedrawStart(message.myLimit, message.theirLimit);
                 return true;
             }
+            if (message.t === "move_hint") {
+                handleMoveHint(message);
+                return true;
+            }
             if (message.t === "notify" && role() === "guest") {
                 if (typeof ui !== "undefined" && typeof ui.notification === "function")
                     ui.notification(message.key, message.duration || 900);
@@ -955,7 +1027,8 @@
             if (typeof Carousel !== "undefined" && Carousel.curr) Carousel.curr.cancel();
         },
         pushSnapshot: pushSnapshot,
-        pushSnapshotImmediate: pushSnapshotImmediate
+        pushSnapshotImmediate: pushSnapshotImmediate,
+        sendMoveHint: sendMoveHint
     };
 
     function install() {

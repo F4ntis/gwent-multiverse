@@ -24,6 +24,7 @@ function onlinePulseScore(elem) {
 }
 
 function onlineAnimateMove(elem, oldRect) {
+    if (window.GwentSkipFlip) return;   // a predicted flight already showed this move
     if (!oldRect || !elem || !elem.isConnected) return;
     const newRect = elem.getBoundingClientRect();
     const dx = oldRect.left - newRect.left;
