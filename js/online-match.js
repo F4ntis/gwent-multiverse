@@ -474,6 +474,11 @@
         sendRaw({ t: "move_hint", mover: card.holder === player_me ? "host" : "guest", dest: destKey,
             name: card.name, faction: card.faction, src: srcKind || "hand" });
     }
+    // Card children get their positioning from the container they live in; a
+    // stand-in sits in a hidden pile, so give them the same positioning here.
+    function styleStandIn(card) {
+        Array.from(card.elem.children).forEach(child => { child.style.position = "relative"; });
+    }
     function handleMoveHint(message) {
         try {
             if (role() !== "guest") return;
@@ -490,6 +495,7 @@
             if (!data) return;
             const card = new Card(data, player_op);
             if (!card.elem) return;
+            styleStandIn(card);
             clearOptimisticPlay();
             optimisticCard = card;
             optimisticMeta = { own: false, ghost: true, opCount: player_op.hand.cards.length };
@@ -516,6 +522,7 @@
             if (!data) return;
             const card = new Card(data, player);
             if (!card.elem) return;
+            styleStandIn(card);
             const entry = { card: card, born: performance.now() };
             extraGhosts.push(entry);
             entry.timer = setTimeout(() => removeExtraGhost(entry), 6000);
