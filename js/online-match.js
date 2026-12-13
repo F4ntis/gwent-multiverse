@@ -423,8 +423,11 @@
             optimisticCard.elem.remove();
         } else if (optimisticCard && optimisticCard.elem) {
             const st = optimisticCard.elem.style;
+            // Restore the inline spacing the container layout had given the card
+            // (translate() overwrote it); wiping it breaks row/hand spacing.
+            const saved = optimisticMeta && optimisticMeta.saved;
             st.visibility = ""; st.transform = ""; st.position = ""; st.transition = "";
-            st.marginLeft = ""; st.marginRight = "";
+            st.marginLeft = saved ? saved.ml : ""; st.marginRight = saved ? saved.mr : "";
         }
         optimisticCard = null;
         optimisticMeta = null;
@@ -446,7 +449,8 @@
             if (!dest) return;
             clearOptimisticPlay();
             optimisticCard = card;
-            optimisticMeta = { own: true, uid: card.uid };
+            optimisticMeta = { own: true, uid: card.uid,
+                saved: { ml: card.elem.style.marginLeft, mr: card.elem.style.marginRight } };
             optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
             translateTo(card, player_me.hand, dest, true).catch(() => clearOptimisticPlay());
         } catch (error) {
