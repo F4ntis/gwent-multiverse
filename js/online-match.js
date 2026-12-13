@@ -460,7 +460,7 @@
 
     // Host -> guest: the host announces a card flight the moment it starts so
     // the guest can play the same animation instead of waiting for the end.
-    function sendMoveHint(card, dest) {
+    function sendMoveHint(card, dest, srcKind) {
         if (role() !== "host" || !card || !card.holder) return;
         const seats = game.onlineMatchContext && game.onlineMatchContext.seatUsers;
         if (!seats) return;
@@ -472,11 +472,13 @@
             destKey = 5 - index;      // guest board is the host board reversed
         }
         sendRaw({ t: "move_hint", mover: card.holder === player_me ? "host" : "guest", dest: destKey,
-            name: card.name, faction: card.faction });
+            name: card.name, faction: card.faction, src: srcKind || "hand" });
     }
     function handleMoveHint(message) {
         try {
-            if (role() !== "guest" || message.mover !== "host") return;
+            if (role() !== "guest") return;
+            if (message.src && message.src !== "hand") { handleExtraMoveHint(message); return; }
+            if (message.mover !== "host") return;
             if (typeof player_op === "undefined" || !player_op || !player_op.hand.cards.length) return;
             const dest = message.dest === "weather" ? weather : board.row[message.dest];
             if (!dest) return;
@@ -496,6 +498,48 @@
             try { translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay()); }
             finally { window.GwentFlightMs = 0; }
         } catch (error) { clearOptimisticPlay(); }
+    }
+
+    // Cards sent from a deck or graveyard (muster, medic, ...): stand-in card
+    // that flies from the right pile and stays on the row until a snapshot
+    // that is older than its flight no longer matters.
+    let extraGhosts = [];
+    function handleExtraMoveHint(message) {
+        try {
+            const player = message.mover === "host" ? player_op : player_me;
+            const container = message.src === "deck" ? player.deck : message.src === "grave" ? player.grave : null;
+            const dest = message.dest === "weather" ? weather : board.row[message.dest];
+            if (!container || !dest) return;
+            const data = card_dict.find(c => c.name === message.name && c.row !== "leader" &&
+                (!message.faction || c.deck === message.faction)) ||
+                card_dict.find(c => c.name === message.name && c.row !== "leader");
+            if (!data) return;
+            const card = new Card(data, player);
+            if (!card.elem) return;
+            const entry = { card: card, born: performance.now() };
+            extraGhosts.push(entry);
+            entry.timer = setTimeout(() => removeExtraGhost(entry), 6000);
+            window.GwentFlightMs = 380;
+            try { translateTo(card, container, dest, true).catch(() => removeExtraGhost(entry)); }
+            finally { window.GwentFlightMs = 0; }
+        } catch (error) { /* purely cosmetic */ }
+    }
+    function removeExtraGhost(entry) {
+        clearTimeout(entry.timer);
+        if (entry.card && entry.card.elem) entry.card.elem.remove();
+        extraGhosts = extraGhosts.filter(e => e !== entry);
+    }
+    function settleExtraGhosts() {
+        if (!extraGhosts.length) return false;
+        const zones = [player_me.deck, player_me.grave, player_op.deck, player_op.grave]
+            .map(c => c && c.elem).filter(Boolean);
+        extraGhosts.slice().forEach(entry => {
+            const wait = Math.max(0, 400 - (performance.now() - entry.born));
+            setTimeout(() => removeExtraGhost(entry), wait);
+        });
+        window.GwentSkipZones = zones;
+        setTimeout(() => { window.GwentSkipZones = null; }, 80);
+        return true;
     }
 
     function setSkipFlip(elem, opHand) {
@@ -520,6 +564,7 @@
     }
 
     function applySnapshot(mirrored) {
+        settleExtraGhosts();
         // A snapshot that predates the move (e.g. sent before the host's card
         // landed) must not wipe the predicted flight: keep it until a snapshot
         // actually contains the move.

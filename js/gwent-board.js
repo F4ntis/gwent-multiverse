@@ -1223,14 +1223,23 @@ class Board {
 	}
 	
 	// Sends and translates a card from the source to a specified row name or CardContainer
+	// Online: tells the guest a card starts flying so it can play the same animation.
+	announceMove(card, dest, source) {
+		if (!game.onlineMatchContext || !source || !card || !card.holder) return false;
+		if (!(dest instanceof Row || dest === weather)) return false;
+		const kind = source === card.holder.hand ? "hand" : source === card.holder.deck ? "deck" :
+			source === card.holder.grave ? "grave" : null;
+		if (!kind || !window.GwentOnlineMatch || !window.GwentOnlineMatch.sendMoveHint) return false;
+		window.GwentOnlineMatch.sendMoveHint(card, dest, kind);
+		return true;
+	}
+
 	async moveTo(card, dest, source) {
 		if (!card)
 			return;
 		if (isString(dest))
 			dest = this.getRow(card, dest);
-		if (game.onlineMatchContext && source && card.holder && source === card.holder.hand &&
-			window.GwentOnlineMatch && window.GwentOnlineMatch.sendMoveHint)
-			window.GwentOnlineMatch.sendMoveHint(card, dest);
+		const hintSource = this.announceMove(card, dest, source);
 		await translateTo(card, source ? source : null, dest);
 		const playedFromHand = (card.collection === "cyberpunk" || card.collection === "starwars") &&
 			dest instanceof Row && source === card.holder.hand;
@@ -1241,8 +1250,8 @@ class Board {
 			const movedCard = source ? source.removeCard(card) : card;
 			if (movedCard)
 				await dest.addCard(movedCard);
-			if (game.onlineMatchContext && source === card.holder.hand && window.GwentOnlineMatch &&
-				window.GwentOnlineMatch.pushSnapshot) window.GwentOnlineMatch.pushSnapshot();
+			if (hintSource && window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
+				window.GwentOnlineMatch.pushSnapshot();
 		} finally {
 			if (playedFromHand) delete card.playedFromHand;
 			if (preserveBoardState) delete card.preserveBoardState;
@@ -1252,8 +1261,11 @@ class Board {
 	// Sends and translates a card from the source to a row name associated with the passed player
 	async addCardToRow(card, row_name, player, source) {
 		let row = this.getRow(card, row_name, player);
+		const hinted = this.announceMove(card, row, source);
 		await translateTo(card, source, row);
 		await row.addCard(card);
+		if (hinted && window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
+			window.GwentOnlineMatch.pushSnapshot();
 	}
 	
 	// Returns the CardCard associated with the row name that the card would be sent to
