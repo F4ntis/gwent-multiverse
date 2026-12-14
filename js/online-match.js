@@ -477,6 +477,7 @@
     // Card children get their positioning from the container they live in; a
     // stand-in sits in a hidden pile, so give them the same positioning here.
     function styleStandIn(card) {
+        card.onlineStandIn = card.holder === player_op;
         Array.from(card.elem.children).forEach(child => { child.style.position = "relative"; });
     }
     function handleMoveHint(message) {
