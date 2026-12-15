@@ -374,7 +374,7 @@ function onlineGuestReconcileSpecial(row, desired, containers) {
 	row.elem_special.appendChild(desired.elem);
 	desired.elem.classList.add("noclick");
 	if (oldRect) onlineAnimateMove(desired.elem, oldRect, desired.uid);
-	else {
+	else if (!(window.GwentSkipFlipUids instanceof Set && window.GwentSkipFlipUids.has(desired.uid))) {
 		desired.elem.classList.remove("online-card-enter");
 		void desired.elem.offsetWidth;
 		desired.elem.classList.add("online-card-enter");
