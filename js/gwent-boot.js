@@ -204,10 +204,32 @@ function onlineRestoreCardState(card, serialized, playersByUserId) {
 }
 
 // ---- FIX 3c: FLIP + enter animation when adding a card ----
+function onlineRestoreResetRowCardLayout(card) {
+	if (!card || !card.elem) return;
+	const style = card.elem.style;
+	// translateTo(..., true) intentionally leaves a flight transform in place
+	// until the matching snapshot arrives. Clear every temporary positioning
+	// property before the card is inserted into a row; Row.resize() then writes
+	// the row's canonical horizontal spacing.
+	style.position = "relative";
+	style.left = "";
+	style.right = "";
+	style.top = "";
+	style.bottom = "";
+	style.transform = "";
+	style.transition = "";
+	style.marginLeft = "";
+	style.marginRight = "";
+	style.marginTop = "";
+	style.marginBottom = "";
+	style.visibility = "";
+}
+
 function onlineRestoreAddCard(container, card, index) {
 	if (!card) return;
 	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
 	const oldRect = _oldRects.get(card.uid) || null;
+	if (container instanceof Row) onlineRestoreResetRowCardLayout(card);
 	CardContainer.prototype.addCard.call(container, card, index);
 	if (typeof container.resize === "function") container.resize();
 	if (oldRect) {
@@ -515,6 +537,10 @@ function onlineGuestReconcileSnapshot(options, context) {
 	_restoreUsedUids.clear();
 	const containers = onlineGuestGetContainers();
 	onlineGuestCaptureCardPositions(containers);
+	// Save visual positions first for FLIP, then remove stale flight/stacking
+	// styles from cards that are already in rows. This also covers cards which
+	// remain at the same logical index and therefore skip reinsertion.
+	board.row.forEach(row => row.cards.forEach(onlineRestoreResetRowCardLayout));
 	const allCards = new Set();
 	containers.forEach(container => (container.cards || []).forEach(card => allCards.add(card)));
 	board.row.forEach(row => { if (row.special) allCards.add(row.special); });
