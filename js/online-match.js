@@ -651,20 +651,29 @@
     const pendingCardEffects = new Map();
     const cardEffectPlayback = new Map();
 
-    function findBattlefieldCardForEffect(uid) {
-        if (typeof board !== "undefined" && board && Array.isArray(board.row)) {
-            for (const row of board.row) {
-                if (!row) continue;
-                if (row.special && row.special.uid === uid) return row.special;
-                const card = (row.cards || []).find(item => item && item.uid === uid);
-                if (card) return card;
-            }
-        }
-        if (typeof weather !== "undefined" && weather && Array.isArray(weather.cards)) {
-            const card = weather.cards.find(item => item && item.uid === uid);
+    function findGuestCardForEffect(uid) {
+        const containers = [];
+        if (typeof player_me !== "undefined" && player_me)
+            containers.push(player_me.hand, player_me.grave, player_me.deck);
+        if (typeof player_op !== "undefined" && player_op)
+            containers.push(player_op.hand, player_op.grave, player_op.deck);
+        if (typeof weather !== "undefined" && weather) containers.push(weather);
+        if (typeof board !== "undefined" && board && Array.isArray(board.row))
+            containers.push(...board.row);
+
+        for (const container of containers) {
+            if (!container) continue;
+            if (container.special && container.special.uid === uid &&
+                container.special.elem && container.special.elem.isConnected)
+                return container.special;
+            const card = (container.cards || []).find(item =>
+                item && item.uid === uid && item.elem && item.elem.isConnected
+            );
             if (card) return card;
         }
-        return null;
+        const cached = typeof ONLINE_CARD_CACHE !== "undefined"
+            ? ONLINE_CARD_CACHE.get(uid) : null;
+        return cached && cached.elem && cached.elem.isConnected ? cached : null;
     }
 
     function playGuestCardEffect(card, effect) {
@@ -684,15 +693,14 @@
     function handleCardEffect(message) {
         if (role() !== "guest" || !message || !Number.isSafeInteger(message.uid) ||
             typeof message.name !== "string") return;
-        const card = findBattlefieldCardForEffect(message.uid);
+        const card = findGuestCardForEffect(message.uid);
         if (card && card.elem && card.elem.isConnected) {
             playGuestCardEffect(card, message);
             return;
         }
 
-        // Effects can arrive before the snapshot that moves the real card into
-        // its row. Queue them by host UID instead of playing on a temporary
-        // flight card (or dropping them); flush after the snapshot is applied.
+        // Effects can arrive before the snapshot moves the real card between
+        // containers. Queue by host UID and resolve after reconciliation.
         const pending = pendingCardEffects.get(message.uid) || [];
         pending.push({
             uid: message.uid,
@@ -712,7 +720,7 @@
                 pendingCardEffects.delete(uid);
                 continue;
             }
-            const card = findBattlefieldCardForEffect(uid);
+            const card = findGuestCardForEffect(uid);
             if (!card || !card.elem || !card.elem.isConnected) {
                 pendingCardEffects.set(uid, valid);
                 continue;
