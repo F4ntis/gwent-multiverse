@@ -901,6 +901,12 @@ class Card {
 	
 	// Animates an ability effect
 	async animate(name, bFade = true, bExpand = true) {
+		// Ability overlays are local engine effects. Mirror them explicitly so
+		// the guest sees Medic, Muster, Bond and other triggered animations too.
+		if (game && game.onlineMatchContext && window.GwentOnlineMatch &&
+			typeof window.GwentOnlineMatch.sendCardEffect === "function") {
+			window.GwentOnlineMatch.sendCardEffect(this, name, bFade, bExpand);
+		}
 		AudioManager.playSFX(name);
 		if (name === "scorch") {
 			return await this.scorch(name);

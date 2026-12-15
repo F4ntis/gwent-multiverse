@@ -556,6 +556,12 @@ class Deck extends CardContainer {
 			return;
 		if (hand === player_op.hand)
 		{
+			// The host keeps the guest's hand hidden locally. Send a UID-only
+			// hint so the guest can animate its own deck-to-hand draw.
+			if (game.onlineMatchContext && window.GwentOnlineMatch &&
+				typeof window.GwentOnlineMatch.sendMoveHint === "function") {
+				window.GwentOnlineMatch.sendMoveHint(movedCard, hand, "deck");
+			}
 			hand.addCard(movedCard);
 		}
 		else

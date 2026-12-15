@@ -54,8 +54,8 @@ check("S06", ncCleaveTargets(weak).length, 0, "Cleave at 9 total power → nothi
 const strong = [card("A", 4), card("B", 6)].map(c => ({ ...c, ctx: {} }));
 check("S06", ncCleaveTargets(strong).map(c => c.name), ["B"], "Cleave at 10 total power → the strongest dies");
 
-// S07 — Take Control: a Spy from hand draws 2, a resurrected one draws 1
-check("S07", [ncSpyDrawCount(card("Kiwi", 5, ["spy"])), ncSpyDrawCount(card("Kiwi", 5, ["spy"], { fromMedic: true }))], [2, 1], "Spy from hand draws 2, resurrected draws 1");
+// S07 — Night City Spies always draw 2, including when revived by a Medic.
+check("S07", [ncSpyDrawCount(card("Kiwi", 5, ["spy"])), ncSpyDrawCount(card("Kiwi", 5, ["spy"], { fromMedic: true }))], [2, 2], "Spy from hand or revived by a Medic draws 2");
 
 // S08 — Medic: no artificial chain limit; the graveyard controls available revives
 check("S08", [0, 1, 2, 10, 100, -1].map(ncMedicResurrections),

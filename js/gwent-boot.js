@@ -23,38 +23,31 @@ function onlinePulseScore(elem) {
     setTimeout(() => elem.classList.remove("online-score-pop"), 420);
 }
 
-function onlineAnimateMove(elem, oldRect) {
-    // A predicted flight already showed this move: skip the replay for that
-    // card only (own card element, or any card that started in the opponent's
-    // hand), so muster/medic/spy moves in the same snapshot still animate.
-    if (window.GwentSkipFlipElem === elem) return;
-    if (window.GwentSkipZones && oldRect && window.GwentSkipZones.some(z => {
-        const r = z.getBoundingClientRect();
-        return oldRect.top < r.bottom + 4 && oldRect.bottom > r.top - 4 &&
-            oldRect.left < r.right + 4 && oldRect.right > r.left - 4;
-    })) return;
-    if (window.GwentSkipOpHandFlip && oldRect) {
-        const hand = document.getElementById("hand-op");
-        const hr = hand ? hand.getBoundingClientRect() : null;
-        if (hr && oldRect.top < hr.bottom + 4 && oldRect.bottom > hr.top - 4 &&
-            oldRect.left < hr.right + 4 && oldRect.right > hr.left - 4) return;
-    }
-    if (!oldRect || !elem || !elem.isConnected) return;
-    const newRect = elem.getBoundingClientRect();
-    const dx = oldRect.left - newRect.left;
-    const dy = oldRect.top - newRect.top;
-    if (dx === 0 && dy === 0) return;
-    // Start from the old position without transitioning, force a layout read,
-    // then clear the inline transition so the .online-card-move rule can play.
-    elem.style.transition = "none";
-    elem.style.transform = `translate(${dx}px, ${dy}px)`;
-    void elem.offsetWidth;
-    requestAnimationFrame(() => {
-        elem.style.transition = "";
-        elem.classList.add("online-card-move");
-        elem.style.transform = "";
-        setTimeout(() => elem.classList.remove("online-card-move"), 400);
-    });
+function onlineAnimateMove(elem, oldRect, uid) {
+	// A predicted move is already visible on the guest. Suppress only the
+	// matching card UID; broad pile-zone suppression also hid unrelated moves.
+	if (window.GwentSkipFlipElem === elem) return;
+	if (window.GwentSkipFlipUids instanceof Set && window.GwentSkipFlipUids.has(uid)) return;
+	if (window.GwentSkipOpHandFlip && oldRect) {
+		const hand = document.getElementById("hand-op");
+		const hr = hand ? hand.getBoundingClientRect() : null;
+		if (hr && oldRect.top < hr.bottom + 4 && oldRect.bottom > hr.top - 4 &&
+			oldRect.left < hr.right + 4 && oldRect.right > hr.left - 4) return;
+	}
+	if (!oldRect || !elem || !elem.isConnected) return;
+	const newRect = elem.getBoundingClientRect();
+	const dx = oldRect.left - newRect.left;
+	const dy = oldRect.top - newRect.top;
+	if (dx === 0 && dy === 0) return;
+	elem.style.transition = "none";
+	elem.style.transform = "translate(" + dx + "px, " + dy + "px)";
+	void elem.offsetWidth;
+	requestAnimationFrame(() => {
+		elem.style.transition = "";
+		elem.classList.add("online-card-move");
+		elem.style.transform = "";
+		setTimeout(() => elem.classList.remove("online-card-move"), 400);
+	});
 }
 
 function buildOnlineClassicDeck(selection) {
@@ -219,9 +212,11 @@ function onlineRestoreAddCard(container, card, index) {
 	if (typeof container.resize === "function") container.resize();
 	if (oldRect) {
 		// Card was already on the guest board - animate the position change.
-		onlineAnimateMove(card.elem, oldRect);
-	} else if (card.elem) {
-		// Brand-new card - fade + scale in.
+		onlineAnimateMove(card.elem, oldRect, card.uid);
+	} else if (card.elem && !(window.GwentSkipFlipUids instanceof Set &&
+		window.GwentSkipFlipUids.has(card.uid))) {
+		// Brand-new card - fade + scale in, unless its matching move hint
+		// already displayed the full flight from the source pile.
 		card.elem.classList.remove("online-card-enter");
 		void card.elem.offsetWidth;  // force reflow
 		card.elem.classList.add("online-card-enter");
@@ -378,8 +373,8 @@ function onlineGuestReconcileSpecial(row, desired, containers) {
 	row.special = desired;
 	row.elem_special.appendChild(desired.elem);
 	desired.elem.classList.add("noclick");
-	if (oldRect) onlineAnimateMove(desired.elem, oldRect);
-	else {
+	if (oldRect) onlineAnimateMove(desired.elem, oldRect, desired.uid);
+	else if (!(window.GwentSkipFlipUids instanceof Set && window.GwentSkipFlipUids.has(desired.uid))) {
 		desired.elem.classList.remove("online-card-enter");
 		void desired.elem.offsetWidth;
 		desired.elem.classList.add("online-card-enter");
