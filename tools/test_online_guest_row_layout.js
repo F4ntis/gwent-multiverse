@@ -120,4 +120,28 @@ assert.match(online, /pendingCardEffects\.clear\(\)/);
 assert.match(online, /function handleCardEffect\(message\)[\s\S]*?pendingCardEffects\.set\(message\.uid, pending\)/);
 assert.doesNotMatch(online, /function findGuestCardForEffect\(uid\)/);
 
-console.log("Online guest row/multi-card/effect checks passed.");
+
+const pendingMoves = [];
+const queueMatch = boot.match(/function onlineQueueRestoredCardAnimation\\(card, oldRect\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
+assert.ok(queueMatch, "Snapshot restore must queue card movement animations.");
+const queueRestored = new Function("_pendingOnlineCardAnimations", "window", "card", "oldRect", queueMatch[1]);
+const element = { style: {}, isConnected: true };
+const animatedCard = { elem: element, uid: 901 };
+queueRestored(pendingMoves, {}, animatedCard, { left: 10, top: 20 });
+assert.equal(pendingMoves.length, 1);
+assert.equal(pendingMoves[0].elem, element);
+assert.equal(pendingMoves[0].uid, 901);
+assert.equal(pendingMoves[0].oldRect.left, 10);
+const flushMatch = boot.match(/function onlineFlushRestoredCardAnimations\\(\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
+assert.ok(flushMatch, "Queued animations must run in a final flush.");
+assert.match(boot, /onlineFlushRestoredCardAnimations\\(\\);\\s*_oldRects\\.clear\\(\\);/);
+assert.match(boot, /onlineQueueRestoredCardAnimation\\(desired, oldRect\\)/);
+assert.match(boot, /onlineQueueRestoredCardAnimation\\(card, oldRect\\)/);
+
+const effectLookup = online.match(/function findGuestCardForEffect\\(uid\\)\\s*\\{([\\s\\S]*?)\\n    \\}/);
+assert.ok(effectLookup, "Guest effects must resolve cards in any active visible container.");
+assert.match(effectLookup[1], /player_me\.grave/);
+assert.match(effectLookup[1], /player_op\.grave/);
+assert.match(effectLookup[1], /elem\.isConnected/);
+
+console.log("Online guest final-layout/effect-target checks passed.");
