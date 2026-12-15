@@ -151,7 +151,7 @@
         }
         if ((message.t === "snapshot" || message.t === "intent" || message.t === "redraw_start" ||
              message.t === "carousel_request" || message.t === "popup_request" || message.t === "row_request" ||
-             message.t === "notify" || message.t === "move_hint") &&
+             message.t === "notify" || message.t === "move_hint" || message.t === "card_fx") &&
             window.GwentOnlineMatch && window.GwentOnlineMatch.handleMessage(message))
             return;
         switch (message.t) {
