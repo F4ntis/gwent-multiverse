@@ -20,12 +20,46 @@ const cardRule = css.match(/\.field-row\s*>\s*\.row-cards\s*>\s*\.card\s*\{([^}]
 assert.ok(cardRule, "Cards inside battlefield rows must have their own positioning rule.");
 assert.match(cardRule[1], /position\s*:\s*relative\s*;/);
 
-const normalizer = boot.match(/function onlineGuestNormalizeRowLayout\(container\)\s*\{([\s\S]*?)\n\}/);
-assert.ok(normalizer, "Online snapshot restore must normalize guest row layout.");
-assert.match(normalizer[1], /container instanceof Row/);
-assert.match(normalizer[1], /flexDirection\s*=\s*"row"/);
-assert.match(normalizer[1], /flexWrap\s*=\s*"nowrap"/);
-assert.match(normalizer[1], /card\.elem\.style\.position\s*=\s*"relative"/);
-assert.match(boot, /if \(container instanceof Row\) onlineGuestNormalizeRowLayout\(container\);/);
+const resetMatch = boot.match(/function onlineRestoreResetRowCardLayout\(card\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(resetMatch, "Row cards must be cleared of stale movement styles before insertion.");
+assert.match(resetMatch[1], /style\.transform\s*=\s*""/);
+assert.match(resetMatch[1], /style\.marginRight\s*=\s*""/);
+assert.match(resetMatch[1], /style\.marginLeft\s*=\s*""/);
+assert.match(resetMatch[1], /style\.position\s*=\s*"relative"/);
+
+const resetRowCardLayout = new Function("card", resetMatch[1]);
+const style = {
+  position: "absolute",
+  left: "24px",
+  right: "12px",
+  top: "18px",
+  bottom: "8px",
+  transform: "translate(120px, 45px)",
+  transition: "transform 0.4s",
+  marginLeft: "9px",
+  marginRight: "-80px",
+  marginTop: "7px",
+  marginBottom: "5px",
+  visibility: "hidden"
+};
+resetRowCardLayout({ elem: { style } });
+assert.equal(style.position, "relative");
+for (const property of [
+  "left", "right", "top", "bottom", "transform", "transition",
+  "marginLeft", "marginRight", "marginTop", "marginBottom", "visibility"
+]) {
+  assert.equal(style[property], "", `Stale row-card style ${property} must be cleared.`);
+}
+
+const addCardMatch = boot.match(/function onlineRestoreAddCard\(container, card, index\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(addCardMatch, "Both snapshot restore paths must use the shared card insertion helper.");
+assert.match(addCardMatch[1], /container instanceof Row\) onlineRestoreResetRowCardLayout\(card\)/);
+
+const reconcileMatch = boot.match(/function onlineGuestReconcileSnapshot\(options, context\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(reconcileMatch, "Guest snapshots must be reconciled through the expected function.");
+assert.match(
+  reconcileMatch[1],
+  /onlineGuestCaptureCardPositions\(containers\);\s*\/\/ Save visual positions first[\s\S]*?board\.row\.forEach\(row => row\.cards\.forEach\(onlineRestoreResetRowCardLayout\)\);/
+);
 
 console.log("Online guest row layout checks passed.");
