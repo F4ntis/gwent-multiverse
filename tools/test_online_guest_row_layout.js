@@ -51,12 +51,14 @@ for (const property of [
   "left", "right", "top", "bottom", "transform", "transition",
   "marginLeft", "marginRight", "marginTop", "marginBottom", "visibility"
 ]) {
-  assert.equal(style[property], "", `Stale row-card style ${property} must be cleared.`);
+  assert.equal(style[property], "", "Stale row-card style must be cleared: " + property);
 }
 
 const addCardMatch = boot.match(/function onlineRestoreAddCard\(container, card, index\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(addCardMatch, "Both snapshot restore paths must use the shared card insertion helper.");
 assert.match(addCardMatch[1], /container instanceof Row\) onlineRestoreResetRowCardLayout\(card\)/);
+assert.match(addCardMatch[1], /onlineQueueRestoredCardAnimation\(card, oldRect\)/);
+assert.doesNotMatch(addCardMatch[1], /onlineAnimateMove\(/);
 
 const reconcileMatch = boot.match(/function onlineGuestReconcileSnapshot\(options, context\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(reconcileMatch, "Guest snapshots must be reconciled through the expected function.");
@@ -64,9 +66,10 @@ assert.match(
   reconcileMatch[1],
   /onlineGuestCaptureCardPositions\(containers\);\s*\/\/ Save visual positions first[\s\S]*?board\.row\.forEach\(row => row\.cards\.forEach\(onlineRestoreResetRowCardLayout\)\);/
 );
+assert.match(reconcileMatch[1], /onlineFlushRestoredCardAnimations\(\);/);
 
-// Deck/grave moves must use the authoritative snapshot's real old/new card
-// rectangles. Only hidden-hand moves should spawn temporary flight stand-ins.
+// Deck/grave moves use the authoritative snapshot's real old/new card
+// rectangles. Only hidden-hand plays use temporary flight stand-ins.
 const announceMatch = boardSource.match(/announceMove\(card, dest, source, options = \{\}\)\s*\{([\s\S]*?)\n\t\}/);
 assert.ok(announceMatch, "Online movement announcements must expose per-move options.");
 const announceMove = new Function("game", "Row", "weather", "window", "card", "dest", "source", "options", announceMatch[1]);
@@ -85,7 +88,7 @@ assert.equal(hintCount, 0, "Grave moves must use snapshot reconciliation.");
 assert.equal(announceMove(environment, FakeRow, fakeWeather, fakeWindow, { holder }, new FakeRow(), hand, {}), true);
 assert.equal(hintCount, 1, "Hidden-hand plays still need a temporary flight.");
 assert.equal(announceMove(environment, FakeRow, fakeWeather, fakeWindow, { holder }, new FakeRow(), hand, { suppressMoveHint: true }), true);
-assert.equal(hintCount, 1, "A batched Muster move must be able to suppress individual flights.");
+assert.equal(hintCount, 1, "Batched moves can suppress individual flights.");
 
 const addToRowMatch = boardSource.match(/async addCardToRow\(card, row_name, player, source, options = \{\}\)\s*\{([\s\S]*?)\n\t\}/);
 assert.ok(addToRowMatch, "Card-to-row placement must support snapshot batching.");
@@ -101,23 +104,39 @@ const handOnlyHints = online.match(/function handleMoveHint\(message\)\s*\{([\s\
 assert.ok(handOnlyHints, "Guest move-hint handler must be present.");
 assert.match(handOnlyHints[1], /message\.src !== "hand"/);
 
-const battlefieldLookup = online.match(/function findBattlefieldCardForEffect\(uid\)\s*\{([\s\S]*?)\n    \}/);
-assert.ok(battlefieldLookup, "Card effects must resolve against actual battlefield cards.");
-const findBattlefieldCard = new Function("board", "weather", "uid", battlefieldLookup[1]);
-const rowCard = { uid: 41 };
-const specialCard = { uid: 42 };
-const weatherCard = { uid: 43 };
-const row = { cards: [rowCard], special: specialCard };
-assert.equal(findBattlefieldCard({ row: [row] }, { cards: [weatherCard] }, 41), rowCard);
-assert.equal(findBattlefieldCard({ row: [row] }, { cards: [weatherCard] }, 42), specialCard);
-assert.equal(findBattlefieldCard({ row: [row] }, { cards: [weatherCard] }, 43), weatherCard);
-assert.equal(findBattlefieldCard({ row: [row] }, { cards: [] }, 99), null);
+// A whole snapshot adds several cards before measuring any destination.
+// Verify queuing stores source rects and the final flush consumes the batch.
+const pendingMoves = [];
+const queueMatch = boot.match(/function onlineQueueRestoredCardAnimation\(card, oldRect\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(queueMatch, "Snapshot restore must queue card movement animations.");
+const queueRestored = new Function("_pendingOnlineCardAnimations", "window", "card", "oldRect", queueMatch[1]);
+const element = { style: {}, isConnected: true };
+const animatedCard = { elem: element, uid: 901 };
+queueRestored(pendingMoves, {}, animatedCard, { left: 10, top: 20 });
+assert.equal(pendingMoves.length, 1);
+assert.equal(pendingMoves[0].elem, element);
+assert.equal(pendingMoves[0].uid, 901);
+assert.equal(pendingMoves[0].oldRect.left, 10);
+const flushMatch = boot.match(/function onlineFlushRestoredCardAnimations\(\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(flushMatch, "Queued animations must run in a final flush.");
+assert.match(boot, /onlineFlushRestoredCardAnimations\(\);\s*_oldRects\.clear\(\);/);
+assert.match(boot, /onlineQueueRestoredCardAnimation\(desired, oldRect\)/);
+assert.match(boot, /onlineQueueRestoredCardAnimation\(card, oldRect\)/);
+assert.match(boot, /onlineFlushRestoredCardAnimations\(\);\s*_oldRects\.clear\(\);/);
 
+// Effects resolve against the connected real card in any active visible
+// container, including the graveyard.
+const effectLookup = online.match(/function findGuestCardForEffect\(uid\)\s*\{([\s\S]*?)\n    \}/);
+assert.ok(effectLookup, "Guest effects must resolve cards in any active visible container.");
+assert.match(effectLookup[1], /player_me\.hand/);
+assert.match(effectLookup[1], /player_me\.grave/);
+assert.match(effectLookup[1], /player_op\.hand/);
+assert.match(effectLookup[1], /player_op\.grave/);
+assert.match(effectLookup[1], /elem\.isConnected/);
 assert.match(online, /const pendingCardEffects = new Map\(\)/);
 assert.match(online, /function flushPendingCardEffects\(\)/);
 assert.match(online, /flushPendingCardEffects\(\);/);
 assert.match(online, /pendingCardEffects\.clear\(\)/);
 assert.match(online, /function handleCardEffect\(message\)[\s\S]*?pendingCardEffects\.set\(message\.uid, pending\)/);
-assert.doesNotMatch(online, /function findGuestCardForEffect\(uid\)/);
 
-console.log("Online guest row/multi-card/effect checks passed.");
+console.log("Online guest final-layout/effect-target checks passed.");
