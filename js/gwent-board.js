@@ -556,12 +556,8 @@ class Deck extends CardContainer {
 			return;
 		if (hand === player_op.hand)
 		{
-			// The host keeps the guest's hand hidden locally. Send a UID-only
-			// hint so the guest can animate its own deck-to-hand draw.
-			if (game.onlineMatchContext && window.GwentOnlineMatch &&
-				typeof window.GwentOnlineMatch.sendMoveHint === "function") {
-				window.GwentOnlineMatch.sendMoveHint(movedCard, hand, "deck");
-			}
+			// The guest receives this draw in the next authoritative snapshot.
+			// Its real card element can then FLIP from the deck position into hand.
 			hand.addCard(movedCard);
 		}
 		else
@@ -1230,13 +1226,21 @@ class Board {
 	
 	// Sends and translates a card from the source to a specified row name or CardContainer
 	// Online: tells the guest a card starts flying so it can play the same animation.
-	announceMove(card, dest, source) {
+	announceMove(card, dest, source, options = {}) {
 		if (!game.onlineMatchContext || !source || !card || !card.holder) return false;
 		if (!(dest instanceof Row || dest === weather)) return false;
 		const kind = source === card.holder.hand ? "hand" : source === card.holder.deck ? "deck" :
 			source === card.holder.grave ? "grave" : null;
-		if (!kind || !window.GwentOnlineMatch || !window.GwentOnlineMatch.sendMoveHint) return false;
-		window.GwentOnlineMatch.sendMoveHint(card, dest, kind);
+		if (!kind || !window.GwentOnlineMatch ||
+			typeof window.GwentOnlineMatch.pushSnapshot !== "function") return false;
+
+		// Hidden-hand plays still need a lightweight flight stand-in. Deck and
+		// grave moves are animated from the real card's previous rect during
+		// snapshot reconciliation, which gives each card its own final row slot.
+		if (kind === "hand" && !options.suppressMoveHint &&
+			typeof window.GwentOnlineMatch.sendMoveHint === "function") {
+			window.GwentOnlineMatch.sendMoveHint(card, dest, kind);
+		}
 		return true;
 	}
 
@@ -1265,12 +1269,13 @@ class Board {
 	}
 	
 	// Sends and translates a card from the source to a row name associated with the passed player
-	async addCardToRow(card, row_name, player, source) {
+	async addCardToRow(card, row_name, player, source, options = {}) {
 		let row = this.getRow(card, row_name, player);
-		const hinted = this.announceMove(card, row, source);
+		const hinted = this.announceMove(card, row, source, options);
 		await translateTo(card, source, row);
 		await row.addCard(card);
-		if (hinted && window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
+		if (hinted && !options.deferSnapshot &&
+			window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
 			window.GwentOnlineMatch.pushSnapshot();
 	}
 	

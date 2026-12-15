@@ -579,63 +579,37 @@
 
     function handleMoveHint(message) {
         try {
-            if (role() !== "guest" || !message) return;
+            // Only hidden-hand plays use temporary stand-ins. Deck and grave
+            // cards are present in the guest model and are animated from their
+            // actual source positions by snapshot reconciliation.
+            if (role() !== "guest" || !message || message.src !== "hand") return;
             const moverIsHost = message.mover === "host";
             if (!moverIsHost && message.mover !== "guest") return;
-
-            if (message.src === "hand") {
-                const dest = message.dest === "weather" ? weather : board.row[message.dest];
-                if (!dest) return;
-                if (moverIsHost) {
-                    if (typeof player_op === "undefined" || !player_op) return;
-                    const data = findHintCardData(message);
-                    if (!data) return;
-                    const card = new Card(data, player_op);
-                    startMoveFlight(message, card, player_op.hand, dest, true);
-                    return;
-                }
-
-                // The guest may already be animating its own ordinary play.
-                // Otherwise use a temporary card so the authoritative card stays
-                // in the hand until its snapshot arrives.
-                const existing = typeof player_me !== "undefined" && player_me
-                    ? player_me.hand.cards.find(item => Number.isSafeInteger(message.uid)
-                        ? item.uid === message.uid : item.name === message.name)
-                    : null;
-                if (existing && optimisticMeta && optimisticMeta.own && optimisticMeta.uid === existing.uid)
-                    return;
-                const data = findHintCardData(message, existing);
-                if (!data) return;
-                const card = new Card(data, player_me);
-                startMoveFlight(message, card, player_me.hand, dest, true);
-                return;
-            }
-
-            const player = moverIsHost ? player_op : player_me;
-            if (!player) return;
-
-            // A Clone Brotherhood draw belongs to the guest's own hidden deck.
-            // Animate it locally without transmitting the host's private draws.
-            if (message.src === "deck" && message.dest === "hand") {
-                if (moverIsHost) return;
-                const sourceCard = Number.isSafeInteger(message.uid)
-                    ? player_me.deck.cards.find(item => item.uid === message.uid)
-                    : null;
-                const data = findHintCardData(message, sourceCard);
-                if (!data) return;
-                const card = new Card(data, player_me);
-                startMoveFlight(message, card, player_me.deck, player_me.hand, true);
-                return;
-            }
-
-            const container = message.src === "deck" ? player.deck
-                : message.src === "grave" ? player.grave : null;
             const dest = message.dest === "weather" ? weather : board.row[message.dest];
-            if (!container || !dest) return;
-            const data = findHintCardData(message);
+            if (!dest) return;
+
+            if (moverIsHost) {
+                if (typeof player_op === "undefined" || !player_op) return;
+                const data = findHintCardData(message);
+                if (!data) return;
+                const card = new Card(data, player_op);
+                startMoveFlight(message, card, player_op.hand, dest, true);
+                return;
+            }
+
+            // The guest may already be animating its own ordinary play.
+            // Otherwise use a temporary card so the authoritative card stays
+            // in the hand until the snapshot commits the move.
+            const existing = typeof player_me !== "undefined" && player_me
+                ? player_me.hand.cards.find(item => Number.isSafeInteger(message.uid)
+                    ? item.uid === message.uid : item.name === message.name)
+                : null;
+            if (existing && optimisticMeta && optimisticMeta.own && optimisticMeta.uid === existing.uid)
+                return;
+            const data = findHintCardData(message, existing);
             if (!data) return;
-            const card = new Card(data, player);
-            startMoveFlight(message, card, container, dest, true);
+            const card = new Card(data, player_me);
+            startMoveFlight(message, card, player_me.hand, dest, true);
         } catch (error) {
             // A failed cosmetic prediction must never interrupt the real snapshot.
         }
@@ -674,32 +648,78 @@
         });
     }
 
-    function findGuestCardForEffect(uid) {
-        const flight = findMoveFlight(uid);
-        if (flight && flight.card) return flight.card;
-        if (optimisticCard && optimisticCard.uid === uid) return optimisticCard;
-        if (typeof ONLINE_CARD_CACHE !== "undefined" && ONLINE_CARD_CACHE.has(uid))
-            return ONLINE_CARD_CACHE.get(uid);
-        const players = [];
-        if (typeof player_me !== "undefined" && player_me) players.push(player_me);
-        if (typeof player_op !== "undefined" && player_op) players.push(player_op);
-        const containers = players.flatMap(player => [player.hand, player.deck, player.grave]);
-        containers.push(weather, ...(typeof board !== "undefined" && board ? board.row : []));
-        for (const container of containers) {
-            const card = container && container.cards &&
-                container.cards.find(item => item && item.uid === uid);
+    const pendingCardEffects = new Map();
+    const cardEffectPlayback = new Map();
+
+    function findBattlefieldCardForEffect(uid) {
+        if (typeof board !== "undefined" && board && Array.isArray(board.row)) {
+            for (const row of board.row) {
+                if (!row) continue;
+                if (row.special && row.special.uid === uid) return row.special;
+                const card = (row.cards || []).find(item => item && item.uid === uid);
+                if (card) return card;
+            }
+        }
+        if (typeof weather !== "undefined" && weather && Array.isArray(weather.cards)) {
+            const card = weather.cards.find(item => item && item.uid === uid);
             if (card) return card;
         }
         return null;
     }
 
+    function playGuestCardEffect(card, effect) {
+        if (!card || !card.elem || !card.elem.isConnected ||
+            typeof card.animate !== "function") return;
+        const previous = cardEffectPlayback.get(effect.uid) || Promise.resolve();
+        const next = previous.catch(() => {}).then(() =>
+            card.animate(effect.name, effect.bFade !== false, effect.bExpand !== false)
+        ).catch(() => {});
+        cardEffectPlayback.set(effect.uid, next);
+        next.then(() => {
+            if (cardEffectPlayback.get(effect.uid) === next)
+                cardEffectPlayback.delete(effect.uid);
+        });
+    }
+
     function handleCardEffect(message) {
         if (role() !== "guest" || !message || !Number.isSafeInteger(message.uid) ||
             typeof message.name !== "string") return;
-        const card = findGuestCardForEffect(message.uid);
-        if (!card || !card.elem || !card.elem.isConnected || typeof card.animate !== "function") return;
-        Promise.resolve(card.animate(message.name, message.bFade !== false, message.bExpand !== false))
-            .catch(() => {});
+        const card = findBattlefieldCardForEffect(message.uid);
+        if (card && card.elem && card.elem.isConnected) {
+            playGuestCardEffect(card, message);
+            return;
+        }
+
+        // Effects can arrive before the snapshot that moves the real card into
+        // its row. Queue them by host UID instead of playing on a temporary
+        // flight card (or dropping them); flush after the snapshot is applied.
+        const pending = pendingCardEffects.get(message.uid) || [];
+        pending.push({
+            uid: message.uid,
+            name: message.name,
+            bFade: message.bFade,
+            bExpand: message.bExpand,
+            expiresAt: Date.now() + 10000
+        });
+        pendingCardEffects.set(message.uid, pending);
+    }
+
+    function flushPendingCardEffects() {
+        const now = Date.now();
+        for (const [uid, effects] of pendingCardEffects) {
+            const valid = effects.filter(effect => effect.expiresAt > now);
+            if (!valid.length) {
+                pendingCardEffects.delete(uid);
+                continue;
+            }
+            const card = findBattlefieldCardForEffect(uid);
+            if (!card || !card.elem || !card.elem.isConnected) {
+                pendingCardEffects.set(uid, valid);
+                continue;
+            }
+            pendingCardEffects.delete(uid);
+            valid.forEach(effect => playGuestCardEffect(card, effect));
+        }
     }
 
     function snapshotReflectsPrediction(mirrored) {
@@ -740,6 +760,7 @@
             privateState: mirrored.privateState,
             selections: online()._selections ? online()._selections() : []
         })).then(() => {
+            flushPendingCardEffects();
             const localTurn = game.currPlayer === player_me;
             ui.enablePlayer(localTurn);
             const pass = document.getElementById("pass-button");
@@ -1251,6 +1272,8 @@
             applyChain = Promise.resolve();
             lastRedrawKey = "";
             guestRedrawPromise = null;
+            pendingCardEffects.clear();
+            cardEffectPlayback.clear();
             moveFlights.slice().forEach(removeMoveFlight);
             window.GwentSkipFlipUids = null;
             if (typeof Carousel !== "undefined" && Carousel.curr) Carousel.curr.cancel();

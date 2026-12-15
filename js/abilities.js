@@ -189,15 +189,27 @@ var ability_dict = {
 			if (units.length === 0)
 				return;
 			await card.animate("muster");
+			// Muster removes several cards from the deck/hand at once. Do not
+			// publish partial snapshots: the guest would otherwise remove every
+			// queued card from its deck before those cards have reached the row.
+			// One final snapshot lets the guest animate each real card from its
+			// source position into its own sorted battlefield slot.
 			await Promise.all(units.map(async p => {
 				const suppress = p[1].collection === "cyberpunk" || p[1].collection === "starwars";
 				if (suppress) p[1].suppressMuster = true;
 				try {
-					await board.addCardToRow(p[1], p[1].row, p[1].holder, p[0]);
+					await board.addCardToRow(
+						p[1], p[1].row, p[1].holder, p[0],
+						{ deferSnapshot: true, suppressMoveHint: true }
+					);
 				} finally {
 					if (suppress) delete p[1].suppressMuster;
 				}
 			}));
+			if (game.onlineMatchContext && window.GwentOnlineMatch &&
+				typeof window.GwentOnlineMatch.pushSnapshot === "function") {
+				window.GwentOnlineMatch.pushSnapshot();
+			}
 		}
 	},
 	spy: {
