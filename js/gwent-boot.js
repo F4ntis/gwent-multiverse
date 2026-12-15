@@ -747,7 +747,6 @@ window.GwentRestoreOnlineMatch = async function (options) {
 				hostUserId: hostUserId,
 				guestUserId: guestUserId
 			});
-			onlineFlushRestoredCardAnimations();
 			return;
 		} catch (error) {
 			// If an unusual token/card cannot be reconciled, recover from the
