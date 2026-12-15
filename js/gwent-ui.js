@@ -409,6 +409,8 @@ class UI {
 	// Sets up the graphics and description for a card preview
 	showPreviewVisuals(card){
 		this.previewCard = card;
+		if (window.GwentOnlineMatch && typeof window.GwentOnlineMatch.sendCardPreview === "function")
+			window.GwentOnlineMatch.sendCardPreview(card, false);
 		this.preview.classList.remove("hide");
 		setCardArtwork(this.preview.getElementsByClassName("card-lg")[0], card);
 		let desc_elem = this.preview.getElementsByClassName("card-description")[0];
@@ -417,6 +419,10 @@ class UI {
 	
 	// Hides the card preview then disables and removes highlighting from card destinations
 	hidePreview(){
+		if (this.previewCard && window.GwentOnlineMatch &&
+			typeof window.GwentOnlineMatch.sendCardPreview === "function") {
+			window.GwentOnlineMatch.sendCardPreview(this.previewCard, true);
+		}
 		document.getElementById("click-background").classList.add("noclick");
 		player_me.hand.cards.forEach( c => c.elem.classList.remove("noclick") );
 		document.getElementById('leader-me').classList.remove("noclick");
