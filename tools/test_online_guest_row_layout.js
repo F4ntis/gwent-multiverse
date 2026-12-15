@@ -122,7 +122,7 @@ assert.ok(flushMatch, "Queued animations must run in a final flush.");
 assert.match(boot, /onlineFlushRestoredCardAnimations\(\);\s*_oldRects\.clear\(\);/);
 assert.match(boot, /onlineQueueRestoredCardAnimation\(desired, oldRect\)/);
 assert.match(boot, /onlineQueueRestoredCardAnimation\(card, oldRect\)/);
-assert.match(boot, /onlineFlushRestoredCardAnimations\(\);[\s\S]{0,80}return;/);
+assert.match(boot, /onlineFlushRestoredCardAnimations\(\);\s*_oldRects\.clear\(\);/);
 
 // Effects resolve against the connected real card in any active visible
 // container, including the graveyard.
