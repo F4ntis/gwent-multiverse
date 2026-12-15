@@ -595,15 +595,19 @@
                     return;
                 }
 
-                // The guest already predicts ordinary plays from its own hand.
-                // Do not launch a second copy for the same card.
-                const card = typeof player_me !== "undefined" && player_me
+                // The guest may already be animating its own ordinary play.
+                // Otherwise use a temporary card so the authoritative card stays
+                // in the hand until its snapshot arrives.
+                const existing = typeof player_me !== "undefined" && player_me
                     ? player_me.hand.cards.find(item => Number.isSafeInteger(message.uid)
                         ? item.uid === message.uid : item.name === message.name)
                     : null;
-                if (!card || (optimisticMeta && optimisticMeta.own && optimisticMeta.uid === card.uid))
+                if (existing && optimisticMeta && optimisticMeta.own && optimisticMeta.uid === existing.uid)
                     return;
-                startMoveFlight(message, card, player_me.hand, dest, false);
+                const data = findHintCardData(message, existing);
+                if (!data) return;
+                const card = new Card(data, player_me);
+                startMoveFlight(message, card, player_me.hand, dest, true);
                 return;
             }
 
