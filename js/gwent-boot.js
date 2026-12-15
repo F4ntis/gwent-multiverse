@@ -350,6 +350,27 @@ function onlineGuestTakeUnassignedCard(available, used, ownerPlayer) {
 	}
 	return card;
 }
+function onlineGuestNormalizeRowLayout(container) {
+	if (!(container instanceof Row) || !container.elem) return;
+	// Snapshot restoration inserts cards through CardContainer's base method.
+	// Reassert the row's horizontal flex layout explicitly after every batch so
+	// inherited/inline positioning from a previous pile cannot stack cards.
+	const elem = container.elem;
+	elem.style.display = "flex";
+	elem.style.flexDirection = "row";
+	elem.style.flexWrap = "nowrap";
+	elem.style.alignItems = "center";
+	elem.style.justifyContent = "center";
+	container.cards.forEach(card => {
+		if (!card || !card.elem) return;
+		card.elem.style.position = "relative";
+		card.elem.style.left = "";
+		card.elem.style.top = "";
+		card.elem.style.bottom = "";
+	});
+	container.resize();
+}
+
 function onlineGuestReconcileContainer(container, desired, containers) {
 	const wanted = new Set(desired);
 	container.cards.slice().forEach(card => {
@@ -360,6 +381,7 @@ function onlineGuestReconcileContainer(container, desired, containers) {
 	});
 	if (container instanceof Grave && typeof container.setCardOffset === "function")
 		container.cards.forEach((card, index) => container.setCardOffset(card, index));
+	if (container instanceof Row) onlineGuestNormalizeRowLayout(container);
 }
 function onlineGuestReconcileSpecial(row, desired, containers) {
 	if (row.special === desired) {

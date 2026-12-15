@@ -1318,10 +1318,15 @@ main { background-image: url('img/boardtest8.png'); }
 }
 
 .field-row > .row-cards {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: nowrap;
+	justify-content: center;
 	align-items: center;
 }
 
 .field-row > .row-cards > .card {
+	position: relative;
 	height: auto;
 	aspect-ratio: 309 / 444;
 	flex: 0 1 4.45vw;
