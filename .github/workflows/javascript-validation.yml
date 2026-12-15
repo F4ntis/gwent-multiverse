@@ -1,0 +1,33 @@
+name: JavaScript validation
+
+on:
+  push:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          find js tools -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run existing regression tests
+        run: |
+          node tools/test_brothel_deck.js
+          node tools/test_draft_pools.js
+          node tools/test_nc_artwork.js
+          node tools/test_nightcity_rules.js
+          node tools/test_poker_rules.js
+          node tools/validate_asset_references.js
+          node tools/validate_nightcity_data.js
