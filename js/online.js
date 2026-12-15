@@ -12,7 +12,7 @@
     const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const CODE_LENGTH = 6;
     const PEER_PREFIX = "gwentmultiverse-";
-    const PROTOCOL_VERSION = 2;
+    const PROTOCOL_VERSION = 3;
 
     const state = {
         peer: null,
@@ -151,7 +151,8 @@
         }
         if ((message.t === "snapshot" || message.t === "intent" || message.t === "redraw_start" ||
              message.t === "carousel_request" || message.t === "popup_request" || message.t === "row_request" ||
-             message.t === "notify" || message.t === "move_hint" || message.t === "card_fx") &&
+             message.t === "notify" || message.t === "move_hint" || message.t === "card_fx" ||
+             message.t === "card_preview") &&
             window.GwentOnlineMatch && window.GwentOnlineMatch.handleMessage(message))
             return;
         switch (message.t) {
