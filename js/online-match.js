@@ -458,103 +458,246 @@
         }
     }
 
-    // Host -> guest: the host announces a card flight the moment it starts so
-    // the guest can play the same animation instead of waiting for the end.
+    // Host -> guest move events are cosmetic predictions. Keep every flight
+    // independently: Muster, Medic and draw effects may move several cards in
+    // one engine action, so a single optimisticCard slot is not sufficient.
     function sendMoveHint(card, dest, srcKind) {
         if (role() !== "host" || !card || !card.holder) return;
         const seats = game.onlineMatchContext && game.onlineMatchContext.seatUsers;
         if (!seats) return;
         let destKey;
         if (dest === weather) destKey = "weather";
+        else if (srcKind === "deck" && dest === card.holder.hand) destKey = "hand";
         else {
             const index = board.row.indexOf(dest);
             if (index < 0) return;
             destKey = 5 - index;      // guest board is the host board reversed
         }
-        sendRaw({ t: "move_hint", mover: card.holder === player_me ? "host" : "guest", dest: destKey,
-            name: card.name, faction: card.faction, src: srcKind || "hand" });
+        const mover = card.holder === player_me ? "host" : "guest";
+        const message = {
+            t: "move_hint", mover: mover, dest: destKey, src: srcKind || "hand",
+            uid: Number.isSafeInteger(card.uid) ? card.uid : undefined
+        };
+        // Do not reveal the host's private draw when a card enters a hidden hand.
+        if (destKey !== "hand") {
+            message.name = card.name;
+            message.faction = card.faction;
+            message.filename = card.filename;
+        }
+        sendRaw(message);
     }
-    // Card children get their positioning from the container they live in; a
-    // stand-in sits in a hidden pile, so give them the same positioning here.
+
+    function sendCardEffect(card, name, bFade, bExpand) {
+        if (role() !== "host" || !game || !game.onlineMatchContext ||
+            !card || !Number.isSafeInteger(card.uid) || typeof name !== "string") return false;
+        return sendRaw({
+            t: "card_fx", uid: card.uid, name: name,
+            bFade: bFade !== false, bExpand: bExpand !== false
+        });
+    }
+
+    // Card children get their positioning from their container; an online
+    // stand-in needs the same offset and child positioning as an AI card.
     function styleStandIn(card) {
         card.onlineStandIn = card.holder === player_op;
         Array.from(card.elem.children).forEach(child => { child.style.position = "relative"; });
     }
+
+    let moveFlights = [];
+
+    function findMoveFlight(uid) {
+        if (!Number.isSafeInteger(uid)) return null;
+        return moveFlights.find(entry => entry.uid === uid) || null;
+    }
+
+    function removeMoveFlight(entry) {
+        if (!entry) return;
+        if (entry.timer) clearTimeout(entry.timer);
+        moveFlights = moveFlights.filter(item => item !== entry);
+        const elem = entry.card && entry.card.elem;
+        if (!elem) return;
+        if (entry.temporary) {
+            elem.remove();
+            return;
+        }
+        const style = elem.style;
+        style.visibility = "";
+        style.transform = "";
+        style.position = "";
+        style.transition = "";
+        style.marginLeft = entry.saved ? entry.saved.ml : "";
+        style.marginRight = entry.saved ? entry.saved.mr : "";
+    }
+
+    function startMoveFlight(message, card, source, dest, temporary) {
+        if (!card || !card.elem || !source || !dest) return;
+        const uid = Number.isSafeInteger(message.uid) ? message.uid : null;
+        if (uid !== null && findMoveFlight(uid)) return;
+        if (temporary) styleStandIn(card);
+        const entry = {
+            uid: uid,
+            mover: message.mover,
+            source: message.src,
+            dest: message.dest,
+            card: card,
+            temporary: Boolean(temporary),
+            saved: {
+                ml: card.elem.style.marginLeft,
+                mr: card.elem.style.marginRight
+            },
+            born: performance.now(),
+            timer: null,
+            promise: null
+        };
+        moveFlights.push(entry);
+        entry.timer = setTimeout(() => removeMoveFlight(entry), 6000);
+        let flight;
+        window.GwentFlightMs = 380;
+        try {
+            // Call immediately: translate() reads GwentFlightMs before its first await.
+            flight = translateTo(card, source, dest, true);
+        } catch (error) {
+            removeMoveFlight(entry);
+            return;
+        } finally {
+            window.GwentFlightMs = 0;
+        }
+        entry.promise = Promise.resolve(flight).catch(() => removeMoveFlight(entry));
+    }
+
+    function findHintCardData(message, sourceCard) {
+        const name = message.name || (sourceCard && sourceCard.name);
+        const faction = message.faction || (sourceCard && sourceCard.faction);
+        const filename = message.filename || (sourceCard && sourceCard.filename);
+        if (!name) return null;
+        return card_dict.find(card => card.name === name && card.row !== "leader" &&
+            (!filename || card.filename === filename) && (!faction || card.deck === faction)) ||
+            card_dict.find(card => card.name === name && card.row !== "leader" &&
+                (!faction || card.deck === faction)) ||
+            card_dict.find(card => card.name === name && card.row !== "leader");
+    }
+
     function handleMoveHint(message) {
         try {
-            if (role() !== "guest") return;
-            if (message.src && message.src !== "hand") { handleExtraMoveHint(message); return; }
-            if (message.mover !== "host") return;
-            if (typeof player_op === "undefined" || !player_op || !player_op.hand.cards.length) return;
-            const dest = message.dest === "weather" ? weather : board.row[message.dest];
-            if (!dest) return;
-            // Build a stand-in card with the real face (the opponent's hand is
-            // hidden on this side, so its cards carry no identity yet).
-            const data = card_dict.find(c => c.name === message.name && c.row !== "leader" &&
-                (!message.faction || c.deck === message.faction)) ||
-                card_dict.find(c => c.name === message.name && c.row !== "leader");
-            if (!data) return;
-            const card = new Card(data, player_op);
-            if (!card.elem) return;
-            styleStandIn(card);
-            clearOptimisticPlay();
-            optimisticCard = card;
-            optimisticMeta = { own: false, ghost: true, opCount: player_op.hand.cards.length };
-            optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
-            window.GwentFlightMs = 380;
-            try { translateTo(card, player_op.hand, dest, true).catch(() => clearOptimisticPlay()); }
-            finally { window.GwentFlightMs = 0; }
-        } catch (error) { clearOptimisticPlay(); }
-    }
+            if (role() !== "guest" || !message) return;
+            const moverIsHost = message.mover === "host";
+            if (!moverIsHost && message.mover !== "guest") return;
 
-    // Cards sent from a deck or graveyard (muster, medic, ...): stand-in card
-    // that flies from the right pile and stays on the row until a snapshot
-    // that is older than its flight no longer matters.
-    let extraGhosts = [];
-    function handleExtraMoveHint(message) {
-        try {
-            const player = message.mover === "host" ? player_op : player_me;
-            const container = message.src === "deck" ? player.deck : message.src === "grave" ? player.grave : null;
+            if (message.src === "hand") {
+                const dest = message.dest === "weather" ? weather : board.row[message.dest];
+                if (!dest) return;
+                if (moverIsHost) {
+                    if (typeof player_op === "undefined" || !player_op) return;
+                    const data = findHintCardData(message);
+                    if (!data) return;
+                    const card = new Card(data, player_op);
+                    startMoveFlight(message, card, player_op.hand, dest, true);
+                    return;
+                }
+
+                // The guest already predicts ordinary plays from its own hand.
+                // Do not launch a second copy for the same card.
+                const card = typeof player_me !== "undefined" && player_me
+                    ? player_me.hand.cards.find(item => Number.isSafeInteger(message.uid)
+                        ? item.uid === message.uid : item.name === message.name)
+                    : null;
+                if (!card || (optimisticMeta && optimisticMeta.own && optimisticMeta.uid === card.uid))
+                    return;
+                startMoveFlight(message, card, player_me.hand, dest, false);
+                return;
+            }
+
+            const player = moverIsHost ? player_op : player_me;
+            if (!player) return;
+
+            // A Clone Brotherhood draw belongs to the guest's own hidden deck.
+            // Animate it locally without transmitting the host's private draws.
+            if (message.src === "deck" && message.dest === "hand") {
+                if (moverIsHost) return;
+                const sourceCard = Number.isSafeInteger(message.uid)
+                    ? player_me.deck.cards.find(item => item.uid === message.uid)
+                    : null;
+                const data = findHintCardData(message, sourceCard);
+                if (!data) return;
+                const card = new Card(data, player_me);
+                startMoveFlight(message, card, player_me.deck, player_me.hand, true);
+                return;
+            }
+
+            const container = message.src === "deck" ? player.deck
+                : message.src === "grave" ? player.grave : null;
             const dest = message.dest === "weather" ? weather : board.row[message.dest];
             if (!container || !dest) return;
-            const data = card_dict.find(c => c.name === message.name && c.row !== "leader" &&
-                (!message.faction || c.deck === message.faction)) ||
-                card_dict.find(c => c.name === message.name && c.row !== "leader");
+            const data = findHintCardData(message);
             if (!data) return;
             const card = new Card(data, player);
-            if (!card.elem) return;
-            styleStandIn(card);
-            const entry = { card: card, born: performance.now() };
-            extraGhosts.push(entry);
-            entry.timer = setTimeout(() => removeExtraGhost(entry), 6000);
-            window.GwentFlightMs = 380;
-            try { translateTo(card, container, dest, true).catch(() => removeExtraGhost(entry)); }
-            finally { window.GwentFlightMs = 0; }
-        } catch (error) { /* purely cosmetic */ }
-    }
-    function removeExtraGhost(entry) {
-        clearTimeout(entry.timer);
-        if (entry.card && entry.card.elem) entry.card.elem.remove();
-        extraGhosts = extraGhosts.filter(e => e !== entry);
-    }
-    function settleExtraGhosts() {
-        if (!extraGhosts.length) return false;
-        const zones = [player_me.deck, player_me.grave, player_op.deck, player_op.grave]
-            .map(c => c && c.elem).filter(Boolean);
-        extraGhosts.slice().forEach(entry => {
-            const wait = Math.max(0, 400 - (performance.now() - entry.born));
-            setTimeout(() => removeExtraGhost(entry), wait);
-        });
-        window.GwentSkipZones = zones;
-        setTimeout(() => { window.GwentSkipZones = null; }, 80);
-        return true;
+            startMoveFlight(message, card, container, dest, true);
+        } catch (error) {
+            // A failed cosmetic prediction must never interrupt the real snapshot.
+        }
     }
 
-    function setSkipFlip(elem, opHand) {
-        window.GwentSkipFlipElem = elem || null;
-        window.GwentSkipOpHandFlip = Boolean(opHand);
-        setTimeout(() => { window.GwentSkipFlipElem = null; window.GwentSkipOpHandFlip = false; }, 80);
+    function snapshotContainsMove(mirrored, entry) {
+        if (!entry || !Number.isSafeInteger(entry.uid) || !mirrored || !mirrored.state)
+            return false;
+        if (entry.dest === "weather")
+            return (mirrored.state.weather || []).some(card => card && card.uid === entry.uid);
+        if (entry.dest === "hand") {
+            const seatId = mirrored.state.seatUsers && mirrored.state.seatUsers.me;
+            const seats = mirrored.privateState && mirrored.privateState.seats;
+            const seat = seats && seats[seatId];
+            const hand = seat && seat.handCards;
+            return Array.isArray(hand) && hand.some(card => card && card.uid === entry.uid);
+        }
+        const index = Number(entry.dest);
+        const row = Number.isInteger(index) && mirrored.state.rows && mirrored.state.rows[index];
+        return Boolean(row && (
+            (row.cards || []).some(card => card && card.uid === entry.uid) ||
+            (row.special && row.special.uid === entry.uid)
+        ));
     }
+
+    function prepareMoveFlightsForSnapshot(mirrored) {
+        const matched = moveFlights.filter(entry => snapshotContainsMove(mirrored, entry));
+        if (!matched.length) {
+            window.GwentSkipFlipUids = null;
+            return Promise.resolve();
+        }
+        return Promise.all(matched.map(entry => Promise.resolve(entry.promise).catch(() => {}))).then(() => {
+            const skip = new Set(matched.filter(entry => entry.uid !== null).map(entry => entry.uid));
+            matched.forEach(removeMoveFlight);
+            window.GwentSkipFlipUids = skip;
+        });
+    }
+
+    function findGuestCardForEffect(uid) {
+        const flight = findMoveFlight(uid);
+        if (flight && flight.card) return flight.card;
+        if (optimisticCard && optimisticCard.uid === uid) return optimisticCard;
+        if (typeof ONLINE_CARD_CACHE !== "undefined" && ONLINE_CARD_CACHE.has(uid))
+            return ONLINE_CARD_CACHE.get(uid);
+        const players = [];
+        if (typeof player_me !== "undefined" && player_me) players.push(player_me);
+        if (typeof player_op !== "undefined" && player_op) players.push(player_op);
+        const containers = players.flatMap(player => [player.hand, player.deck, player.grave]);
+        containers.push(weather, ...(typeof board !== "undefined" && board ? board.row : []));
+        for (const container of containers) {
+            const card = container && container.cards &&
+                container.cards.find(item => item && item.uid === uid);
+            if (card) return card;
+        }
+        return null;
+    }
+
+    function handleCardEffect(message) {
+        if (role() !== "guest" || !message || !Number.isSafeInteger(message.uid) ||
+            typeof message.name !== "string") return;
+        const card = findGuestCardForEffect(message.uid);
+        if (!card || !card.elem || !card.elem.isConnected || typeof card.animate !== "function") return;
+        Promise.resolve(card.animate(message.name, message.bFade !== false, message.bExpand !== false))
+            .catch(() => {});
+    }
+
     function snapshotReflectsPrediction(mirrored) {
         try {
             if (!optimisticMeta) return true;
@@ -572,7 +715,7 @@
     }
 
     function applySnapshot(mirrored) {
-        settleExtraGhosts();
+        return prepareMoveFlightsForSnapshot(mirrored).then(() => {
         // A snapshot that predates the move (e.g. sent before the host's card
         // landed) must not wipe the predicted flight: keep it until a snapshot
         // actually contains the move.
@@ -616,6 +759,9 @@
             }
             game.updateTurnStatus();
             maybeGuestRedraw(mirrored.state);
+        }).finally(() => {
+            window.GwentSkipFlipUids = null;
+        });
         });
     }
 
@@ -1052,6 +1198,10 @@
                 handleMoveHint(message);
                 return true;
             }
+            if (message.t === "card_fx" && role() === "guest") {
+                handleCardEffect(message);
+                return true;
+            }
             if (message.t === "notify" && role() === "guest") {
                 if (typeof ui !== "undefined" && typeof ui.notification === "function")
                     ui.notification(message.key, message.duration || 900);
@@ -1084,6 +1234,7 @@
             sendRaw({ t: "redraw_start", myLimit: myLimit, theirLimit: theirLimit });
         },
         forwardNotification: forwardNotification,
+        sendCardEffect: sendCardEffect,
         // Clears pending synchronisation state when a match is left. Called for
         // both hosts and guests so a new match never inherits an old seq/queue.
         reset() {
@@ -1096,6 +1247,8 @@
             applyChain = Promise.resolve();
             lastRedrawKey = "";
             guestRedrawPromise = null;
+            moveFlights.slice().forEach(removeMoveFlight);
+            window.GwentSkipFlipUids = null;
             if (typeof Carousel !== "undefined" && Carousel.curr) Carousel.curr.cancel();
         },
         pushSnapshot: pushSnapshot,
