@@ -30,5 +30,6 @@ jobs:
           node tools/test_nightcity_rules.js
           node tools/test_poker_rules.js
           node tools/test_online_guest_row_layout.js
+          node tools/test_online_guest_action_preview.js
           node tools/validate_asset_references.js
           node tools/validate_nightcity_data.js

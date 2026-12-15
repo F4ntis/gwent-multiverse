@@ -496,6 +496,111 @@
         });
     }
 
+    let guestActionPreviewTimer = null;
+    let guestActionPreviewToken = 0;
+
+    function clearGuestActionPreviewTimer() {
+        if (guestActionPreviewTimer) clearTimeout(guestActionPreviewTimer);
+        guestActionPreviewTimer = null;
+        guestActionPreviewToken += 1;
+    }
+
+    function showGuestActionPreview(card) {
+        if (!card || typeof ui === "undefined" || !ui ||
+            typeof ui.showPreviewVisuals !== "function") return;
+        clearGuestActionPreviewTimer();
+        const token = guestActionPreviewToken;
+        if (ui.previewCard && ui.previewCard !== card &&
+            typeof ui.hidePreview === "function") {
+            ui.hidePreview();
+        }
+        ui.showPreviewVisuals(card);
+        // The host sends an explicit close event. This is only a safety net
+        // for dropped messages or a peer disconnect during the preview.
+        guestActionPreviewTimer = setTimeout(() => {
+            if (token === guestActionPreviewToken && ui.previewCard === card &&
+                typeof ui.hidePreview === "function") {
+                ui.hidePreview();
+            }
+            if (token === guestActionPreviewToken) guestActionPreviewTimer = null;
+        }, 15000);
+    }
+
+    function guestPreviewForIntent(intent) {
+        if (role() !== "guest" || !intent) return;
+        if (intent.kind === "leader") {
+            const leader = typeof player_me !== "undefined" && player_me ? player_me.leader : null;
+            if (leader) showGuestActionPreview(leader);
+            return;
+        }
+        if (intent.kind !== "play" && intent.kind !== "decoy") return;
+        const cards = typeof player_me !== "undefined" && player_me && player_me.hand
+            ? player_me.hand.cards : [];
+        const card = cards.find(item =>
+            Number.isSafeInteger(intent.cardUid) && item.uid === intent.cardUid
+        ) || cards.find(item => item && item.name === intent.cardName);
+        if (card && typeof cardNeedsPreview === "function" && cardNeedsPreview(card))
+            showGuestActionPreview(card);
+    }
+
+    function findGuestCardForPreview(message) {
+        if (message.leader === true)
+            return typeof player_op !== "undefined" && player_op ? player_op.leader : null;
+        if (!Number.isSafeInteger(message.uid) || typeof message.name !== "string") return null;
+
+        const containers = [];
+        if (typeof player_me !== "undefined" && player_me)
+            containers.push(player_me.hand, player_me.grave, player_me.deck);
+        if (typeof player_op !== "undefined" && player_op)
+            containers.push(player_op.hand, player_op.grave, player_op.deck);
+        if (typeof weather !== "undefined" && weather) containers.push(weather);
+        if (typeof board !== "undefined" && board && Array.isArray(board.row))
+            containers.push(...board.row);
+
+        for (const container of containers) {
+            if (!container) continue;
+            if (container.special && container.special.uid === message.uid &&
+                container.special.name === message.name) return container.special;
+            const card = (container.cards || []).find(item =>
+                item && item.uid === message.uid && item.name === message.name
+            );
+            if (card) return card;
+        }
+        const cached = typeof ONLINE_CARD_CACHE !== "undefined"
+            ? ONLINE_CARD_CACHE.get(message.uid) : null;
+        return cached && cached.name === message.name ? cached : null;
+    }
+
+    function handleCardPreview(message) {
+        if (role() !== "guest" || !message || typeof message !== "object") return;
+        if (message.close === true) {
+            clearGuestActionPreviewTimer();
+            const current = typeof ui !== "undefined" && ui ? ui.previewCard : null;
+            const matches = current && (
+                message.leader === true
+                    ? current.row === "leader"
+                    : current.uid === message.uid
+            );
+            if (matches && typeof ui.hidePreview === "function") ui.hidePreview();
+            return;
+        }
+        const card = findGuestCardForPreview(message);
+        if (card) showGuestActionPreview(card);
+    }
+
+    function sendCardPreview(card, close = false) {
+        if (role() !== "host" || !game || !game.onlineMatchContext ||
+            !card || !Number.isSafeInteger(card.uid) || typeof card.name !== "string") return false;
+        return sendRaw({
+            t: "card_preview",
+            uid: card.uid,
+            name: card.name,
+            faction: card.faction,
+            leader: card.row === "leader",
+            close: close === true
+        });
+    }
+
     // Card children get their positioning from their container; an online
     // stand-in needs the same offset and child positioning as an AI card.
     function styleStandIn(card) {
@@ -1235,6 +1340,10 @@
                 handleCardEffect(message);
                 return true;
             }
+            if (message.t === "card_preview" && role() === "guest") {
+                handleCardPreview(message);
+                return true;
+            }
             if (message.t === "notify" && role() === "guest") {
                 if (typeof ui !== "undefined" && typeof ui.notification === "function")
                     ui.notification(message.key, message.duration || 900);
@@ -1243,6 +1352,9 @@
             return false;
         },
         sendIntent(intent) {
+            // In the guest's browser, the host-authoritative engine does not
+            // execute UI preview code. Render the same card/leader preview here.
+            guestPreviewForIntent(intent);
             const sent = sendRaw({ t: "intent", intent: intent });
             if (sent) guestOptimisticPlay(intent);
             // Do not lock the guest's controls if the DataChannel is already
@@ -1251,12 +1363,10 @@
                 if (online()) online().reportError(new Error("The connection is unavailable. Reconnect before making a move."));
                 return false;
             }
-            // The guest cannot act again until the host publishes the resulting
-            // snapshot. Locking here also prevents a double click from queueing
-            // a second action for the next turn.
+            // Keep the intended preview visible while the host processes the
+            // move. The authoritative card_preview close event ends it.
             if (intent && intent.kind !== "redraw" && intent.kind !== "scoiatael_choice" &&
                 role() === "guest" && typeof ui !== "undefined") {
-                if (ui.previewCard) ui.cancel();
                 ui.enablePlayer(false);
                 const pass = document.getElementById("pass-button");
                 if (pass) pass.classList.add("noclick");
@@ -1268,6 +1378,7 @@
         },
         forwardNotification: forwardNotification,
         sendCardEffect: sendCardEffect,
+        sendCardPreview: sendCardPreview,
         // Clears pending synchronisation state when a match is left. Called for
         // both hosts and guests so a new match never inherits an old seq/queue.
         reset() {
@@ -1282,6 +1393,7 @@
             guestRedrawPromise = null;
             pendingCardEffects.clear();
             cardEffectPlayback.clear();
+            clearGuestActionPreviewTimer();
             moveFlights.slice().forEach(removeMoveFlight);
             window.GwentSkipFlipUids = null;
             if (typeof Carousel !== "undefined" && Carousel.curr) Carousel.curr.cancel();
