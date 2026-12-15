@@ -14,6 +14,9 @@ var player_me, player_op;
 const ONLINE_CARD_CACHE = new Map();
 const _restoreUsedUids = new Set();
 let _oldRects = new Map();
+// Snapshot restore can add several cards to one row. Defer animations until
+// every container has its final contents and dimensions.
+let _pendingOnlineCardAnimations = [];
 
 function onlinePulseScore(elem) {
     if (!elem) return;
@@ -225,6 +228,34 @@ function onlineRestoreResetRowCardLayout(card) {
 	style.visibility = "";
 }
 
+function onlineQueueRestoredCardAnimation(card, oldRect) {
+	if (!card || !card.elem) return;
+	_pendingOnlineCardAnimations.push({
+		elem: card.elem,
+		uid: card.uid,
+		oldRect: oldRect || null,
+		enter: !oldRect && !(window.GwentSkipFlipUids instanceof Set &&
+			window.GwentSkipFlipUids.has(card.uid))
+	});
+}
+
+function onlineFlushRestoredCardAnimations() {
+	const pending = _pendingOnlineCardAnimations;
+	_pendingOnlineCardAnimations = [];
+	pending.forEach(item => {
+		const elem = item.elem;
+		if (!elem || !elem.isConnected) return;
+		if (item.oldRect) {
+			onlineAnimateMove(elem, item.oldRect, item.uid);
+		} else if (item.enter) {
+			elem.classList.remove("online-card-enter");
+			void elem.offsetWidth;
+			elem.classList.add("online-card-enter");
+			setTimeout(() => elem.classList.remove("online-card-enter"), 320);
+		}
+	});
+}
+
 function onlineRestoreAddCard(container, card, index) {
 	if (!card) return;
 	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
@@ -232,18 +263,8 @@ function onlineRestoreAddCard(container, card, index) {
 	if (container instanceof Row) onlineRestoreResetRowCardLayout(card);
 	CardContainer.prototype.addCard.call(container, card, index);
 	if (typeof container.resize === "function") container.resize();
-	if (oldRect) {
-		// Card was already on the guest board - animate the position change.
-		onlineAnimateMove(card.elem, oldRect, card.uid);
-	} else if (card.elem && !(window.GwentSkipFlipUids instanceof Set &&
-		window.GwentSkipFlipUids.has(card.uid))) {
-		// Brand-new card - fade + scale in, unless its matching move hint
-		// already displayed the full flight from the source pile.
-		card.elem.classList.remove("online-card-enter");
-		void card.elem.offsetWidth;  // force reflow
-		card.elem.classList.add("online-card-enter");
-		setTimeout(() => card.elem.classList.remove("online-card-enter"), 320);
-	}
+	// Measure destinations only after every card in this snapshot is placed.
+	onlineQueueRestoredCardAnimation(card, oldRect);
 }
 
 
@@ -414,16 +435,11 @@ function onlineGuestReconcileSpecial(row, desired, containers) {
 	if (!desired) return;
 	const oldRect = _oldRects.get(desired.uid) || null;
 	onlineGuestDetachCard(desired, containers);
+	onlineRestoreResetRowCardLayout(desired);
 	row.special = desired;
 	row.elem_special.appendChild(desired.elem);
 	desired.elem.classList.add("noclick");
-	if (oldRect) onlineAnimateMove(desired.elem, oldRect, desired.uid);
-	else if (!(window.GwentSkipFlipUids instanceof Set && window.GwentSkipFlipUids.has(desired.uid))) {
-		desired.elem.classList.remove("online-card-enter");
-		void desired.elem.offsetWidth;
-		desired.elem.classList.add("online-card-enter");
-		setTimeout(() => desired.elem.classList.remove("online-card-enter"), 320);
-	}
+	onlineQueueRestoredCardAnimation(desired, oldRect);
 }
 function onlineGuestCaptureCardPositions(containers) {
 	_oldRects = new Map();
@@ -523,6 +539,7 @@ function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
 	);
 }
 function onlineGuestReconcileSnapshot(options, context) {
+	_pendingOnlineCardAnimations = [];
 	const previousRowTotals = board.row.map(row => row.total || 0);
 	const previousPlayerTotals = [Number(player_me.total) || 0, Number(player_op.total) || 0];
 	const room = context.room;
@@ -693,6 +710,8 @@ function onlineGuestReconcileSnapshot(options, context) {
 		if (location) onlineGuestDetachCard(card, containers);
 		ONLINE_CARD_CACHE.delete(uid);
 	});
+	// All destination rows and containers are final; now calculate FLIP targets.
+	onlineFlushRestoredCardAnimations();
 	_oldRects.clear();
 }
 
@@ -700,6 +719,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	if (!options || !options.room || !options.sync || !options.state || !options.privateState) {
 		throw new Error("The online match cannot be restored.");
 	}
+	_pendingOnlineCardAnimations = [];
 	const room = options.room;
 	const state = options.state;
 	if (state.mode !== "classic" && state.mode !== "draft") {
@@ -727,6 +747,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 				hostUserId: hostUserId,
 				guestUserId: guestUserId
 			});
+			onlineFlushRestoredCardAnimations();
 			return;
 		} catch (error) {
 			// If an unusual token/card cannot be reconciled, recover from the
@@ -1040,6 +1061,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		}
 		ONLINE_CARD_CACHE.delete(uid);
 	});
+	onlineFlushRestoredCardAnimations();
 	_oldRects.clear();
 };
 
