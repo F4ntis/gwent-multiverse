@@ -9,7 +9,10 @@ const boot = fs.readFileSync(path.join(root, "js", "gwent-boot.js"), "utf8");
 const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-function htmlCacheIsFresh() { return html.includes("js/gwent-ui.js?v=20261216-online-card-details-v2"); }
+function htmlCacheIsFresh() {
+    return html.includes("js/gwent-ui.js?v=20261216-online-card-details-v2") &&
+        html.includes("style.css?v=20261216-online-card-details-v2");
+}
 
 function extractBody(source, marker) {
     const start = source.indexOf(marker);
@@ -177,7 +180,7 @@ select.call({
     assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
     assert.ok(boot.includes("function onlineGuestMarkLeaderCardsInspectable()"));
     assert.ok(boot.includes('player.leader.elem.classList.add("online-guest-inspectable")'));
-    assert.ok(htmlCacheIsFresh(), "Online card detail changes must bust the browser cache.");
+    assert.ok(htmlCacheIsFresh(), "Both the online UI script and card-inspection stylesheet must bust the browser cache.");
 
     console.log("Guest card order and online card detail tests passed.");
 }).catch(error => {
