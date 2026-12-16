@@ -101,8 +101,11 @@ select.call({
     const inspectRuleEnd = css.indexOf("}", inspectRuleStart);
     const inspectRule = css.slice(inspectRuleStart, inspectRuleEnd);
     assert.ok(inspectRule.includes("pointer-events: auto !important;"));
+    assert.ok(css.includes("main.noclick #click-background:not(.noclick)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(container, card)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
+    assert.ok(boot.includes("function onlineGuestMarkLeaderCardsInspectable()"));
+    assert.ok(boot.includes('player.leader.elem.classList.add("online-guest-inspectable")'));
 
     console.log("Guest card order and read-only inspection tests passed.");
 }).catch(error => {
