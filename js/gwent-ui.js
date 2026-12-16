@@ -290,7 +290,10 @@ class UI {
 		if (!card || !game || !game.onlineMatchContext || !player_me || !player_me.hand ||
 			!Array.isArray(player_me.hand.cards)) return false;
 		if (card.row === "leader" && card.holder === player_me) return false;
-		return !player_me.hand.cards.includes(card);
+		if (player_me.hand.cards.includes(card)) return false;
+		if (player_op && player_op.hand && Array.isArray(player_op.hand.cards) &&
+			player_op.hand.cards.includes(card)) return false;
+		return true;
 	}
 
 	inspectCard(card) {
