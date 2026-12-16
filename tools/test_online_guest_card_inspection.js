@@ -164,11 +164,14 @@ select.call({
     }, ownHandCard);
     assert.deepEqual(shown, [ownHandCard], "Online selection must display details for plain cards too.");
 
-    const inspectRuleStart = css.indexOf("main.noclick .online-guest-inspectable {");
-    assert.notEqual(inspectRuleStart, -1, "Guest inspector cards must remain clickable while gameplay is locked.");
+    const inspectRuleStart = css.indexOf(".online-guest-inspectable {");
+    assert.notEqual(inspectRuleStart, -1, "Guest public cards must remain clickable in every turn state.");
     const inspectRuleEnd = css.indexOf("}", inspectRuleStart);
     const inspectRule = css.slice(inspectRuleStart, inspectRuleEnd);
-    assert.ok(inspectRule.includes("pointer-events: auto !important;"));
+    assert.ok(inspectRule.includes("pointer-events: auto !important;"),
+        "Inspectability must override the card's own .noclick class.");
+    assert.ok(!inspectRule.includes("main.noclick"),
+        "Inspectability must not depend on the whole game surface being locked.");
     assert.ok(css.includes("main.noclick #click-background:not(.noclick)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(container, card)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
