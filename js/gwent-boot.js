@@ -265,6 +265,12 @@ function onlineGuestSetInspectableCard(container, card) {
 	if (!card || !card.elem) return;
 	card.elem.classList.toggle("online-guest-inspectable", onlineGuestCardCanBeInspected(container));
 }
+function onlineGuestMarkLeaderCardsInspectable() {
+	[player_me, player_op].forEach(player => {
+		if (player && player.leader && player.leader.elem)
+			player.leader.elem.classList.add("online-guest-inspectable");
+	});
+}
 function onlineRestoreAddCard(container, card, index) {
 	if (!card) return;
 	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
@@ -558,6 +564,7 @@ function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
 }
 function onlineGuestReconcileSnapshot(options, context) {
 	_pendingOnlineCardAnimations = [];
+	onlineGuestMarkLeaderCardsInspectable();
 	const previousRowTotals = board.row.map(row => row.total || 0);
 	const previousPlayerTotals = [Number(player_me.total) || 0, Number(player_op.total) || 0];
 	const room = context.room;
@@ -812,6 +819,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	player_me = new Player(0, "Player 1", { faction: hostDeck.faction, leader: hostDeck.leader, cards: [] });
 	player_op = new Player(1, "Player 2", { faction: guestDeck.faction, leader: guestDeck.leader, cards: [] });
 	player_op.controller = new GwentRemoteController(player_op, guestUserId, game);
+	onlineGuestMarkLeaderCardsInspectable();
 	const playersByUserId = { [hostUserId]: player_me, [guestUserId]: player_op };
 	const pools = {
 		[hostUserId]: Card.getCardsFromIdCounts(hostDeck.cards, player_me),
