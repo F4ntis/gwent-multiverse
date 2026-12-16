@@ -103,7 +103,7 @@ select.call({
     const localPlayer = { hand: { cards: [] } };
     const ownHandCard = { row: "close", holder: localPlayer };
     const localLeader = { row: "leader", holder: localPlayer };
-    const publicCard = { row: "ranged", holder: {} };
+    const publicCard = { row: "ranged", holder: { hand: { cards: [] } } };
     const hiddenOpponentCard = { row: "close", holder: {} };
     const opponentPlayer = { hand: { cards: [hiddenOpponentCard] } };
     localPlayer.hand.cards.push(ownHandCard);
