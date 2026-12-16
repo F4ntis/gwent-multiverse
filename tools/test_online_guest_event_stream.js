@@ -1,0 +1,71 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const match = fs.readFileSync(path.join(root, "js", "online-match.js"), "utf8");
+const online = fs.readFileSync(path.join(root, "js", "online.js"), "utf8");
+
+function extractFunction(source, marker) {
+    const start = source.indexOf(marker);
+    assert.notEqual(start, -1, "Missing " + marker);
+    const open = source.indexOf("{", start);
+    let depth = 0, quote = null, escaped = false, line = false, block = false;
+    for (let i = open; i < source.length; i++) {
+        const c = source[i], n = source[i + 1];
+        if (line) { if (c === "\n") line = false; continue; }
+        if (block) { if (c === "*" && n === "/") { block = false; i++; } continue; }
+        if (quote) {
+            if (escaped) { escaped = false; continue; }
+            if (c === "\\") { escaped = true; continue; }
+            if (c === quote) quote = null;
+            continue;
+        }
+        if (c === "/" && n === "/") { line = true; i++; continue; }
+        if (c === "/" && n === "*") { block = true; i++; continue; }
+        if (c === "'" || c === '"' || c === "`") { quote = c; continue; }
+        if (c === "{") depth++;
+        if (c === "}" && --depth === 0) return source.slice(start, i + 1);
+    }
+    throw new Error("Unclosed function " + marker);
+}
+
+const queueSource = extractFunction(match, "function createOrderedVisualEventQueue");
+const makeQueue = new Function("return (" + queueSource + ");")();
+const received = [];
+let lastProgress = 0;
+const queue = makeQueue(event => received.push(event.seq), seq => { lastProgress = seq; });
+
+assert.equal(queue.push({ seq: 2, kind: "card_effect" }), true);
+assert.deepEqual(received, [], "Out-of-order events must be buffered.");
+assert.equal(queue.sequence, 0);
+assert.equal(queue.push({ seq: 1, kind: "move_hint" }), true);
+assert.deepEqual(received, [1, 2], "Buffered events must drain in order.");
+assert.equal(queue.sequence, 2);
+assert.equal(lastProgress, 2);
+assert.equal(queue.push({ seq: 1 }), false, "Duplicate events must be ignored.");
+assert.equal(queue.push({ seq: 4 }), true);
+assert.deepEqual(received, [1, 2], "A missing sequence must block later events.");
+queue.advanceTo(3);
+assert.deepEqual(received, [1, 2, 4], "A snapshot baseline must unblock buffered future events.");
+assert.equal(queue.sequence, 4);
+queue.reset();
+assert.equal(queue.sequence, 0);
+assert.equal(queue.push({ seq: 1 }), true);
+assert.deepEqual(received, [1, 2, 4, 1]);
+
+assert.match(match, /eventSeq: hostVisualEventSeq/);
+assert.match(match, /waitForGuestVisualBarrier\(mirrored\.eventSeq\)/);
+assert.match(match, /function trackGuestVisualTask\(eventSeq, task\)/);
+assert.match(match, /function dispatchGuestVisualEvent\(event\)/);
+assert.match(match, /sendVisualEvent\("card_effect"/);
+assert.match(match, /sendVisualEvent\("move_hint"/);
+assert.match(match, /sendVisualEvent\("card_preview"/);
+assert.match(match, /sendVisualEvent\("notification"/);
+assert.match(match, /t: "visual_event"/);
+assert.match(online, /const PROTOCOL_VERSION = 4;/);
+assert.match(online, /message\.t === "visual_event"/);
+
+console.log("Online guest ordered visual event stream tests passed.");
