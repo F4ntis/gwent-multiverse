@@ -1057,7 +1057,13 @@
             privateState: mirrored.privateState,
             selections: online()._selections ? online()._selections() : []
         })).then(() => {
+            // Some card effects target cards that do not exist in the guest's
+            // current model until this snapshot creates them. Start those
+            // deferred effects now, then wait for the same visual watermark
+            // before enabling the next interaction.
             flushPendingCardEffects();
+            return waitForGuestVisualBarrier(mirrored.eventSeq);
+        }).then(() => {
             const localTurn = game.currPlayer === player_me;
             ui.enablePlayer(localTurn);
             const pass = document.getElementById("pass-button");
