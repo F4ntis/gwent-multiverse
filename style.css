@@ -2198,6 +2198,9 @@ main.noclick .online-guest-inspectable {
 	pointer-events: auto !important;
 	cursor: zoom-in;
 }
+main.noclick #click-background:not(.noclick) {
+	pointer-events: auto !important;
+}
 main.noclick .online-guest-inspectable:hover {
 	outline: .12vw solid rgba(218, 183, 108, .75);
 	outline-offset: .08vw;
