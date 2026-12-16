@@ -89,17 +89,21 @@ assert.deepEqual(background.classList.removed, ["noclick"]);
 const selectBody = extractBody(ui, "async selectCard(card)");
 const select = new Function("return async function selectCard(card) {" + selectBody + "};")();
 let routedCard = null;
-await select.call({
+select.call({
     previewCard: null,
     isReadOnlyGuestInspection() { return true; },
     inspectCard(value) { routedCard = value; }
-}, card);
-assert.equal(routedCard, card);
+}, card).then(() => {
+    assert.equal(routedCard, card);
 
-const inspectCss = css.match(/main\.noclick\s+\.online-guest-inspectable\s*\{([^}]+)\}/);
-assert.ok(inspectCss, "Guest inspector cards must remain clickable while gameplay is locked.");
-assert.match(inspectCss[1], /pointer-events:\s*auto\s*!important/);
-assert.match(boot, /onlineGuestSetInspectableCard\(container, card\)/);
-assert.match(boot, /onlineGuestSetInspectableCard\(row, desired\)/);
+    const inspectCss = css.match(/main\\.noclick\\s+\\.online-guest-inspectable\\s*\\{([^}]+)\\}/);
+    assert.ok(inspectCss, "Guest inspector cards must remain clickable while gameplay is locked.");
+    assert.match(inspectCss[1], /pointer-events:\\s*auto\\s*!important/);
+    assert.match(boot, /onlineGuestSetInspectableCard\\(container, card\\)/);
+    assert.match(boot, /onlineGuestSetInspectableCard\\(row, desired\\)/);
 
-console.log("Guest card order and read-only inspection tests passed.");
+    console.log("Guest card order and read-only inspection tests passed.");
+}).catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
