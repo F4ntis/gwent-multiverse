@@ -32,5 +32,6 @@ jobs:
           node tools/test_online_guest_row_layout.js
           node tools/test_online_guest_action_preview.js
           node tools/test_online_guest_event_stream.js
+          node tools/test_online_guest_card_inspection.js
           node tools/validate_asset_references.js
           node tools/validate_nightcity_data.js

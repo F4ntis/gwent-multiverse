@@ -256,6 +256,21 @@ function onlineFlushRestoredCardAnimations() {
 	});
 }
 
+function onlineGuestCardCanBeInspected(container) {
+	return container instanceof Row || container === weather ||
+		container === player_me.hand || container === player_me.grave ||
+		container === player_op.grave;
+}
+function onlineGuestSetInspectableCard(container, card) {
+	if (!card || !card.elem) return;
+	card.elem.classList.toggle("online-guest-inspectable", onlineGuestCardCanBeInspected(container));
+}
+function onlineGuestMarkLeaderCardsInspectable() {
+	[player_me, player_op].forEach(player => {
+		if (player && player.leader && player.leader.elem)
+			player.leader.elem.classList.add("online-guest-inspectable");
+	});
+}
 function onlineRestoreAddCard(container, card, index) {
 	if (!card) return;
 	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
@@ -263,6 +278,7 @@ function onlineRestoreAddCard(container, card, index) {
 	if (container instanceof Row) onlineRestoreResetRowCardLayout(card);
 	CardContainer.prototype.addCard.call(container, card, index);
 	if (typeof container.resize === "function") container.resize();
+	onlineGuestSetInspectableCard(container, card);
 	// Measure destinations only after every card in this snapshot is placed.
 	onlineQueueRestoredCardAnimation(card, oldRect);
 }
@@ -289,6 +305,7 @@ function onlineGuestFindCardLocation(card, containers) {
 function onlineGuestDetachCard(card, containers) {
 	const location = onlineGuestFindCardLocation(card, containers);
 	if (!location) return;
+	if (card.elem) card.elem.classList.remove("online-guest-inspectable");
 	if (location.special) {
 		location.row.special = null;
 		if (card.elem && card.elem.parentElement === location.row.elem_special)
@@ -299,7 +316,10 @@ function onlineGuestDetachCard(card, containers) {
 }
 function onlineGuestPlaceCard(container, card, index, containers) {
 	const current = onlineGuestFindCardLocation(card, containers);
-	if (current && current.container === container && current.index === index) return;
+	if (current && current.container === container && current.index === index) {
+		onlineGuestSetInspectableCard(container, card);
+		return;
+	}
 	if (current) onlineGuestDetachCard(card, containers);
 	if (container instanceof Grave && typeof container.setCardOffset === "function")
 		container.setCardOffset(card, index);
@@ -428,7 +448,10 @@ function onlineGuestReconcileContainer(container, desired, containers) {
 }
 function onlineGuestReconcileSpecial(row, desired, containers) {
 	if (row.special === desired) {
-		if (desired) desired.elem.classList.add("noclick");
+		if (desired) {
+			desired.elem.classList.add("noclick");
+			onlineGuestSetInspectableCard(row, desired);
+		}
 		return;
 	}
 	if (row.special) onlineGuestDetachCard(row.special, containers);
@@ -439,6 +462,7 @@ function onlineGuestReconcileSpecial(row, desired, containers) {
 	row.special = desired;
 	row.elem_special.appendChild(desired.elem);
 	desired.elem.classList.add("noclick");
+	onlineGuestSetInspectableCard(row, desired);
 	onlineQueueRestoredCardAnimation(desired, oldRect);
 }
 function onlineGuestCaptureCardPositions(containers) {
@@ -540,6 +564,7 @@ function onlineGuestCanReconcileSnapshot(room, state, hostDeck, guestDeck) {
 }
 function onlineGuestReconcileSnapshot(options, context) {
 	_pendingOnlineCardAnimations = [];
+	onlineGuestMarkLeaderCardsInspectable();
 	const previousRowTotals = board.row.map(row => row.total || 0);
 	const previousPlayerTotals = [Number(player_me.total) || 0, Number(player_op.total) || 0];
 	const room = context.room;
@@ -794,6 +819,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	player_me = new Player(0, "Player 1", { faction: hostDeck.faction, leader: hostDeck.leader, cards: [] });
 	player_op = new Player(1, "Player 2", { faction: guestDeck.faction, leader: guestDeck.leader, cards: [] });
 	player_op.controller = new GwentRemoteController(player_op, guestUserId, game);
+	onlineGuestMarkLeaderCardsInspectable();
 	const playersByUserId = { [hostUserId]: player_me, [guestUserId]: player_op };
 	const pools = {
 		[hostUserId]: Card.getCardsFromIdCounts(hostDeck.cards, player_me),
@@ -839,13 +865,13 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			horn: rowState.effects && Number.isFinite(rowState.effects.horn) ? rowState.effects.horn : 0,
 			mardroeme: rowState.effects && Number.isFinite(rowState.effects.mardroeme) ? rowState.effects.mardroeme : 0
 		};
-		(rowState.cards || []).forEach(serialized => {
+		(rowState.cards || []).forEach((serialized, cardIndex) => {
 			const ownerId = serialized.ownerUserId || rowState.sideUserId || hostUserId;
 			const owner = playersByUserId[ownerId] || player_me;
 			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], serialized, owner.deck.faction, owner, playersByUserId);
 			onlineRestoreCardState(card, serialized, playersByUserId);
 			card.elem.classList.add("noclick");
-			onlineRestoreAddCard(row, card);
+			onlineRestoreAddCard(row, card, cardIndex);
 		});
 		if (rowState.special) {
 			const ownerId = rowState.special.ownerUserId || rowState.sideUserId || hostUserId;
@@ -855,17 +881,18 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			row.special = card;
 			row.elem_special.appendChild(card.elem);
 			card.elem.classList.add("noclick");
+			onlineGuestSetInspectableCard(row, card);
 		}
 		row.updateScore();
 	});
 
-	(state.weather || []).forEach(serialized => {
+	(state.weather || []).forEach((serialized, cardIndex) => {
 		const owner = playersByUserId[serialized.ownerUserId] || player_me;
 		const ownerId = owner === player_me ? hostUserId : guestUserId;
 		const card = onlineRestoreTakeCard(pools[ownerId], serialized, owner.deck.faction, owner, playersByUserId);
 		onlineRestoreCardState(card, serialized, playersByUserId);
 		card.elem.classList.add("noclick");
-		onlineRestoreAddCard(weather, card);
+		onlineRestoreAddCard(weather, card, cardIndex);
 		if (typeof ncOnWeatherCardPlaced === "function") ncOnWeatherCardPlaced(card);
 		const isStarWarsWeather = (typeof swIsSW === "function" && swIsSW(card)) ||
 			(typeof swModeActive === "function" && swModeActive(card));
@@ -905,11 +932,11 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		player.grave.reset();
 		player.hand.reset();
 		player.deck.reset();
-		(publicPlayer.graveyard || []).forEach(serialized => {
+		(publicPlayer.graveyard || []).forEach((serialized, cardIndex) => {
 			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
 			onlineRestoreCardState(card, serialized, playersByUserId);
 			card.elem.classList.add("noclick");
-			onlineRestoreAddCard(player.grave, card);
+			onlineRestoreAddCard(player.grave, card, cardIndex);
 		});
 		const handEntries = privatePlayer && Array.isArray(privatePlayer.handCards)
 			? privatePlayer.handCards
@@ -919,7 +946,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			if (!serialized || !serialized.name) return;
 			const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
 			onlineRestoreCardState(card, serialized, playersByUserId);
-			onlineRestoreAddCard(player.hand, card);
+			onlineRestoreAddCard(player.hand, card, player.hand.cards.length);
 		});
 		const deckOrder = privatePlayer && Array.isArray(privatePlayer.deckCards)
 			? privatePlayer.deckCards
@@ -932,18 +959,18 @@ window.GwentRestoreOnlineMatch = async function (options) {
 				if (!serialized || !serialized.name) return;
 				const card = onlineRestoreTakeCard(pool, serialized, player.deck.faction, player, playersByUserId);
 				onlineRestoreCardState(card, serialized, playersByUserId);
-				onlineRestoreAddCard(player.deck, card);
+				onlineRestoreAddCard(player.deck, card, player.deck.cards.length);
 			});
 		}
 		const handCount = Number.isInteger(publicPlayer.handCount) ? publicPlayer.handCount : player.hand.cards.length;
 		const deckCount = Number.isInteger(publicPlayer.deckCount) ? publicPlayer.deckCount : player.deck.cards.length;
 		while (player.hand.cards.length < handCount && pool.length) {
-			onlineRestoreAddCard(player.hand, pool.shift());
+			onlineRestoreAddCard(player.hand, pool.shift(), player.hand.cards.length);
 		}
 		while (player.deck.cards.length < deckCount && pool.length) {
-			onlineRestoreAddCard(player.deck, pool.shift());
+			onlineRestoreAddCard(player.deck, pool.shift(), player.deck.cards.length);
 		}
-		pool.forEach(card => onlineRestoreAddCard(player.deck, card));
+		pool.forEach(card => onlineRestoreAddCard(player.deck, card, player.deck.cards.length));
 	});
 
 	const roundHistory = Array.isArray(options.privateState.roundHistory)

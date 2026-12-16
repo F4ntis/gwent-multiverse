@@ -6,6 +6,7 @@ class UI {
 		document.getElementById('exit-game').addEventListener('click', ()=>game.exitGame(), false);
 		this.preview = document.getElementsByClassName("card-preview")[0];
 		this.previewCard = null;
+		this.previewBroadcasted = false;
 		this.lastRow = null;
 		this.toggleSettings = [];
 		document.getElementById("pass-button").addEventListener("click", () => {
@@ -272,8 +273,32 @@ class UI {
 	}
 	
 
+	// A guest whose main game surface is locked may still inspect public cards.
+	// Inspection never unlocks the game controls or submits an intent.
+	isReadOnlyGuestInspection() {
+		const main = document.getElementsByTagName("main")[0];
+		return Boolean(
+			game && game.onlineMatchContext && main && main.classList.contains("noclick") &&
+			window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
+			window.GwentOnline.isGuestInput()
+		);
+	}
+
+	inspectCard(card) {
+		if (!card || !this.preview || !card.elem) return;
+		if (this.previewCard === card && !this.preview.classList.contains("hide")) return;
+		if (this.previewCard) this.hidePreview();
+		this.setSelectable(null, false);
+		this.showPreviewVisuals(card, false);
+		document.getElementById("click-background").classList.remove("noclick");
+	}
+
 	// Called when the player selects a selectable card
 	async selectCard(card) {
+		if (this.isReadOnlyGuestInspection()) {
+			this.inspectCard(card);
+			return;
+		}
 		let pCard = this.previewCard;
 		if (card === pCard)
 			return;
@@ -388,6 +413,7 @@ class UI {
 	
 	// Displays a card preview then enables and highlights potential card destinations
 	showPreview(card, allowClose = true) {
+		this.previewBroadcasted = false;
 		// Plain units need no enlarged card: just mark the card as picked and
 		// highlight the rows it can go to.
 		if (allowClose && !cardNeedsPreview(card)) this.previewCard = card;
@@ -407,10 +433,11 @@ class UI {
 	}
 	
 	// Sets up the graphics and description for a card preview
-	showPreviewVisuals(card){
+	showPreviewVisuals(card, broadcast = true){
 		this.previewCard = card;
-		if (window.GwentOnlineMatch && typeof window.GwentOnlineMatch.sendCardPreview === "function")
-			window.GwentOnlineMatch.sendCardPreview(card, false);
+		this.previewBroadcasted = Boolean(broadcast &&
+			window.GwentOnlineMatch && typeof window.GwentOnlineMatch.sendCardPreview === "function" &&
+			window.GwentOnlineMatch.sendCardPreview(card, false));
 		this.preview.classList.remove("hide");
 		setCardArtwork(this.preview.getElementsByClassName("card-lg")[0], card);
 		let desc_elem = this.preview.getElementsByClassName("card-description")[0];
@@ -419,10 +446,11 @@ class UI {
 	
 	// Hides the card preview then disables and removes highlighting from card destinations
 	hidePreview(){
-		if (this.previewCard && window.GwentOnlineMatch &&
+		if (this.previewBroadcasted && this.previewCard && window.GwentOnlineMatch &&
 			typeof window.GwentOnlineMatch.sendCardPreview === "function") {
 			window.GwentOnlineMatch.sendCardPreview(this.previewCard, true);
 		}
+		this.previewBroadcasted = false;
 		document.getElementById("click-background").classList.add("noclick");
 		player_me.hand.cards.forEach( c => c.elem.classList.remove("noclick") );
 		document.getElementById('leader-me').classList.remove("noclick");
