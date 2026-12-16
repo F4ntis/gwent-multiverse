@@ -169,7 +169,8 @@
 
         return {
             state: mirroredState,
-            privateState: snapshot.privateState
+            privateState: snapshot.privateState,
+            eventSeq: Number.isSafeInteger(snapshot.eventSeq) ? snapshot.eventSeq : 0
         };
     }
 
@@ -182,6 +183,156 @@
     function sendRaw(message) {
         if (online() && typeof online()._send === "function") return online()._send(message);
         return false;
+    }
+
+
+    function createOrderedVisualEventQueue(onEvent, onProgress) {
+        let lastSequence = 0;
+        const pending = new Map();
+
+        function notify() {
+            if (typeof onProgress === "function") onProgress(lastSequence);
+        }
+
+        function drain() {
+            while (pending.has(lastSequence + 1)) {
+                const event = pending.get(lastSequence + 1);
+                pending.delete(lastSequence + 1);
+                lastSequence += 1;
+                try {
+                    if (typeof onEvent === "function") onEvent(event);
+                } catch (error) {
+                    // A failed cosmetic event must never stop later state updates.
+                }
+            }
+            notify();
+        }
+
+        return {
+            push(event) {
+                if (!event || !Number.isSafeInteger(event.seq) || event.seq < 1)
+                    return false;
+                if (event.seq <= lastSequence) return false;
+                pending.set(event.seq, event);
+                drain();
+                return true;
+            },
+            advanceTo(sequence) {
+                if (!Number.isSafeInteger(sequence) || sequence <= lastSequence) return;
+                lastSequence = sequence;
+                pending.forEach((value, key) => {
+                    if (key <= lastSequence) pending.delete(key);
+                });
+                drain();
+            },
+            reset() {
+                lastSequence = 0;
+                pending.clear();
+                notify();
+            },
+            get sequence() {
+                return lastSequence;
+            }
+        };
+    }
+
+    let hostVisualEventSeq = 0;
+    const guestVisualTasks = new Map();
+    const guestVisualWaiters = new Set();
+
+    function sendVisualEvent(kind, payload) {
+        if (role() !== "host" || !game || !game.onlineMatchContext ||
+            typeof kind !== "string" || !kind) return false;
+        const seq = hostVisualEventSeq + 1;
+        const sent = sendRaw({
+            t: "visual_event",
+            seq: seq,
+            kind: kind,
+            payload: payload && typeof payload === "object" ? payload : {}
+        });
+        if (sent) hostVisualEventSeq = seq;
+        return sent;
+    }
+
+    function notifyGuestVisualProgress() {
+        Array.from(guestVisualWaiters).forEach(check => check());
+    }
+
+    function trackGuestVisualTask(eventSeq, task) {
+        const promise = Promise.resolve(task).catch(error => {
+            if (online() && typeof online().reportError === "function")
+                online().reportError(error);
+        });
+        if (!Number.isSafeInteger(eventSeq) || eventSeq < 1) return promise;
+
+        const previous = guestVisualTasks.get(eventSeq);
+        const tracked = previous ? Promise.all([previous, promise]) : promise;
+        guestVisualTasks.set(eventSeq, tracked);
+        tracked.then(() => {
+            if (guestVisualTasks.get(eventSeq) === tracked)
+                guestVisualTasks.delete(eventSeq);
+            notifyGuestVisualProgress();
+        });
+        notifyGuestVisualProgress();
+        return tracked;
+    }
+
+    function waitForGuestVisualBarrier(targetSeq) {
+        const target = Number.isSafeInteger(targetSeq) && targetSeq > 0 ? targetSeq : 0;
+        return new Promise(resolve => {
+            let settled = false;
+            let waitingOnTasks = false;
+            const check = forceResolve => {
+                if (settled) return;
+                if (forceResolve === true) {
+                    settled = true;
+                    guestVisualWaiters.delete(check);
+                    resolve();
+                    return;
+                }
+                const lastSequence = guestVisualEventQueue.sequence;
+                if (lastSequence < target) {
+                    guestVisualWaiters.add(check);
+                    return;
+                }
+                const active = Array.from(guestVisualTasks.entries())
+                    .filter(([seq]) => seq <= target)
+                    .map(([, promise]) => promise);
+                if (active.length) {
+                    guestVisualWaiters.add(check);
+                    if (!waitingOnTasks) {
+                        waitingOnTasks = true;
+                        Promise.all(active).then(() => {
+                            waitingOnTasks = false;
+                            check();
+                        });
+                    }
+                    return;
+                }
+                settled = true;
+                guestVisualWaiters.delete(check);
+                resolve();
+            };
+            check();
+        });
+    }
+
+    function resetGuestVisualStream() {
+        hostVisualEventSeq = 0;
+        guestVisualTasks.clear();
+        guestVisualEventQueue.reset();
+        Array.from(guestVisualWaiters).forEach(check => check(true));
+        guestVisualWaiters.clear();
+    }
+
+    const guestVisualEventQueue = createOrderedVisualEventQueue(
+        dispatchGuestVisualEvent,
+        notifyGuestVisualProgress
+    );
+
+    function enqueueGuestVisualEvent(message) {
+        if (role() !== "guest" || !message || message.t !== "visual_event") return false;
+        return guestVisualEventQueue.push(message);
     }
 
     // ---- FIX 1: snapshot coalescing ----
@@ -207,6 +358,7 @@
         sendRaw({
             t: "snapshot",
             seq: snapshotSeq,
+            eventSeq: hostVisualEventSeq,
             state: snapshot.state,
             privateState: snapshot.privateState
         });
@@ -353,7 +505,10 @@
         if (role() !== "host" || !game || !game.onlineMatchContext) return;
         const mapped = mapNotificationKey(key);
         if (!mapped) return;
-        sendRaw({ t: "notify", key: mapped, duration: Math.max(500, Math.round((duration || 1200) * 0.6)) });
+        sendVisualEvent("notification", {
+            key: mapped,
+            duration: Math.max(500, Math.round(duration || 1200))
+        });
     }
 
     function pushSnapshot() {
@@ -400,6 +555,8 @@
 
     function guestApply(snapshot) {
         if (role() !== "guest" || !snapshot || !snapshot.state || !snapshot.privateState) return;
+        if (lastAppliedSeq === -1 && Number.isSafeInteger(snapshot.eventSeq))
+            guestVisualEventQueue.advanceTo(snapshot.eventSeq);
         if (Number.isInteger(snapshot.seq)) {
             if (snapshot.seq === 1) lastRedrawKey = "";
             if (snapshot.seq <= lastAppliedSeq) return;
@@ -475,7 +632,7 @@
         }
         const mover = card.holder === player_me ? "host" : "guest";
         const message = {
-            t: "move_hint", mover: mover, dest: destKey, src: srcKind || "hand",
+            mover: mover, dest: destKey, src: srcKind || "hand",
             uid: Number.isSafeInteger(card.uid) ? card.uid : undefined
         };
         // Do not reveal the host's private draw when a card enters a hidden hand.
@@ -484,14 +641,14 @@
             message.faction = card.faction;
             message.filename = card.filename;
         }
-        sendRaw(message);
+        sendVisualEvent("move_hint", message);
     }
 
     function sendCardEffect(card, name, bFade, bExpand) {
         if (role() !== "host" || !game || !game.onlineMatchContext ||
             !card || !Number.isSafeInteger(card.uid) || typeof name !== "string") return false;
-        return sendRaw({
-            t: "card_fx", uid: card.uid, name: name,
+        return sendVisualEvent("card_effect", {
+            uid: card.uid, name: name,
             bFade: bFade !== false, bExpand: bExpand !== false
         });
     }
@@ -544,8 +701,13 @@
     }
 
     function findGuestCardForPreview(message) {
-        if (message.leader === true)
-            return typeof player_op !== "undefined" && player_op ? player_op.leader : null;
+        if (message.leader === true) {
+            if (message.leaderSide === "guest")
+                return typeof player_me !== "undefined" && player_me ? player_me.leader : null;
+            if (message.leaderSide === "host")
+                return typeof player_op !== "undefined" && player_op ? player_op.leader : null;
+            return null;
+        }
         if (!Number.isSafeInteger(message.uid) || typeof message.name !== "string") return null;
 
         const containers = [];
@@ -576,9 +738,12 @@
         if (message.close === true) {
             clearGuestActionPreviewTimer();
             const current = typeof ui !== "undefined" && ui ? ui.previewCard : null;
+            const expectedLeader = message.leader === true
+                ? (message.leaderSide === "guest" ? player_me?.leader : player_op?.leader)
+                : null;
             const matches = current && (
                 message.leader === true
-                    ? current.row === "leader"
+                    ? current === expectedLeader
                     : current.uid === message.uid
             );
             if (matches && typeof ui.hidePreview === "function") ui.hidePreview();
@@ -591,12 +756,14 @@
     function sendCardPreview(card, close = false) {
         if (role() !== "host" || !game || !game.onlineMatchContext ||
             !card || !Number.isSafeInteger(card.uid) || typeof card.name !== "string") return false;
-        return sendRaw({
-            t: "card_preview",
+        return sendVisualEvent("card_preview", {
             uid: card.uid,
             name: card.name,
             faction: card.faction,
             leader: card.row === "leader",
+            leaderSide: card.row === "leader"
+                ? (card.holder === player_me ? "host" : "guest")
+                : null,
             close: close === true
         });
     }
@@ -635,9 +802,9 @@
     }
 
     function startMoveFlight(message, card, source, dest, temporary) {
-        if (!card || !card.elem || !source || !dest) return;
+        if (!card || !card.elem || !source || !dest) return null;
         const uid = Number.isSafeInteger(message.uid) ? message.uid : null;
-        if (uid !== null && findMoveFlight(uid)) return;
+        if (uid !== null && findMoveFlight(uid)) return null;
         if (temporary) styleStandIn(card);
         const entry = {
             uid: uid,
@@ -663,11 +830,12 @@
             flight = translateTo(card, source, dest, true);
         } catch (error) {
             removeMoveFlight(entry);
-            return;
+            return null;
         } finally {
             window.GwentFlightMs = 0;
         }
         entry.promise = Promise.resolve(flight).catch(() => removeMoveFlight(entry));
+        return entry.promise;
     }
 
     function findHintCardData(message, sourceCard) {
@@ -694,12 +862,11 @@
             if (!dest) return;
 
             if (moverIsHost) {
-                if (typeof player_op === "undefined" || !player_op) return;
+                if (typeof player_op === "undefined" || !player_op) return null;
                 const data = findHintCardData(message);
-                if (!data) return;
+                if (!data) return null;
                 const card = new Card(data, player_op);
-                startMoveFlight(message, card, player_op.hand, dest, true);
-                return;
+                return startMoveFlight(message, card, player_op.hand, dest, true);
             }
 
             // The guest may already be animating its own ordinary play.
@@ -710,13 +877,14 @@
                     ? item.uid === message.uid : item.name === message.name)
                 : null;
             if (existing && optimisticMeta && optimisticMeta.own && optimisticMeta.uid === existing.uid)
-                return;
+                return null;
             const data = findHintCardData(message, existing);
-            if (!data) return;
+            if (!data) return null;
             const card = new Card(data, player_me);
-            startMoveFlight(message, card, player_me.hand, dest, true);
+            return startMoveFlight(message, card, player_me.hand, dest, true);
         } catch (error) {
             // A failed cosmetic prediction must never interrupt the real snapshot.
+            return null;
         }
     }
 
@@ -793,6 +961,30 @@
             if (cardEffectPlayback.get(effect.uid) === next)
                 cardEffectPlayback.delete(effect.uid);
         });
+        return trackGuestVisualTask(effect.eventSeq, next);
+    }
+
+
+    function dispatchGuestVisualEvent(event) {
+        if (role() !== "guest" || !event || !Number.isSafeInteger(event.seq)) return;
+        const payload = event.payload && typeof event.payload === "object" ? event.payload : {};
+        switch (event.kind) {
+            case "card_effect":
+                handleCardEffect(Object.assign({}, payload, { eventSeq: event.seq }));
+                break;
+            case "move_hint": {
+                const flight = handleMoveHint(payload);
+                if (flight) trackGuestVisualTask(event.seq, flight);
+                break;
+            }
+            case "card_preview":
+                handleCardPreview(payload);
+                break;
+            case "notification":
+                if (typeof ui !== "undefined" && typeof ui.notification === "function")
+                    ui.notification(payload.key, payload.duration || 1200);
+                break;
+        }
     }
 
     function handleCardEffect(message) {
@@ -812,6 +1004,7 @@
             name: message.name,
             bFade: message.bFade,
             bExpand: message.bExpand,
+            eventSeq: message.eventSeq,
             expiresAt: Date.now() + 10000
         });
         pendingCardEffects.set(message.uid, pending);
@@ -852,7 +1045,9 @@
     }
 
     function applySnapshot(mirrored) {
-        return prepareMoveFlightsForSnapshot(mirrored).then(() => {
+        return waitForGuestVisualBarrier(mirrored.eventSeq).then(() =>
+            prepareMoveFlightsForSnapshot(mirrored)
+        ).then(() => {
         // A snapshot that predates the move (e.g. sent before the host's card
         // landed) must not wipe the predicted flight: keep it until a snapshot
         // actually contains the move.
@@ -873,7 +1068,13 @@
             privateState: mirrored.privateState,
             selections: online()._selections ? online()._selections() : []
         })).then(() => {
+            // Some card effects target cards that do not exist in the guest's
+            // current model until this snapshot creates them. Start those
+            // deferred effects now, then wait for the same visual watermark
+            // before enabling the next interaction.
             flushPendingCardEffects();
+            return waitForGuestVisualBarrier(mirrored.eventSeq);
+        }).then(() => {
             const localTurn = game.currPlayer === player_me;
             ui.enablePlayer(localTurn);
             const pass = document.getElementById("pass-button");
@@ -1306,8 +1507,17 @@
         rejectAction(error) { return Promise.resolve(); },
         handleMessage(message) {
             if (!message) return false;
+            if (message.t === "visual_event" && role() === "guest") {
+                enqueueGuestVisualEvent(message);
+                return true;
+            }
             if (message.t === "snapshot" && role() === "guest" && message.state) {
-                guestApply({ state: message.state, privateState: message.privateState, seq: message.seq });
+                guestApply({
+                    state: message.state,
+                    privateState: message.privateState,
+                    seq: message.seq,
+                    eventSeq: message.eventSeq
+                });
                 return true;
             }
             if (message.t === "intent" && role() === "host") {
@@ -1384,6 +1594,8 @@
         reset() {
             pushPending = false;
             if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+            snapshotSeq = 0;
+            resetGuestVisualStream();
             lastAppliedSeq = -1;
             applyGeneration += 1;
             pendingGuestSnapshot = null;
@@ -1400,7 +1612,14 @@
         },
         pushSnapshot: pushSnapshot,
         pushSnapshotImmediate: pushSnapshotImmediate,
-        sendMoveHint: sendMoveHint
+        sendMoveHint: sendMoveHint,
+        getVisualStreamState() {
+            return {
+                sent: hostVisualEventSeq,
+                received: guestVisualEventQueue.sequence,
+                activeTasks: guestVisualTasks.size
+            };
+        }
     };
 
     function install() {
