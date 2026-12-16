@@ -96,11 +96,13 @@ select.call({
 }, card).then(() => {
     assert.equal(routedCard, card);
 
-    const inspectCss = css.match(/main\\.noclick\\s+\\.online-guest-inspectable\\s*\\{([^}]+)\\}/);
-    assert.ok(inspectCss, "Guest inspector cards must remain clickable while gameplay is locked.");
-    assert.match(inspectCss[1], /pointer-events:\\s*auto\\s*!important/);
-    assert.match(boot, /onlineGuestSetInspectableCard\\(container, card\\)/);
-    assert.match(boot, /onlineGuestSetInspectableCard\\(row, desired\\)/);
+    const inspectRuleStart = css.indexOf("main.noclick .online-guest-inspectable {");
+    assert.notEqual(inspectRuleStart, -1, "Guest inspector cards must remain clickable while gameplay is locked.");
+    const inspectRuleEnd = css.indexOf("}", inspectRuleStart);
+    const inspectRule = css.slice(inspectRuleStart, inspectRuleEnd);
+    assert.ok(inspectRule.includes("pointer-events: auto !important;"));
+    assert.ok(boot.includes("onlineGuestSetInspectableCard(container, card)"));
+    assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
 
     console.log("Guest card order and read-only inspection tests passed.");
 }).catch(error => {
