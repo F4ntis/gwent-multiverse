@@ -32,40 +32,74 @@ function extractFunction(source, marker) {
     throw new Error("Unclosed function " + marker);
 }
 
-const queueSource = extractFunction(match, "function createOrderedVisualEventQueue");
-const makeQueue = new Function("return (" + queueSource + ");")();
-const received = [];
-let lastProgress = 0;
-const queue = makeQueue(event => received.push(event.seq), seq => { lastProgress = seq; });
+async function run() {
+    const queueSource = extractFunction(match, "function createOrderedVisualEventQueue");
+    const makeQueue = new Function("return (" + queueSource + ");")();
+    const received = [];
+    let lastProgress = 0;
+    const queue = makeQueue(event => received.push(event.seq), seq => { lastProgress = seq; });
 
-assert.equal(queue.push({ seq: 2, kind: "card_effect" }), true);
-assert.deepEqual(received, [], "Out-of-order events must be buffered.");
-assert.equal(queue.sequence, 0);
-assert.equal(queue.push({ seq: 1, kind: "move_hint" }), true);
-assert.deepEqual(received, [1, 2], "Buffered events must drain in order.");
-assert.equal(queue.sequence, 2);
-assert.equal(lastProgress, 2);
-assert.equal(queue.push({ seq: 1 }), false, "Duplicate events must be ignored.");
-assert.equal(queue.push({ seq: 4 }), true);
-assert.deepEqual(received, [1, 2], "A missing sequence must block later events.");
-queue.advanceTo(3);
-assert.deepEqual(received, [1, 2, 4], "A snapshot baseline must unblock buffered future events.");
-assert.equal(queue.sequence, 4);
-queue.reset();
-assert.equal(queue.sequence, 0);
-assert.equal(queue.push({ seq: 1 }), true);
-assert.deepEqual(received, [1, 2, 4, 1]);
+    assert.equal(queue.push({ seq: 2, kind: "card_effect" }), true);
+    assert.deepEqual(received, [], "Out-of-order events must be buffered.");
+    assert.equal(queue.sequence, 0);
+    assert.equal(queue.push({ seq: 1, kind: "move_hint" }), true);
+    assert.deepEqual(received, [1, 2], "Buffered events must drain in order.");
+    assert.equal(queue.sequence, 2);
+    assert.equal(lastProgress, 2);
+    assert.equal(queue.push({ seq: 1 }), false, "Duplicate events must be ignored.");
+    assert.equal(queue.push({ seq: 4 }), true);
+    assert.deepEqual(received, [1, 2], "A missing sequence must block later events.");
+    queue.advanceTo(3);
+    assert.deepEqual(received, [1, 2, 4], "A snapshot baseline must unblock buffered future events.");
+    assert.equal(queue.sequence, 4);
+    queue.reset();
+    assert.equal(queue.sequence, 0);
+    assert.equal(queue.push({ seq: 1 }), true);
+    assert.deepEqual(received, [1, 2, 4, 1]);
 
-assert.match(match, /eventSeq: hostVisualEventSeq/);
-assert.match(match, /waitForGuestVisualBarrier\(mirrored\.eventSeq\)/);
-assert.match(match, /function trackGuestVisualTask\(eventSeq, task\)/);
-assert.match(match, /function dispatchGuestVisualEvent\(event\)/);
-assert.match(match, /sendVisualEvent\("card_effect"/);
-assert.match(match, /sendVisualEvent\("move_hint"/);
-assert.match(match, /sendVisualEvent\("card_preview"/);
-assert.match(match, /sendVisualEvent\("notification"/);
-assert.match(match, /t: "visual_event"/);
-assert.match(online, /const PROTOCOL_VERSION = 4;/);
-assert.match(online, /message\.t === "visual_event"/);
+    // Execute the production barrier with a controlled animation promise.
+    const waitSource = extractFunction(match, "function waitForGuestVisualBarrier");
+    const waiters = new Set();
+    const tasks = new Map();
+    const barrierQueue = makeQueue(
+        () => {},
+        () => Array.from(waiters).forEach(check => check())
+    );
+    const waitForBarrier = new Function(
+        "guestVisualEventQueue", "guestVisualTasks", "guestVisualWaiters",
+        "return (" + waitSource + ");"
+    )(barrierQueue, tasks, waiters);
 
-console.log("Online guest ordered visual event stream tests passed.");
+    let finishAnimation;
+    tasks.set(1, new Promise(resolve => { finishAnimation = resolve; }));
+    let barrierResolved = false;
+    const barrier = waitForBarrier(1).then(() => { barrierResolved = true; });
+    await Promise.resolve();
+    assert.equal(barrierResolved, false, "Barrier must wait for the missing event.");
+    barrierQueue.push({ seq: 1, kind: "card_effect" });
+    await Promise.resolve();
+    assert.equal(barrierResolved, false, "Barrier must wait for an active card animation.");
+    tasks.delete(1);
+    finishAnimation();
+    await barrier;
+    assert.equal(barrierResolved, true, "Barrier resolves after all earlier animations finish.");
+
+    assert.match(match, /eventSeq: hostVisualEventSeq/);
+    assert.match(match, /waitForGuestVisualBarrier\\(mirrored\\.eventSeq\\)/);
+    assert.match(match, /function trackGuestVisualTask\\(eventSeq, task\\)/);
+    assert.match(match, /function dispatchGuestVisualEvent\\(event\\)/);
+    assert.match(match, /sendVisualEvent\\("card_effect"/);
+    assert.match(match, /sendVisualEvent\\("move_hint"/);
+    assert.match(match, /sendVisualEvent\\("card_preview"/);
+    assert.match(match, /sendVisualEvent\\("notification"/);
+    assert.match(match, /t: "visual_event"/);
+    assert.match(online, /const PROTOCOL_VERSION = 4;/);
+    assert.match(online, /message\\.t === "visual_event"/);
+
+    console.log("Online guest ordered visual event stream tests passed.");
+}
+
+run().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
