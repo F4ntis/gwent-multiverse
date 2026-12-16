@@ -104,16 +104,19 @@ select.call({
     const ownHandCard = { row: "close", holder: localPlayer };
     const localLeader = { row: "leader", holder: localPlayer };
     const publicCard = { row: "ranged", holder: {} };
+    const hiddenOpponentCard = { row: "close", holder: {} };
+    const opponentPlayer = { hand: { cards: [hiddenOpponentCard] } };
     localPlayer.hand.cards.push(ownHandCard);
-    const checkPublicCard = new Function("game", "player_me",
+    const checkPublicCard = new Function("game", "player_me", "player_op",
         "return function isOnlinePublicCardInspection(card) {" + publicBody + "};"
-    )({ onlineMatchContext: true }, localPlayer);
+    )({ onlineMatchContext: true }, localPlayer, opponentPlayer);
     assert.equal(checkPublicCard(ownHandCard), false, "The guest's own hand must remain playable.");
     assert.equal(checkPublicCard(localLeader), false, "The guest's own leader must retain its action flow.");
     assert.equal(checkPublicCard(publicCard), true, "Visible board cards must be inspectable during the guest's turn.");
-    const offlineCheck = new Function("game", "player_me",
+    assert.equal(checkPublicCard(hiddenOpponentCard), false, "The hidden opponent hand must never become inspectable.");
+    const offlineCheck = new Function("game", "player_me", "player_op",
         "return function isOnlinePublicCardInspection(card) {" + publicBody + "};"
-    )({ onlineMatchContext: false }, localPlayer);
+    )({ onlineMatchContext: false }, localPlayer, opponentPlayer);
     assert.equal(offlineCheck(publicCard), false, "The online inspection route must not affect offline games.");
 
     // An unlocked guest can inspect public cards, while own-hand selection still enters normal gameplay.
@@ -160,8 +163,6 @@ select.call({
         showPreviewVisuals(value) { shown.push(value); this.previewCard = value; }
     }, ownHandCard);
     assert.deepEqual(shown, [ownHandCard], "Online selection must display details for plain cards too.");
-
-    const inspectRuleStart = css.indexOf("main.noclick .online-guest-inspectable {");
 
     const inspectRuleStart = css.indexOf("main.noclick .online-guest-inspectable {");
     assert.notEqual(inspectRuleStart, -1, "Guest inspector cards must remain clickable while gameplay is locked.");
