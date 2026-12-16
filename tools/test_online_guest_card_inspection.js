@@ -8,6 +8,11 @@ const root = path.join(__dirname, "..");
 const boot = fs.readFileSync(path.join(root, "js", "gwent-boot.js"), "utf8");
 const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+function htmlCacheIsFresh() {
+    return html.includes("js/gwent-ui.js?v=20261216-online-card-details-v2") &&
+        html.includes("style.css?v=20261216-online-card-details-v2");
+}
 
 function extractBody(source, marker) {
     const start = source.indexOf(marker);
@@ -93,21 +98,91 @@ select.call({
     previewCard: null,
     isReadOnlyGuestInspection() { return true; },
     inspectCard(value) { routedCard = value; }
-}, card).then(() => {
+}, card).then(async () => {
     assert.equal(routedCard, card);
 
-    const inspectRuleStart = css.indexOf("main.noclick .online-guest-inspectable {");
-    assert.notEqual(inspectRuleStart, -1, "Guest inspector cards must remain clickable while gameplay is locked.");
+    // Public cards must open in the read-only inspector even when the guest has the active turn.
+    const publicBody = extractBody(ui, "isOnlinePublicCardInspection(card)");
+    const localPlayer = { hand: { cards: [] } };
+    const ownHandCard = { row: "close", holder: localPlayer };
+    const localLeader = { row: "leader", holder: localPlayer };
+    const publicCard = { row: "ranged", holder: { hand: { cards: [] } } };
+    const hiddenOpponentCard = { row: "close", holder: {} };
+    const opponentPlayer = { hand: { cards: [hiddenOpponentCard] } };
+    localPlayer.hand.cards.push(ownHandCard);
+    const checkPublicCard = new Function("game", "player_me", "player_op",
+        "return function isOnlinePublicCardInspection(card) {" + publicBody + "};"
+    )({ onlineMatchContext: true }, localPlayer, opponentPlayer);
+    assert.equal(checkPublicCard(ownHandCard), false, "The guest's own hand must remain playable.");
+    assert.equal(checkPublicCard(localLeader), false, "The guest's own leader must retain its action flow.");
+    assert.equal(checkPublicCard(publicCard), true, "Visible board cards must be inspectable during the guest's turn.");
+    assert.equal(checkPublicCard(hiddenOpponentCard), false, "The hidden opponent hand must never become inspectable.");
+    const offlineCheck = new Function("game", "player_me", "player_op",
+        "return function isOnlinePublicCardInspection(card) {" + publicBody + "};"
+    )({ onlineMatchContext: false }, localPlayer, opponentPlayer);
+    assert.equal(offlineCheck(publicCard), false, "The online inspection route must not affect offline games.");
+
+    // An unlocked guest can inspect public cards, while own-hand selection still enters normal gameplay.
+    let inspectedPublic = null;
+    await select.call({
+        previewCard: null,
+        isReadOnlyGuestInspection() { return false; },
+        isOnlinePublicCardInspection() { return true; },
+        inspectCard(value) { inspectedPublic = value; }
+    }, publicCard);
+    assert.equal(inspectedPublic, publicCard);
+
+    let selectedHandCard = null;
+    await select.call({
+        previewCard: null,
+        isReadOnlyGuestInspection() { return false; },
+        isOnlinePublicCardInspection() { return false; },
+        setSelectable() {},
+        showPreview(value) { selectedHandCard = value; }
+    }, ownHandCard);
+    assert.equal(selectedHandCard, ownHandCard, "Own-hand clicks must still select a card to play.");
+
+    // A public card clicked while a decoy/swap target is selected must remain a valid target click.
+    let wronglyInspectedTarget = null;
+    await select.call({
+        previewCard: { isDecoy() { return false; }, isDecoySwap() { return false; } },
+        isReadOnlyGuestInspection() { return false; },
+        isOnlinePublicCardInspection() { return true; },
+        inspectCard(value) { wronglyInspectedTarget = value; }
+    }, publicCard);
+    assert.equal(wronglyInspectedTarget, null, "Card inspection must not steal an active target-selection click.");
+
+    // Online hand selection forces the full preview even for a plain unit.
+    const showPreviewBody = extractBody(ui, "showPreview(card, allowClose = true)");
+    const showPreview = new Function("game", "cardNeedsPreview", "AudioManager", "document",
+        "return function showPreview(card, allowClose = true) {" + showPreviewBody + "};"
+    )({ onlineMatchContext: true }, () => false, { playSFX() {} }, {
+        getElementById() { return { classList: { remove() {} } }; }
+    });
+    const shown = [];
+    showPreview.call({
+        previewBroadcasted: false,
+        setSelectable() {},
+        showPreviewVisuals(value) { shown.push(value); this.previewCard = value; }
+    }, ownHandCard);
+    assert.deepEqual(shown, [ownHandCard], "Online selection must display details for plain cards too.");
+
+    const inspectRuleStart = css.indexOf(".online-guest-inspectable {");
+    assert.notEqual(inspectRuleStart, -1, "Guest public cards must remain clickable in every turn state.");
     const inspectRuleEnd = css.indexOf("}", inspectRuleStart);
     const inspectRule = css.slice(inspectRuleStart, inspectRuleEnd);
-    assert.ok(inspectRule.includes("pointer-events: auto !important;"));
+    assert.ok(inspectRule.includes("pointer-events: auto !important;"),
+        "Inspectability must override the card's own .noclick class.");
+    assert.ok(!inspectRule.includes("main.noclick"),
+        "Inspectability must not depend on the whole game surface being locked.");
     assert.ok(css.includes("main.noclick #click-background:not(.noclick)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(container, card)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
     assert.ok(boot.includes("function onlineGuestMarkLeaderCardsInspectable()"));
     assert.ok(boot.includes('player.leader.elem.classList.add("online-guest-inspectable")'));
+    assert.ok(htmlCacheIsFresh(), "Both the online UI script and card-inspection stylesheet must bust the browser cache.");
 
-    console.log("Guest card order and read-only inspection tests passed.");
+    console.log("Guest card order and online card detail tests passed.");
 }).catch(error => {
     console.error(error);
     process.exitCode = 1;

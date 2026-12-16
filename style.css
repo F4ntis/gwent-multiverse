@@ -2191,17 +2191,17 @@ main { background-image: url('img/boardtest8.png'); }
 	pointer-events: none;
 }
 
-/* A locked online guest can still open read-only card details. The rest of the
-   game surface remains disabled; only cards explicitly marked as public/visible
-   receive pointer events and UI.selectCard routes them to the inspection panel. */
-main.noclick .online-guest-inspectable {
+/* Only cards explicitly marked as public/visible in an online guest
+   restore stay inspectable. Override the card's own .noclick class as well as
+   the main game lock, so inspection works during either player's turn. */
+.online-guest-inspectable {
 	pointer-events: auto !important;
 	cursor: zoom-in;
 }
 main.noclick #click-background:not(.noclick) {
 	pointer-events: auto !important;
 }
-main.noclick .online-guest-inspectable:hover {
+.online-guest-inspectable:hover {
 	outline: .12vw solid rgba(218, 183, 108, .75);
 	outline-offset: .08vw;
 }

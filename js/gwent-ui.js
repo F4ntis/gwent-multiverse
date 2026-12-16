@@ -284,6 +284,18 @@ class UI {
 		);
 	}
 
+	// In online matches, visible public cards remain inspectable even during the guest's turn.
+	// The local hand and local leader keep their normal action flow.
+	isOnlinePublicCardInspection(card) {
+		if (!card || !game || !game.onlineMatchContext || !player_me || !player_me.hand ||
+			!Array.isArray(player_me.hand.cards)) return false;
+		if (card.row === "leader" && card.holder === player_me) return false;
+		if (player_me.hand.cards.includes(card)) return false;
+		if (player_op && player_op.hand && Array.isArray(player_op.hand.cards) &&
+			player_op.hand.cards.includes(card)) return false;
+		return true;
+	}
+
 	inspectCard(card) {
 		if (!card || !this.preview || !card.elem) return;
 		if (this.previewCard === card && !this.preview.classList.contains("hide")) return;
@@ -295,7 +307,8 @@ class UI {
 
 	// Called when the player selects a selectable card
 	async selectCard(card) {
-		if (this.isReadOnlyGuestInspection()) {
+		if (this.isReadOnlyGuestInspection() ||
+			(this.previewCard === null && this.isOnlinePublicCardInspection(card))) {
 			this.inspectCard(card);
 			return;
 		}
@@ -414,9 +427,10 @@ class UI {
 	// Displays a card preview then enables and highlights potential card destinations
 	showPreview(card, allowClose = true) {
 		this.previewBroadcasted = false;
-		// Plain units need no enlarged card: just mark the card as picked and
-		// highlight the rows it can go to.
-		if (allowClose && !cardNeedsPreview(card)) this.previewCard = card;
+		// Keep the classic lightweight selection behavior, but in online 1v1
+		// show the same full card details to both players for every selected card.
+		const showOnlineCardDetails = Boolean(game && game.onlineMatchContext);
+		if (allowClose && !showOnlineCardDetails && !cardNeedsPreview(card)) this.previewCard = card;
 		else this.showPreviewVisuals(card);
 		this.setSelectable(card, true);
 		AudioManager.playSFX('open');
