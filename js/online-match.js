@@ -701,8 +701,13 @@
     }
 
     function findGuestCardForPreview(message) {
-        if (message.leader === true)
-            return typeof player_op !== "undefined" && player_op ? player_op.leader : null;
+        if (message.leader === true) {
+            if (message.leaderSide === "guest")
+                return typeof player_me !== "undefined" && player_me ? player_me.leader : null;
+            if (message.leaderSide === "host")
+                return typeof player_op !== "undefined" && player_op ? player_op.leader : null;
+            return null;
+        }
         if (!Number.isSafeInteger(message.uid) || typeof message.name !== "string") return null;
 
         const containers = [];
@@ -733,9 +738,12 @@
         if (message.close === true) {
             clearGuestActionPreviewTimer();
             const current = typeof ui !== "undefined" && ui ? ui.previewCard : null;
+            const expectedLeader = message.leader === true
+                ? (message.leaderSide === "guest" ? player_me?.leader : player_op?.leader)
+                : null;
             const matches = current && (
                 message.leader === true
-                    ? current.row === "leader"
+                    ? current === expectedLeader
                     : current.uid === message.uid
             );
             if (matches && typeof ui.hidePreview === "function") ui.hidePreview();
@@ -753,6 +761,9 @@
             name: card.name,
             faction: card.faction,
             leader: card.row === "leader",
+            leaderSide: card.row === "leader"
+                ? (card.holder === player_me ? "host" : "guest")
+                : null,
             close: close === true
         });
     }
