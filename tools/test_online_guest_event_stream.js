@@ -85,16 +85,16 @@ async function run() {
     assert.equal(barrierResolved, true, "Barrier resolves after all earlier animations finish.");
 
     assert.match(match, /eventSeq: hostVisualEventSeq/);
-    assert.match(match, /waitForGuestVisualBarrier\\(mirrored\\.eventSeq\\)/);
-    assert.match(match, /function trackGuestVisualTask\\(eventSeq, task\\)/);
-    assert.match(match, /function dispatchGuestVisualEvent\\(event\\)/);
-    assert.match(match, /sendVisualEvent\\("card_effect"/);
-    assert.match(match, /sendVisualEvent\\("move_hint"/);
-    assert.match(match, /sendVisualEvent\\("card_preview"/);
-    assert.match(match, /sendVisualEvent\\("notification"/);
+    assert.ok(match.includes("waitForGuestVisualBarrier(mirrored.eventSeq)"));
+    assert.ok(match.includes("function trackGuestVisualTask(eventSeq, task)"));
+    assert.ok(match.includes("function dispatchGuestVisualEvent(event)"));
+    assert.ok(match.includes('sendVisualEvent("card_effect"'));
+    assert.ok(match.includes('sendVisualEvent("move_hint"'));
+    assert.ok(match.includes('sendVisualEvent("card_preview"'));
+    assert.ok(match.includes('sendVisualEvent("notification"'));
     assert.match(match, /t: "visual_event"/);
     assert.match(online, /const PROTOCOL_VERSION = 4;/);
-    assert.match(online, /message\\.t === "visual_event"/);
+    assert.ok(online.includes('message.t === "visual_event"'));
 
     console.log("Online guest ordered visual event stream tests passed.");
 }
