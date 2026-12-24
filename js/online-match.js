@@ -11,6 +11,7 @@
 
     const PROTOCOL_VERSION = 1;
     let localCounter = 0;
+    let guestInputReady = false;
 
     function online() { return window.GwentOnline; }
     function role() {
@@ -112,6 +113,7 @@
             round: game.roundCount,
             firstPlayerUserId: userIdOf(game.firstPlayer, seats),
             currentTurnUserId: userIdOf(game.currPlayer, seats),
+            canGuestAct: guestInputReady,
             finished: finished,
             redraw: null
         };
@@ -580,6 +582,10 @@
         if (role() !== "host") return 0;
         pushPending = true;
         return flushSnapshotNow();
+    }
+
+    function setGuestInputReady(ready) {
+        if (role() === "host") guestInputReady = Boolean(ready);
     }
 
     function publishSnapshotAndWait(timeoutMs = 20000) {
@@ -1146,9 +1152,10 @@
             return waitForGuestVisualBarrier(mirrored.eventSeq);
         }).then(() => {
             const localTurn = game.currPlayer === player_me;
-            ui.enablePlayer(localTurn);
+            const canAct = localTurn && mirrored.state.canGuestAct === true;
+            ui.enablePlayer(canAct);
             const pass = document.getElementById("pass-button");
-            if (pass) pass.classList.toggle("noclick", !localTurn);
+            if (pass) pass.classList.toggle("noclick", !canAct);
             ["me", "op"].forEach(tag => {
                 const player = tag === "me" ? player_me : player_op;
                 const stats = document.getElementById("stats-" + tag);
@@ -1406,6 +1413,7 @@
             // locally and the guest receives a fresh snapshot so the same turn
             // can be retried without accidentally passing the round.
             while (this.game && this.game.isCurrentRun(runId) && this.game.currPlayer === player) {
+                setGuestInputReady(true);
                 const intentPromise = this.waitForIntent();
                 const snapshotSequence = pushSnapshotImmediate();
                 const synchronized = await snapshotAckTracker.wait(snapshotSequence);
@@ -1535,6 +1543,8 @@
         }
 
         handleIntent(intent) {
+            if (intent && !["carousel_pick", "choice", "row_choice", "redraw", "scoiatael_choice"].includes(intent.kind))
+                setGuestInputReady(false);
             if (intent && (intent.kind === "carousel_pick" || intent.kind === "choice" || intent.kind === "row_choice")) {
                 if (!this.choiceWaiter) return false;
                 const waiter = this.choiceWaiter;
@@ -1570,6 +1580,7 @@
         },
         startCurrentEngineMatch(context, firstTurnUserId) {
             if (role() !== "host") return Promise.resolve();
+            setGuestInputReady(false);
             // Do not open the first redraw/turn until the guest has restored the
             // initial hand and acknowledged the same authoritative state.
             return publishSnapshotAndWait().then(ready => {
@@ -1578,6 +1589,7 @@
         },
         commitCurrentEngineTransition(context, actionId) {
             if (role() !== "host") return Promise.resolve();
+            setGuestInputReady(false);
             // Turn transitions are lockstep: the next player is not released
             // until the other browser has applied this committed snapshot.
             return publishSnapshotAndWait().then(ready => {
@@ -1684,6 +1696,7 @@
             pushPending = false;
             if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
             snapshotAckTracker.reset();
+            guestInputReady = false;
             snapshotSeq = 0;
             resetGuestVisualStream();
             lastAppliedSeq = -1;
@@ -1703,6 +1716,7 @@
         pushSnapshot: pushSnapshot,
         pushSnapshotImmediate: pushSnapshotImmediate,
         publishSnapshotAndWait: publishSnapshotAndWait,
+        setGuestInputReady: setGuestInputReady,
         sendMoveHint: sendMoveHint,
         getVisualStreamState() {
             return {
