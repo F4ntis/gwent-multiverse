@@ -99,6 +99,28 @@ assert.match(translateMatch[1], /prepareOnlineRowFlightLayout\(card, container_d
 assert.match(translateMatch[1], /rowFlight\.left - currentRect\.left/);
 assert.match(translateMatch[1], /restoreOnlineRowFlightStyles\(card\)/);
 
+
+const resizeCardContainerMatch = boardSource.match(/resizeCardContainer\(overlap_count, gap, coef, unit = "vw"\)\s*\{([\s\S]*?)\n\t\}/);
+assert.ok(resizeCardContainerMatch, "Row spacing must use the authoritative model card list.");
+const resizeCardContainer = new Function("container", "overlap_count", "gap", "coef", "unit",
+  resizeCardContainerMatch[1]);
+const modelCardElements = [{ style: {} }, { style: {} }];
+const modelCards = modelCardElements.map(elem => ({ elem }));
+const unrelatedDomCards = Array.from({ length: 11 }, () => ({ style: { marginLeft: "", marginRight: "" } }));
+const fakeRowElem = {
+  children: unrelatedDomCards,
+  getElementsByClassName() { return unrelatedDomCards; }
+};
+resizeCardContainer({
+  elem: fakeRowElem,
+  cards: modelCards
+}, 10, 0.09, 0.00275, "cqw");
+assert.equal(modelCardElements[0].style.marginLeft, "0.09cqw",
+  "A two-card row must retain normal spacing even when extra temporary DOM nodes exist.");
+assert.equal(modelCardElements[1].style.marginRight, "0.09cqw");
+assert.equal(unrelatedDomCards[0].style.marginLeft, "",
+  "Temporary DOM elements must not participate in authoritative row spacing.");
+
 const resetMatch = boot.match(/function onlineRestoreResetRowCardLayout\(card\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(resetMatch, "Row cards must be cleared of stale movement styles before insertion.");
 assert.match(resetMatch[1], /style\.transform\s*=\s*""/);
