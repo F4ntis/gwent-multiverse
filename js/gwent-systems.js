@@ -425,41 +425,131 @@ class EventManager
 }
 
 // Translates a card between two containers
+function prepareOnlineRowFlightLayout(card, row) {
+	if (!card || !card.elem || !(row instanceof Row) || !row.elem) return null;
+	const board = document.querySelector("main");
+	const boardWidth = board && board.getBoundingClientRect().width ||
+		(document.getElementById("dimensions") && document.getElementById("dimensions").offsetWidth) ||
+		window.innerWidth;
+	const rowContainer = card.isSpecial() ? row.elem_special : row.elem;
+	if (!rowContainer || !(boardWidth > 0)) return null;
+
+	const containerRect = rowContainer.getBoundingClientRect();
+	if (!(containerRect.width > 0) || !(containerRect.height > 0)) return null;
+
+	// Match the exact CSS battlefield card size (4.45cqw) before measuring the
+	// flight element. Hand cards use vw and can be visibly larger than the
+	// letterboxed board's row cards, especially on landscape mobile screens.
+	const cardWidth = boardWidth * 0.0445;
+	const cardHeight = cardWidth * 444 / 309;
+	const style = card.elem.style;
+	if (!card._onlineRowFlightStyles) {
+		card._onlineRowFlightStyles = {
+			width: style.width,
+			height: style.height,
+			flex: style.flex,
+			minWidth: style.minWidth
+		};
+	}
+	style.width = cardWidth + "px";
+	style.height = cardHeight + "px";
+	style.flex = "0 0 " + cardWidth + "px";
+	style.minWidth = "0px";
+
+	if (card.isSpecial()) {
+		return {
+			left: containerRect.left + (containerRect.width - cardWidth) / 2,
+			top: containerRect.top + (containerRect.height - cardHeight) / 2,
+			width: cardWidth,
+			height: cardHeight
+		};
+	}
+
+	// Predict the same slot that Row.resize() will create after this card is
+	// inserted. Do not aim at the center/edge of a neighbouring card: that
+	// caused guest move stand-ins to land on top of existing cards.
+	const count = row.cards.length + 1;
+	const index = Math.max(0, Math.min(row.cards.length, row.getSortedIndex(card)));
+	const margin = count < 10
+		? boardWidth * 0.0009
+		: (containerRect.width - cardWidth * count) / (2 * count) -
+			boardWidth * 0.0000275 * count;
+	const stride = cardWidth + 2 * margin;
+	const occupiedWidth = count * stride;
+	const firstCardLeft = containerRect.left +
+		(containerRect.width - occupiedWidth) / 2 + margin;
+
+	return {
+		left: firstCardLeft + index * stride,
+		top: containerRect.top + (containerRect.height - cardHeight) / 2,
+		width: cardWidth,
+		height: cardHeight
+	};
+}
+
+function restoreOnlineRowFlightStyles(card) {
+	if (!card || !card.elem || !card._onlineRowFlightStyles) return;
+	const style = card.elem.style;
+	const saved = card._onlineRowFlightStyles;
+	style.width = saved.width;
+	style.height = saved.height;
+	style.flex = saved.flex;
+	style.minWidth = saved.minWidth;
+	delete card._onlineRowFlightStyles;
+}
+
 async function translateTo(card, container_source, container_dest, hold){
 	if (!container_dest || !container_source)
 		return;
 	if (container_dest === player_op.hand && container_source === player_op.deck)
 		return;
-	
+
 	let elem = card.elem;
 	let source = !container_source ? card.elem : getSourceElem(card, container_source, container_dest);
-	let dest = getDestinationElem(card, container_source, container_dest);
 	if (!isInDocument(elem))
 		source.appendChild(elem);
-	let x = trueOffsetLeft(dest) - trueOffsetLeft(elem) +dest.offsetWidth/2 - elem.offsetWidth;
-	let y = trueOffsetTop(dest) - trueOffsetTop(elem) +dest.offsetHeight/2 - elem.offsetHeight/2;
-	if (container_dest instanceof Row && container_dest.cards.length !== 0 && !card.isSpecial() ){
-		x += (container_dest.getSortedIndex(card) === container_dest.cards.length) ? elem.offsetWidth/2 : -elem.offsetWidth/2;
+
+	let x, y;
+	let rowFlight = null;
+	if (container_dest instanceof Row && !card.isSpecial()) {
+		rowFlight = prepareOnlineRowFlightLayout(card, container_dest);
 	}
-	// Online stand-ins for the remote player behave like AI cards (same hidden pile geometry).
-	if (card.holder.controller instanceof ControllerAI || card.onlineStandIn)
-		x += elem.offsetWidth/2;
-	if (container_source instanceof Row && container_dest instanceof Grave && !card.isSpecial()) {
-		let mid = trueOffset(container_source.elem, true) + container_source.elem.offsetWidth/2;
-		x += trueOffset(elem, true) - mid;
+	if (rowFlight) {
+		const currentRect = elem.getBoundingClientRect();
+		x = rowFlight.left - currentRect.left;
+		y = rowFlight.top - currentRect.top;
+	} else {
+		const dest = getDestinationElem(card, container_source, container_dest);
+		x = trueOffsetLeft(dest) - trueOffsetLeft(elem) + dest.offsetWidth/2 - elem.offsetWidth;
+		y = trueOffsetTop(dest) - trueOffsetTop(elem) + dest.offsetHeight/2 - elem.offsetHeight/2;
+		if (container_dest instanceof Row && container_dest.cards.length !== 0 && !card.isSpecial()){
+			x += (container_dest.getSortedIndex(card) === container_dest.cards.length) ? elem.offsetWidth/2 : -elem.offsetWidth/2;
+		}
+		// Online stand-ins for non-row destinations behave like AI cards (same hidden pile geometry).
+		if (card.holder.controller instanceof ControllerAI || card.onlineStandIn)
+			x += elem.offsetWidth/2;
+		if (container_source instanceof Row && container_dest instanceof Grave && !card.isSpecial()) {
+			let mid = trueOffset(container_source.elem, true) + container_source.elem.offsetWidth/2;
+			x += trueOffset(elem, true) - mid;
+		}
 	}
 	if (container_source instanceof Row && container_dest === player_me.hand)
 		y *= 7/8;
-	await translate(elem, x, y, hold);
-	
-	// Returns true if the element is visible in the viewport
+
+	try {
+		await translate(elem, x, y, hold);
+	} finally {
+		// A held online prediction retains the battlefield dimensions until its
+		// authoritative snapshot commits or rejects the move. Normal local/host
+		// moves restore the source dimensions before the engine inserts the card.
+		if (!hold) restoreOnlineRowFlightStyles(card);
+	}
+
 	function isInDocument(elem){
 		return elem.getBoundingClientRect().width !== 0;
 	}
-	
-	// Returns the true offset of a nested element in the viewport
 	function trueOffset(elem, left){
-		let total =0
+		let total = 0;
 		let curr = elem;
 		while (curr){
 			total += (left ? curr.offsetLeft : curr.offsetTop);
@@ -467,10 +557,9 @@ async function translateTo(card, container_source, container_dest, hold){
 		}
 		return total;
 	}
-	function trueOffsetLeft(elem) {	return trueOffset(elem, true); }
+	function trueOffsetLeft(elem) { return trueOffset(elem, true); }
 	function trueOffsetTop(elem) { return trueOffset(elem, false); }
-	
-	// Returns the source container's element to transition from
+
 	function getSourceElem(card, source, dest){
 		if (source instanceof HandAI)
 			return source.hidden_elem;
@@ -479,7 +568,6 @@ async function translateTo(card, container_source, container_dest, hold){
 		return source.elem;
 	}
 
-	// Returns the destination container's element to transition to
 	function getDestinationElem(card, source, dest){
 		if (dest instanceof HandAI)
 			return dest.hidden_elem;
