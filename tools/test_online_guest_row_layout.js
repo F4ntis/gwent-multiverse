@@ -123,14 +123,16 @@ const flightRow = {
   resizeCalls: 0,
   resize() {
     this.resizeCalls++;
-    const count = this.cards.length + this._onlineRowFlightPreview.cards.filter(
+    const preview = this._onlineRowFlightPreview;
+    const predicted = preview ? preview.cards.filter(
       item => !this.cards.includes(item)
-    ).length;
+    ).length : 0;
+    const count = this.cards.length + predicted;
     const margin = count < 10 ? "0.09cqw" : "dense-row-margin";
     this.cards.forEach(item => {
       item.elem.style.marginLeft = item.elem.style.marginRight = margin;
     });
-    this._onlineRowFlightPreview.placeholders.forEach(slot => {
+    if (preview) preview.placeholders.forEach(slot => {
       slot.style.marginLeft = slot.style.marginRight = margin;
     });
   }
