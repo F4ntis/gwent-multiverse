@@ -9,6 +9,7 @@ const boot = fs.readFileSync(path.join(root, "js", "gwent-boot.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const boardSource = fs.readFileSync(path.join(root, "js", "gwent-board.js"), "utf8");
 const abilities = fs.readFileSync(path.join(root, "js", "abilities.js"), "utf8");
+const systems = fs.readFileSync(path.join(root, "js", "gwent-systems.js"), "utf8");
 const online = fs.readFileSync(path.join(root, "js", "online-match.js"), "utf8");
 
 const rowRule = css.match(/\.field-row\s*>\s*\.row-cards\s*\{([^}]+)\}/);
@@ -43,6 +44,58 @@ assert.ok(resizeMethod, "Card spacing must accept the rendered board's sizing un
 assert.match(resizeMethod[1], /gap \+ unit/);
 assert.match(resizeMethod[1], /defineCardRowMargin\(n, coef, unit\)/);
 assert.match(boardSource, /this\.resizeCardContainer\(10, 0\.09, \.00275, "cqw"\)/);
+
+
+const prepareFlightMatch = systems.match(/function prepareOnlineRowFlightLayout\(card, row\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(prepareFlightMatch, "Online row flights must use the final battlefield slot.");
+const restoreFlightMatch = systems.match(/function restoreOnlineRowFlightStyles\(card\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(restoreFlightMatch, "Online row flights must restore their source dimensions.");
+
+const flightBoard = { getBoundingClientRect: () => ({ width: 1000 }) };
+const flightRowElement = { getBoundingClientRect: () => ({
+  left: 200, top: 50, width: 400, height: 100
+}) };
+const flightStyle = { width: "44.5px", height: "63.9px", flex: "0 0 44.5px", minWidth: "0px" };
+const flightCard = {
+  elem: { style: flightStyle },
+  isSpecial: () => false
+};
+const flightRow = {
+  elem: flightRowElement,
+  cards: [{}, {}],
+  getSortedIndex: () => 1
+};
+const flightDocument = {
+  querySelector: () => flightBoard,
+  getElementById: () => ({ offsetWidth: 1000 })
+};
+const prepareFlight = new Function(
+  "card", "row", "document", "window", prepareFlightMatch[1]
+);
+const restoreFlight = new Function("card", restoreFlightMatch[1]);
+const target = prepareFlight(flightCard, flightRow, flightDocument, { innerWidth: 1000 });
+assert.ok(target, "An occupied row must produce an exact slot target.");
+assert.ok(target.left > 200 && target.left < 600,
+  "The target slot must be inside the actual row bounds.");
+assert.ok(target.top > 50 && target.top < 150,
+  "The target slot must be vertically centered inside the row.");
+assert.equal(flightStyle.width, "44.5px");
+assert.equal(flightStyle.height, String(44.5 * 444 / 309) + "px");
+assert.equal(flightStyle.flex, "0 0 44.5px");
+assert.equal(flightStyle.minWidth, "0px");
+assert.deepEqual(flightCard._onlineRowFlightStyles, {
+  width: "44.5px", height: "63.9px", flex: "0 0 44.5px", minWidth: "0px"
+});
+restoreFlight(flightCard);
+assert.equal(flightStyle.width, "44.5px");
+assert.equal(flightStyle.height, "63.9px");
+assert.equal(flightCard._onlineRowFlightStyles, undefined);
+
+const translateMatch = systems.match(/async function translateTo\(card, container_source, container_dest, hold\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(translateMatch, "Card movement must use the common translateTo implementation.");
+assert.match(translateMatch[1], /prepareOnlineRowFlightLayout\(card, container_dest\)/);
+assert.match(translateMatch[1], /rowFlight\.left - currentRect\.left/);
+assert.match(translateMatch[1], /restoreOnlineRowFlightStyles\(card\)/);
 
 const resetMatch = boot.match(/function onlineRestoreResetRowCardLayout\(card\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(resetMatch, "Row cards must be cleared of stale movement styles before insertion.");
