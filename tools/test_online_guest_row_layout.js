@@ -55,7 +55,7 @@ const flightBoard = { getBoundingClientRect: () => ({ width: 1000 }) };
 const flightRowElement = { getBoundingClientRect: () => ({
   left: 200, top: 50, width: 400, height: 100
 }) };
-const flightStyle = { width: "44.5px", height: "63.9px", flex: "0 0 44.5px", minWidth: "0px" };
+const flightStyle = { width: "60px", height: "86px", flex: "0 0 60px", minWidth: "3px" };
 const flightCard = {
   elem: { style: flightStyle },
   isSpecial: () => false
@@ -84,11 +84,13 @@ assert.equal(flightStyle.height, String(44.5 * 444 / 309) + "px");
 assert.equal(flightStyle.flex, "0 0 44.5px");
 assert.equal(flightStyle.minWidth, "0px");
 assert.deepEqual(flightCard._onlineRowFlightStyles, {
-  width: "44.5px", height: "63.9px", flex: "0 0 44.5px", minWidth: "0px"
+  width: "60px", height: "86px", flex: "0 0 60px", minWidth: "3px"
 });
 restoreFlight(flightCard);
-assert.equal(flightStyle.width, "44.5px");
-assert.equal(flightStyle.height, "63.9px");
+assert.equal(flightStyle.width, "60px");
+assert.equal(flightStyle.height, "86px");
+assert.equal(flightStyle.flex, "0 0 60px");
+assert.equal(flightStyle.minWidth, "3px");
 assert.equal(flightCard._onlineRowFlightStyles, undefined);
 
 const translateMatch = systems.match(/async function translateTo\(card, container_source, container_dest, hold\)\s*\{([\s\S]*?)\n\}/);
