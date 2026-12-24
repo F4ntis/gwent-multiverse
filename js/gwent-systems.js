@@ -425,6 +425,33 @@ class EventManager
 }
 
 // Translates a card between two containers
+function onlineRowFlightMargin(count) {
+	return count < 10
+		? "0.09cqw"
+		: "calc((100% - (4.45cqw * " + count + ")) / (2*" + count + ") - (0.00275cqw * " + count + "))";
+}
+
+function clearOnlineRowFlightPreview(row, restore = true) {
+	const preview = row && row._onlineRowFlightPreview;
+	if (!preview) return;
+	if (preview.placeholders) {
+		preview.placeholders.forEach(slot => {
+			if (slot && slot.parentElement) slot.parentElement.removeChild(slot);
+		});
+	}
+	if (restore && preview.savedMargins) {
+		preview.savedMargins.forEach((saved, card) => {
+			if (!card || !card.elem) return;
+			card.elem.style.marginLeft = saved.ml;
+			card.elem.style.marginRight = saved.mr;
+		});
+	}
+	if (row.elem && row.elem.classList)
+		row.elem.classList.remove("online-row-preview");
+	delete row._onlineRowFlightPreview;
+	if (restore && typeof row.resize === "function") row.resize();
+}
+
 function prepareOnlineRowFlightLayout(card, row) {
 	if (!card || !card.elem || !row || !row.elem) return null;
 	const board = document.querySelector("main");
@@ -437,9 +464,8 @@ function prepareOnlineRowFlightLayout(card, row) {
 	const containerRect = rowContainer.getBoundingClientRect();
 	if (!(containerRect.width > 0) || !(containerRect.height > 0)) return null;
 
-	// Match the exact CSS battlefield card size (4.45cqw) before measuring the
-	// flight element. Hand cards use vw and can be visibly larger than the
-	// letterboxed board's row cards, especially on landscape mobile screens.
+	// Match the battlefield's board-relative dimensions before measuring the
+	// flight element. Hand cards normally use viewport-relative dimensions.
 	const cardWidth = boardWidth * 0.0445;
 	const cardHeight = cardWidth * 444 / 309;
 	const style = card.elem.style;
@@ -465,25 +491,104 @@ function prepareOnlineRowFlightLayout(card, row) {
 		};
 	}
 
-	// Predict the same slot that Row.resize() will create after this card is
-	// inserted. Do not aim at the center/edge of a neighbouring card: that
-	// caused guest move stand-ins to land on top of existing cards.
-	const count = row.cards.length + 1;
-	const index = Math.max(0, Math.min(row.cards.length, row.getSortedIndex(card)));
-	const margin = count < 10
-		? boardWidth * 0.0009
-		: (containerRect.width - cardWidth * count) / (2 * count) -
-			boardWidth * 0.0000275 * count;
-	const stride = cardWidth + 2 * margin;
-	const occupiedWidth = count * stride;
-	const firstCardLeft = containerRect.left +
-		(containerRect.width - occupiedWidth) / 2 + margin;
+	// Keep an invisible slot in the battlefield for the incoming card. Without
+	// it, the flight targets the future position while existing cards remain
+	// centered as if the row still had its old card count.
+	let preview = row._onlineRowFlightPreview;
+	if (!preview) {
+		preview = {
+			cards: [],
+			placeholders: new Map(),
+			savedMargins: new Map()
+		};
+		row._onlineRowFlightPreview = preview;
+	}
+	if (!preview.cards.includes(card)) preview.cards.push(card);
 
+	preview.placeholders.forEach(slot => {
+		if (slot && slot.parentElement) slot.parentElement.removeChild(slot);
+	});
+	preview.placeholders.clear();
+
+	const currentCards = (row.cards || []).filter(item => item && item.elem);
+	const projectedCards = currentCards.slice();
+	preview.cards.forEach(item => {
+		if (item && item.elem && !projectedCards.includes(item))
+			projectedCards.push(item);
+	});
+	projectedCards.sort((a, b) => Card.compare(a, b));
+
+	currentCards.forEach(item => {
+		if (!preview.savedMargins.has(item)) {
+			preview.savedMargins.set(item, {
+				ml: item.elem.style.marginLeft,
+				mr: item.elem.style.marginRight
+			});
+		}
+	});
+
+	const oldRects = new Map(currentCards.map(item => [item, item.elem.getBoundingClientRect()]));
+	const previewCards = new Set(preview.cards.filter(item => !currentCards.includes(item)));
+	const nodes = [];
+	projectedCards.forEach(item => {
+		if (previewCards.has(item)) {
+			const slot = document.createElement("div");
+			slot.className = "card online-row-flight-slot";
+			slot.style.position = "relative";
+			slot.style.width = cardWidth + "px";
+			slot.style.height = cardHeight + "px";
+			slot.style.flex = "0 1 " + cardWidth + "px";
+			slot.style.minWidth = boardWidth * 0.018 + "px";
+			slot.style.aspectRatio = "309 / 444";
+			slot.style.visibility = "hidden";
+			slot.style.opacity = "0";
+			slot.style.pointerEvents = "none";
+			slot.style.marginLeft = "";
+			slot.style.marginRight = "";
+			preview.placeholders.set(item, slot);
+			nodes.push(slot);
+		} else {
+			nodes.push(item.elem);
+		}
+	});
+	if (row.elem.classList) row.elem.classList.add("online-row-preview");
+	nodes.forEach(node => row.elem.appendChild(node));
+
+	// Row.resize includes the pending slot and uses the same formula as the
+	// committed row. The placeholder stays until snapshot reconciliation.
+	if (typeof row.resize === "function") row.resize();
+	void row.elem.offsetWidth;
+
+	// FLIP existing cards into the newly reserved layout while the incoming
+	// card flies toward its placeholder.
+	currentCards.forEach(item => {
+		const before = oldRects.get(item);
+		const after = item.elem.getBoundingClientRect();
+		if (!before || !after || typeof item.elem.animate !== "function") return;
+		const dx = before.left - after.left;
+		const dy = before.top - after.top;
+		if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+		try {
+			item.elem.animate([
+				{ transform: "translate(" + dx + "px, " + dy + "px)" },
+				{ transform: "translate(0, 0)" }
+			], { duration: 280, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+		} catch (error) { /* layout remains correct without Web Animations */ }
+	});
+
+	const targetSlot = preview.placeholders.get(card);
+	const targetRect = targetSlot ? targetSlot.getBoundingClientRect() : null;
+	if (!targetRect || !(targetRect.width > 0)) return null;
+
+	style.width = targetRect.width + "px";
+	style.height = targetRect.height + "px";
+	style.flex = "0 0 " + targetRect.width + "px";
+	style.minWidth = "0px";
 	return {
-		left: firstCardLeft + index * stride,
-		top: containerRect.top + (containerRect.height - cardHeight) / 2,
-		width: cardWidth,
-		height: cardHeight
+		left: targetRect.left,
+		top: targetRect.top,
+		width: targetRect.width,
+		height: targetRect.height
 	};
 }
 
