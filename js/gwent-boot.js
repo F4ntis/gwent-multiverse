@@ -415,22 +415,53 @@ function onlineGuestTakeUnassignedCard(available, used, ownerPlayer) {
 }
 function onlineGuestNormalizeRowLayout(container) {
 	if (!(container instanceof Row) || !container.elem) return;
-	// Snapshot restoration inserts cards through CardContainer's base method.
-	// Reassert the row's horizontal flex layout explicitly after every batch so
-	// inherited/inline positioning from a previous pile cannot stack cards.
+	// The model array is authoritative. A previous optimistic flight or an
+	// interrupted restore can leave a stale card node in the row DOM even when
+	// it is no longer present in container.cards. Rebuild the direct children
+	// in the exact model order before measuring the row.
 	const elem = container.elem;
+	const expected = [];
+	const seen = new Set();
+	container.cards.forEach(card => {
+		if (!card || !card.elem || seen.has(card.elem)) return;
+		seen.add(card.elem);
+		expected.push(card.elem);
+	});
+	expected.forEach((cardElem, index) => {
+		const current = elem.children[index] || null;
+		if (current !== cardElem) elem.insertBefore(cardElem, current);
+	});
+	while (elem.children.length > expected.length)
+		elem.removeChild(elem.children[expected.length]);
+
+	// Reassert horizontal layout and clear transient styles left by an
+	// optimistic move, a graveyard stack, or an earlier row layout.
 	elem.style.display = "flex";
 	elem.style.flexDirection = "row";
 	elem.style.flexWrap = "nowrap";
 	elem.style.alignItems = "center";
 	elem.style.justifyContent = "center";
-	container.cards.forEach(card => {
-		if (!card || !card.elem) return;
-		card.elem.style.position = "relative";
-		card.elem.style.left = "";
-		card.elem.style.top = "";
-		card.elem.style.bottom = "";
+	expected.forEach(cardElem => {
+		const style = cardElem.style;
+		style.position = "relative";
+		style.left = "";
+		style.right = "";
+		style.top = "";
+		style.bottom = "";
+		style.transform = "";
+		style.transition = "";
+		style.marginLeft = "";
+		style.marginRight = "";
+		style.marginTop = "";
+		style.marginBottom = "";
+		style.width = "";
+		style.height = "";
+		style.flex = "";
+		style.order = "";
+		style.visibility = "";
 	});
+	// Recalculate spacing only after the row contains exactly the expected
+	// cards, so the guest cannot retain gaps from a stale/duplicate DOM node.
 	container.resize();
 }
 
