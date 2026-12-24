@@ -47,38 +47,124 @@ assert.match(boardSource, /this\.resizeCardContainer\(10, 0\.09, \.00275, "cqw"\
 
 
 const prepareFlightMatch = systems.match(/function prepareOnlineRowFlightLayout\(card, row\)\s*\{([\s\S]*?)\n\}/);
-assert.ok(prepareFlightMatch, "Online row flights must use the final battlefield slot.");
+assert.ok(prepareFlightMatch, "Online row flights must reserve the final battlefield slot.");
 const restoreFlightMatch = systems.match(/function restoreOnlineRowFlightStyles\(card\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(restoreFlightMatch, "Online row flights must restore their source dimensions.");
+const clearPreviewMatch = systems.match(/function clearOnlineRowFlightPreview\(row, restore = true\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(clearPreviewMatch, "A rejected move must release its reserved row slot.");
 
 const flightBoard = { getBoundingClientRect: () => ({ width: 1000 }) };
-const flightRowElement = { getBoundingClientRect: () => ({
-  left: 200, top: 50, width: 400, height: 100
-}) };
+const flightRowRect = { left: 200, top: 50, width: 400, height: 100 };
+const flightChildren = [];
+function makeFlightElement() {
+  const elem = {
+    style: {},
+    parentElement: null,
+    animated: false,
+    getBoundingClientRect() {
+      const index = flightChildren.indexOf(this);
+      return {
+        left: flightRowRect.left + Math.max(0, index) * 50,
+        top: flightRowRect.top,
+        width: 44.5,
+        height: 44.5 * 444 / 309
+      };
+    },
+    animate() { this.animated = true; }
+  };
+  return elem;
+}
+const flightRowElement = {
+  children: flightChildren,
+  style: {},
+  classList: {
+    values: new Set(),
+    add(value) { this.values.add(value); },
+    remove(value) { this.values.delete(value); }
+  },
+  getBoundingClientRect: () => flightRowRect,
+  get offsetWidth() { return flightRowRect.width; },
+  appendChild(node) {
+    if (node.parentElement) {
+      const old = node.parentElement.children;
+      const oldIndex = old.indexOf(node);
+      if (oldIndex >= 0) old.splice(oldIndex, 1);
+    }
+    flightChildren.push(node);
+    node.parentElement = this;
+    return node;
+  },
+  removeChild(node) {
+    const index = flightChildren.indexOf(node);
+    assert.notEqual(index, -1);
+    flightChildren.splice(index, 1);
+    node.parentElement = null;
+    return node;
+  }
+};
+const firstExistingElem = makeFlightElement();
+const secondExistingElem = makeFlightElement();
+const firstExisting = { order: 1, elem: firstExistingElem };
+const secondExisting = { order: 3, elem: secondExistingElem };
+flightRowElement.appendChild(firstExistingElem);
+flightRowElement.appendChild(secondExistingElem);
+firstExistingElem.style.marginLeft = firstExistingElem.style.marginRight = "0.02cqw";
+secondExistingElem.style.marginLeft = secondExistingElem.style.marginRight = "0.02cqw";
+
 const flightStyle = { width: "60px", height: "86px", flex: "0 0 60px", minWidth: "3px" };
 const flightCard = {
-  elem: { style: flightStyle },
+  order: 2,
+  elem: Object.assign(makeFlightElement(), { style: flightStyle }),
   isSpecial: () => false
 };
 const flightRow = {
   elem: flightRowElement,
-  cards: [{}, {}],
-  getSortedIndex: () => 1
+  cards: [firstExisting, secondExisting],
+  resizeCalls: 0,
+  resize() {
+    this.resizeCalls++;
+    const count = this.cards.length + this._onlineRowFlightPreview.cards.filter(
+      item => !this.cards.includes(item)
+    ).length;
+    const margin = count < 10 ? "0.09cqw" : "dense-row-margin";
+    this.cards.forEach(item => {
+      item.elem.style.marginLeft = item.elem.style.marginRight = margin;
+    });
+    this._onlineRowFlightPreview.placeholders.forEach(slot => {
+      slot.style.marginLeft = slot.style.marginRight = margin;
+    });
+  }
 };
 const flightDocument = {
   querySelector: () => flightBoard,
-  getElementById: () => ({ offsetWidth: 1000 })
+  getElementById: () => ({ offsetWidth: 1000 }),
+  createElement: () => makeFlightElement()
 };
 const prepareFlight = new Function(
-  "card", "row", "document", "window", prepareFlightMatch[1]
+  "card", "row", "document", "window", "Card", prepareFlightMatch[1]
 );
 const restoreFlight = new Function("card", restoreFlightMatch[1]);
-const target = prepareFlight(flightCard, flightRow, flightDocument, { innerWidth: 1000 });
+const clearFlightPreview = new Function("row", "restore", clearPreviewMatch[1]);
+const target = prepareFlight(
+  flightCard,
+  flightRow,
+  flightDocument,
+  { innerWidth: 1000 },
+  { compare: (a, b) => a.order - b.order }
+);
 assert.ok(target, "An occupied row must produce an exact slot target.");
-assert.ok(target.left > 200 && target.left < 600,
-  "The target slot must be inside the actual row bounds.");
-assert.ok(target.top > 50 && target.top < 150,
-  "The target slot must be vertically centered inside the row.");
+assert.equal(target.left, 250,
+  "The incoming card must target the reserved slot between the two existing cards.");
+assert.equal(target.top, 50);
+assert.equal(target.width, 44.5);
+assert.equal(flightChildren.length, 3,
+  "The invisible destination slot must remain in the row throughout the flight.");
+assert.equal(flightChildren[1], flightRow._onlineRowFlightPreview.placeholders.get(flightCard));
+assert.ok(flightRowElement.classList.values.has("online-row-preview"));
+assert.equal(firstExistingElem.style.marginLeft, "0.09cqw");
+assert.equal(secondExistingElem.style.marginRight, "0.09cqw");
+assert.equal(secondExistingElem.animated, true,
+  "Existing cards must animate aside while the incoming slot is reserved.");
 assert.equal(flightStyle.width, "44.5px");
 assert.equal(flightStyle.height, String(44.5 * 444 / 309) + "px");
 assert.equal(flightStyle.flex, "0 0 44.5px");
@@ -92,6 +178,14 @@ assert.equal(flightStyle.height, "86px");
 assert.equal(flightStyle.flex, "0 0 60px");
 assert.equal(flightStyle.minWidth, "3px");
 assert.equal(flightCard._onlineRowFlightStyles, undefined);
+
+clearFlightPreview(flightRow, true);
+assert.equal(flightChildren.length, 2, "A rejected flight must release its reserved slot.");
+assert.equal(flightRowElement.classList.values.has("online-row-preview"), false);
+assert.equal(firstExistingElem.style.marginLeft, "0.02cqw");
+assert.equal(secondExistingElem.style.marginRight, "0.02cqw");
+assert.equal(flightRow._onlineRowFlightPreview, undefined);
+
 
 const translateMatch = systems.match(/async function translateTo\(card, container_source, container_dest, hold\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(translateMatch, "Card movement must use the common translateTo implementation.");
@@ -120,6 +214,15 @@ assert.equal(modelCardElements[0].style.marginLeft, "0.09cqw",
 assert.equal(modelCardElements[1].style.marginRight, "0.09cqw");
 assert.equal(unrelatedDomCards[0].style.marginLeft, "",
   "Temporary DOM elements must not participate in authoritative row spacing.");
+
+
+const reconcileContainerSource = boot.match(/function onlineGuestReconcileContainer\\(container, desired, containers\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
+assert.ok(reconcileContainerSource, "Guest snapshots must reconcile row containers.");
+assert.match(reconcileContainerSource[1], /clearOnlineRowFlightPreview\\(container, false\\)/);
+assert.match(boardSource, /clearOnlineRowFlightPreview\\(this, false\\)/);
+assert.match(online, /rowDest: dest instanceof Row \\? dest : null/);
+assert.match(online, /removeMoveFlight\\(entry, true\\)/);
+assert.match(css, /\\.field-row\\s*>\\s*\\.row-cards\\s*>\\s*\\.online-row-flight-slot\\s*\\{/);
 
 const resetMatch = boot.match(/function onlineRestoreResetRowCardLayout\(card\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(resetMatch, "Row cards must be cleared of stale movement styles before insertion.");
