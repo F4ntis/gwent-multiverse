@@ -294,7 +294,11 @@ function onlineGuestGetContainers() {
 }
 function onlineGuestFindCardLocation(card, containers) {
 	for (const row of board.row) {
-		if (row.special === card) return { row: row, special: true };
+		// A stale row.special reference is not proof that the card's DOM node
+		// is still in that special slot. Only trust the slot when the element
+		// actually belongs to its row-special container.
+		if (row.special === card && card.elem &&
+			card.elem.parentElement === row.elem_special) return { row: row, special: true };
 	}
 	for (const container of containers) {
 		const index = container.cards.indexOf(card);
@@ -477,24 +481,49 @@ function onlineGuestReconcileContainer(container, desired, containers) {
 		container.cards.forEach((card, index) => container.setCardOffset(card, index));
 	if (container instanceof Row) onlineGuestNormalizeRowLayout(container);
 }
-function onlineGuestReconcileSpecial(row, desired, containers) {
-	if (row.special === desired) {
-		if (desired) {
-			desired.elem.classList.add("noclick");
-			onlineGuestSetInspectableCard(row, desired);
-		}
-		return;
+function onlineGuestNormalizeSpecialLayout(row) {
+	if (!row || !row.elem_special) return;
+	const elem = row.elem_special;
+	const expected = row.special && row.special.elem ? row.special.elem : null;
+
+	// row.special is the source of truth, just like Row.cards. Preserve exactly
+	// one direct child in the special slot and move it back if an optimistic
+	// animation or an earlier snapshot left it in another container.
+	Array.from(elem.children).forEach(child => {
+		if (child !== expected) elem.removeChild(child);
+	});
+	if (expected && (expected.parentElement !== elem || elem.children[0] !== expected))
+		elem.appendChild(expected);
+
+	elem.style.display = "flex";
+	elem.style.flexDirection = "row";
+	elem.style.flexWrap = "nowrap";
+	elem.style.alignItems = "center";
+	elem.style.justifyContent = "center";
+
+	if (row.special) {
+		// A special card can stay in the same model slot across many snapshots.
+		// Reset it every time: the old early-return path preserved flight/stack
+		// styles from the previous container.
+		onlineRestoreResetRowCardLayout(row.special);
+		row.special.elem.classList.add("noclick");
 	}
-	if (row.special) onlineGuestDetachCard(row.special, containers);
-	if (!desired) return;
-	const oldRect = _oldRects.get(desired.uid) || null;
-	onlineGuestDetachCard(desired, containers);
-	onlineRestoreResetRowCardLayout(desired);
-	row.special = desired;
-	row.elem_special.appendChild(desired.elem);
-	desired.elem.classList.add("noclick");
-	onlineGuestSetInspectableCard(row, desired);
-	onlineQueueRestoredCardAnimation(desired, oldRect);
+}
+
+function onlineGuestReconcileSpecial(row, desired, containers) {
+	if (row.special !== desired) {
+		if (row.special) onlineGuestDetachCard(row.special, containers);
+		if (desired) {
+			const oldRect = _oldRects.get(desired.uid) || null;
+			onlineGuestDetachCard(desired, containers);
+			onlineRestoreResetRowCardLayout(desired);
+			row.special = desired;
+			row.elem_special.appendChild(desired.elem);
+			onlineQueueRestoredCardAnimation(desired, oldRect);
+		}
+	}
+	if (desired) onlineGuestSetInspectableCard(row, desired);
+	onlineGuestNormalizeSpecialLayout(row);
 }
 function onlineGuestCaptureCardPositions(containers) {
 	_oldRects = new Map();
@@ -909,11 +938,16 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			const owner = playersByUserId[ownerId] || player_me;
 			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], rowState.special, owner.deck.faction, owner, playersByUserId);
 			onlineRestoreCardState(card, rowState.special, playersByUserId);
+			// Special cards are not in Row.cards, so they bypass the normal
+			// onlineRestoreAddCard() style cleanup used by regular row cards.
+			// Reset their deck/flight layout before placing them in row-special.
+			onlineRestoreResetRowCardLayout(card);
 			row.special = card;
 			row.elem_special.appendChild(card.elem);
 			card.elem.classList.add("noclick");
 			onlineGuestSetInspectableCard(row, card);
 		}
+		onlineGuestNormalizeSpecialLayout(row);
 		row.updateScore();
 	});
 

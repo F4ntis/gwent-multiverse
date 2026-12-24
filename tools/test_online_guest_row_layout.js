@@ -104,6 +104,81 @@ for (const cardElem of [firstElem, secondElem]) {
   }
 }
 
+
+const specialNormalizeMatch = boot.match(/function onlineGuestNormalizeSpecialLayout\(row\)\s*\{([\s\S]*?)\n\}/);
+assert.ok(specialNormalizeMatch, "Special-row cards must be normalized on every guest snapshot.");
+const specialCardElem = {
+  style: {
+    position: "absolute",
+    left: "18px",
+    transform: "translate(30px, 12px)",
+    width: "120px",
+    height: "170px",
+    flex: "1 1 auto",
+    marginLeft: "12px"
+  },
+  classList: { add() {} },
+  parentElement: null
+};
+const orphanSpecialElem = { style: {}, parentElement: null };
+const wrongParent = { children: [specialCardElem] };
+specialCardElem.parentElement = wrongParent;
+const specialElem = {
+  style: {},
+  children: [orphanSpecialElem],
+  removeChild(node) {
+    const index = this.children.indexOf(node);
+    assert.notEqual(index, -1);
+    this.children.splice(index, 1);
+    node.parentElement = null;
+  },
+  appendChild(node) {
+    if (node.parentElement) {
+      const oldParent = node.parentElement;
+      const oldIndex = oldParent.children.indexOf(node);
+      if (oldIndex >= 0) oldParent.children.splice(oldIndex, 1);
+    }
+    node.parentElement = this;
+    this.children.push(node);
+  }
+};
+const fakeSpecialCard = { elem: specialCardElem };
+const normalizeSpecial = new Function(
+  "onlineRestoreResetRowCardLayout",
+  "row",
+  specialNormalizeMatch[1]
+);
+normalizeSpecial(card => {
+  const style = card.elem.style;
+  style.position = "relative";
+  for (const key of [
+    "left", "right", "top", "bottom", "transform", "transition",
+    "marginLeft", "marginRight", "marginTop", "marginBottom",
+    "visibility", "width", "height", "flex", "order"
+  ]) style[key] = "";
+}, { elem_special: specialElem, special: fakeSpecialCard });
+assert.deepEqual(specialElem.children, [specialCardElem],
+  "Special slot must contain exactly the card referenced by row.special.");
+assert.equal(specialCardElem.parentElement, specialElem,
+  "Special card must be moved back into its authoritative slot.");
+assert.equal(specialElem.style.display, "flex");
+assert.equal(specialCardElem.style.position, "relative");
+for (const property of [
+  "left", "transform", "width", "height", "flex", "marginLeft"
+]) {
+  assert.equal(specialCardElem.style[property], "",
+    "Special card transient styles must be reset: " + property);
+}
+
+const specialCssRule = css.match(/\.field-row\s*>\s*\.row-special\s*>\s*\.card\s*\{([^}]+)\}/);
+assert.ok(specialCssRule, "Special-slot cards must use the same battlefield dimensions as regular cards.");
+assert.match(specialCssRule[1], /aspect-ratio\s*:\s*309\s*\/\s*444\s*;/);
+assert.match(specialCssRule[1], /flex\s*:\s*0\s+0\s+4\.45vw\s*;/);
+const fullRestoreSpecial = boot.match(/if \(rowState\.special\) \{([\s\S]*?)\n\s*\}\n\s*onlineGuestNormalizeSpecialLayout\(row\);/);
+assert.ok(fullRestoreSpecial, "Full snapshot rebuild must normalize special cards too.");
+assert.match(fullRestoreSpecial[1], /onlineRestoreResetRowCardLayout\(card\)/);
+assert.match(fullRestoreSpecial[1], /row\.elem_special\.appendChild\(card\.elem\)/);
+
 const addCardMatch = boot.match(/function onlineRestoreAddCard\(container, card, index\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(addCardMatch, "Both snapshot restore paths must use the shared card insertion helper.");
 assert.match(addCardMatch[1], /container instanceof Row\) onlineRestoreResetRowCardLayout\(card\)/);
