@@ -423,8 +423,17 @@ function onlineGuestTakeUnassignedCard(available, used, ownerPlayer) {
 	}
 	return card;
 }
+function onlineGuestHasPendingRowFlight(row) {
+	const sync = window.GwentOnlineMatch;
+	return Boolean(sync && typeof sync.hasPendingMoveFlightForRow === "function" &&
+		sync.hasPendingMoveFlightForRow(row));
+}
+
 function onlineGuestNormalizeRowLayout(container) {
-	if (!(container instanceof Row) || !container.elem) return;
+	if (!(container instanceof Row) || !container.elem ||
+		onlineGuestHasPendingRowFlight(container)) return;
+	if (typeof clearOnlineRowFlightPreview === "function")
+		clearOnlineRowFlightPreview(container, false);
 	// The model array is authoritative. A previous optimistic flight or an
 	// interrupted restore can leave a stale card node in the row DOM even when
 	// it is no longer present in container.cards. Rebuild the direct children
@@ -476,6 +485,9 @@ function onlineGuestNormalizeRowLayout(container) {
 }
 
 function onlineGuestReconcileContainer(container, desired, containers) {
+	if (container instanceof Row && onlineGuestHasPendingRowFlight(container)) return;
+	if (container instanceof Row && typeof clearOnlineRowFlightPreview === "function")
+		clearOnlineRowFlightPreview(container, false);
 	const wanted = new Set(desired);
 	container.cards.slice().forEach(card => {
 		if (!wanted.has(card)) onlineGuestDetachCard(card, containers);

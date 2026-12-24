@@ -645,8 +645,9 @@
     let optimisticCard = null;
     let optimisticMeta = null;
     let optimisticTimer = null;
-    function clearOptimisticPlay() {
+    function clearOptimisticPlay(preserveRowLayout = false) {
         if (optimisticTimer) { clearTimeout(optimisticTimer); optimisticTimer = null; }
+        const previewRow = optimisticMeta && optimisticMeta.row;
         if (optimisticMeta && optimisticMeta.ghost && optimisticCard && optimisticCard.elem) {
             optimisticCard.elem.remove();
         } else if (optimisticCard && optimisticCard.elem) {
@@ -662,6 +663,10 @@
         }
         optimisticCard = null;
         optimisticMeta = null;
+        if (!preserveRowLayout && previewRow &&
+            typeof clearOnlineRowFlightPreview === "function") {
+            clearOnlineRowFlightPreview(previewRow, true);
+        }
     }
     function guestOptimisticPlay(intent) {
         try {
@@ -680,7 +685,7 @@
             if (!dest) return;
             clearOptimisticPlay();
             optimisticCard = card;
-            optimisticMeta = { own: true, uid: card.uid,
+            optimisticMeta = { own: true, uid: card.uid, row: dest,
                 saved: { ml: card.elem.style.marginLeft, mr: card.elem.style.marginRight } };
             optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
             translateTo(card, player_me.hand, dest, true).catch(() => clearOptimisticPlay());
@@ -856,23 +861,29 @@
         return moveFlights.find(entry => entry.uid === uid) || null;
     }
 
-    function removeMoveFlight(entry) {
+    function removeMoveFlight(entry, preserveRowLayout = false) {
         if (!entry) return;
         if (entry.timer) clearTimeout(entry.timer);
         moveFlights = moveFlights.filter(item => item !== entry);
         const elem = entry.card && entry.card.elem;
-        if (!elem) return;
-        if (entry.temporary) {
-            elem.remove();
-            return;
+        if (elem) {
+            if (entry.temporary) {
+                elem.remove();
+            } else {
+                const style = elem.style;
+                style.visibility = "";
+                style.transform = "";
+                style.position = "";
+                style.transition = "";
+                style.marginLeft = entry.saved ? entry.saved.ml : "";
+                style.marginRight = entry.saved ? entry.saved.mr : "";
+            }
         }
-        const style = elem.style;
-        style.visibility = "";
-        style.transform = "";
-        style.position = "";
-        style.transition = "";
-        style.marginLeft = entry.saved ? entry.saved.ml : "";
-        style.marginRight = entry.saved ? entry.saved.mr : "";
+        if (!preserveRowLayout && entry.rowDest &&
+            !moveFlights.some(item => item.rowDest === entry.rowDest) &&
+            typeof clearOnlineRowFlightPreview === "function") {
+            clearOnlineRowFlightPreview(entry.rowDest, true);
+        }
     }
 
     function startMoveFlight(message, card, source, dest, temporary) {
@@ -885,6 +896,7 @@
             mover: message.mover,
             source: message.src,
             dest: message.dest,
+            rowDest: dest instanceof Row ? dest : null,
             card: card,
             temporary: Boolean(temporary),
             saved: {
@@ -990,7 +1002,7 @@
         }
         return Promise.all(matched.map(entry => Promise.resolve(entry.promise).catch(() => {}))).then(() => {
             const skip = new Set(matched.filter(entry => entry.uid !== null).map(entry => entry.uid));
-            matched.forEach(removeMoveFlight);
+            matched.forEach(entry => removeMoveFlight(entry, true));
             window.GwentSkipFlipUids = skip;
         });
     }
@@ -1136,7 +1148,7 @@
         if (hadPrediction && !snapshotReflectsPrediction(mirrored)) {
             setSkipFlip(predOwn ? predElem : null, !predOwn);
         } else {
-            clearOptimisticPlay();
+            clearOptimisticPlay(true);
             if (hadPrediction) setSkipFlip(predOwn ? predElem : null, !predOwn);
         }
         if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
@@ -1720,6 +1732,10 @@
         pushSnapshotImmediate: pushSnapshotImmediate,
         publishSnapshotAndWait: publishSnapshotAndWait,
         setGuestInputReady: setGuestInputReady,
+        hasPendingMoveFlightForRow(row) {
+            return Boolean((optimisticMeta && optimisticMeta.row === row) ||
+                moveFlights.some(entry => entry.rowDest === row));
+        },
         sendMoveHint: sendMoveHint,
         getVisualStreamState() {
             return {
