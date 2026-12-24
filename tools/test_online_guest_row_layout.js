@@ -221,6 +221,9 @@ assert.equal(unrelatedDomCards[0].style.marginLeft, "",
 const reconcileContainerSource = boot.match(/function onlineGuestReconcileContainer\(container, desired, containers\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(reconcileContainerSource, "Guest snapshots must reconcile row containers.");
 assert.match(reconcileContainerSource[1], /clearOnlineRowFlightPreview\(container, false\)/);
+assert.match(reconcileContainerSource[1], /onlineGuestHasPendingRowFlight\(container\)/);
+assert.match(boot, /function onlineGuestHasPendingRowFlight\(row\)/);
+assert.match(online, /hasPendingMoveFlightForRow\(row\)/);
 assert.match(boardSource, /clearOnlineRowFlightPreview\(this, false\)/);
 assert.match(online, /rowDest: dest instanceof Row \? dest : null/);
 assert.match(online, /removeMoveFlight\(entry, true\)/);
