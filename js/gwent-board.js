@@ -429,16 +429,23 @@ class CardContainer {
 	// Modifies the margin of card elements inside a row-like container to stack properly
 	resizeCardContainer(overlap_count, gap, coef, unit = "vw") {
 		if (!this.elem) return;
-		// The model list is authoritative. Temporary move-flight elements and
-		// stale DOM nodes must never inflate the count and force real cards to
-		// overlap as if the row contained many more cards than it does.
+		// The model list is authoritative; only explicit flight placeholders
+		// may extend it while a card is travelling into this row.
 		const cards = Array.isArray(this.cards)
 			? this.cards.filter(card => card && card.elem)
 			: [];
-		let n = cards.length;
-		let param = (n < overlap_count) ?  "" + gap + unit : defineCardRowMargin(n, coef, unit);
+		const preview = this._onlineRowFlightPreview;
+		const predicted = preview && Array.isArray(preview.cards)
+			? preview.cards.filter(card => card && card.elem && !cards.includes(card))
+			: [];
+		const n = cards.length + predicted.length;
+		const param = (n < overlap_count) ?  "" + gap + unit : defineCardRowMargin(n, coef, unit);
 		for (const card of cards)
 			card.elem.style.marginLeft = card.elem.style.marginRight = param;
+		if (preview && preview.placeholders)
+			preview.placeholders.forEach(slot => {
+				if (slot) slot.style.marginLeft = slot.style.marginRight = param;
+			});
 		
 		function defineCardRowMargin(n, coef = 0, unit = "vw"){
 			return "calc((100% - (4.45" + unit + " * " + n + ")) / (2*" +n+ ") - (" +coef+ unit + " * " +n+ "))";
@@ -700,6 +707,10 @@ class Row extends CardContainer {
 			this.special = card;
 			this.elem_special.appendChild(card.elem);
 		} else {
+			// The flight placeholder reserves this card's destination. Remove it
+			// only when the real card is committed to the row model.
+			if (typeof clearOnlineRowFlightPreview === "function")
+				clearOnlineRowFlightPreview(this, false);
 			let index = this.addCardSorted(card);
 			this.addCardElement(card, index);
 			this.resize();
