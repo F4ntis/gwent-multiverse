@@ -1311,6 +1311,23 @@ main { background-image: url('img/boardtest8.png'); }
 	margin-bottom: -12.65%;
 }
 
+.field-row > .row-special {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: nowrap;
+	align-items: center;
+	justify-content: center;
+	overflow: visible;
+}
+
+.field-row > .row-special > .card {
+	position: relative;
+	height: auto;
+	aspect-ratio: 309 / 444;
+	flex: 0 0 4.45vw;
+	min-width: 1.8vw;
+}
+
 .row-cards {
 	height: 100%;
 	left: 20%;
