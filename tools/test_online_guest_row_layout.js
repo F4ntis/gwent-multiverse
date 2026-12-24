@@ -58,7 +58,7 @@ for (const property of [
 const normalizeMatch = boot.match(/function onlineGuestNormalizeRowLayout\(container\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(normalizeMatch, "Guest row DOM must be normalized after each snapshot.");
 
-class FakeRow {}
+class FakeRowForNormalize {}
 const makeCardElement = () => ({ style: {} });
 const firstElem = makeCardElement();
 const secondElem = makeCardElement();
@@ -82,7 +82,7 @@ const firstCard = { elem: firstElem };
 const secondCard = { elem: secondElem };
 let rowResizeCalls = 0;
 const normalizeRow = new Function("Row", "container", normalizeMatch[1]);
-normalizeRow(FakeRow, {
+normalizeRow(FakeRowForNormalize, {
   elem: rowElem,
   cards: [firstCard, secondCard],
   resize() { rowResizeCalls++; }
