@@ -93,7 +93,7 @@ async function run() {
     assert.ok(match.includes('sendVisualEvent("card_preview"'));
     assert.ok(match.includes('sendVisualEvent("notification"'));
     assert.match(match, /t: "visual_event"/);
-    assert.match(online, /const PROTOCOL_VERSION = 4;/);
+    assert.match(online, /const PROTOCOL_VERSION = 5;/);
     assert.ok(online.includes('message.t === "visual_event"'));
 
     console.log("Online guest ordered visual event stream tests passed.");
