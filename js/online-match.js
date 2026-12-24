@@ -1732,6 +1732,10 @@
         pushSnapshotImmediate: pushSnapshotImmediate,
         publishSnapshotAndWait: publishSnapshotAndWait,
         setGuestInputReady: setGuestInputReady,
+        hasPendingMoveFlightForRow(row) {
+            return Boolean((optimisticMeta && optimisticMeta.row === row) ||
+                moveFlights.some(entry => entry.rowDest === row));
+        },
         sendMoveHint: sendMoveHint,
         getVisualStreamState() {
             return {
