@@ -287,14 +287,30 @@ const rowElem = {
 const firstCard = { elem: firstElem };
 const secondCard = { elem: secondElem };
 let rowResizeCalls = 0;
-const normalizeRow = new Function("Row", "container", normalizeMatch[1]);
+const normalizeRow = new Function(
+  "Row", "container", "onlineGuestHasPendingRowFlight", normalizeMatch[1]
+);
 const fakeRowContainer = new FakeRowForNormalize();
 Object.assign(fakeRowContainer, {
   elem: rowElem,
   cards: [firstCard, secondCard],
   resize() { rowResizeCalls++; }
 });
-normalizeRow(FakeRowForNormalize, fakeRowContainer);
+normalizeRow(FakeRowForNormalize, fakeRowContainer, () => false);
+
+const pendingRowElem = {
+  style: {},
+  children: [staleElem, secondElem, firstElem]
+};
+const pendingRow = new FakeRowForNormalize();
+Object.assign(pendingRow, {
+  elem: pendingRowElem,
+  cards: [firstCard, secondCard],
+  resize() { throw new Error("A stale snapshot must not reflow an active flight row."); }
+});
+normalizeRow(FakeRowForNormalize, pendingRow, () => true);
+assert.deepEqual(pendingRowElem.children, [staleElem, secondElem, firstElem],
+  "A stale snapshot must leave the row DOM and reserved flight slot untouched.");
 assert.deepEqual(rowElem.children, [firstElem, secondElem],
   "Guest row DOM must exactly match the authoritative card order and remove stale nodes.");
 assert.equal(rowResizeCalls, 1, "Row spacing must be recalculated after DOM reconciliation.");
