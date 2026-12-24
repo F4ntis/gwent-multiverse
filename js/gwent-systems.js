@@ -449,7 +449,6 @@ function clearOnlineRowFlightPreview(row, restore = true) {
 	if (row.elem && row.elem.classList)
 		row.elem.classList.remove("online-row-preview");
 	delete row._onlineRowFlightPreview;
-	if (restore && typeof row.resize === "function") row.resize();
 }
 
 function prepareOnlineRowFlightLayout(card, row) {
