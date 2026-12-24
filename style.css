@@ -1353,6 +1353,12 @@ main { background-image: url('img/boardtest8.png'); }
 	min-width: 1.8cqw;
 }
 
+.field-row > .row-cards > .online-row-flight-slot {
+	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
+}
+
 .row-weather {
 	position: absolute;
 	top: 5%;
