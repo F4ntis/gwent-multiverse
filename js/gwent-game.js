@@ -433,7 +433,7 @@ class Game {
 						await window.GwentOnline.commitCurrentEngineTransition(
 							this.onlineMatchContext,
 							this.activeOnlineActionId,
-						"playing"
+							"playing"
 						);
 					}
 					// The remote controller publishes this state before releasing the
@@ -441,6 +441,8 @@ class Game {
 					this.activeOnlineActionId = null;
 				} else if (this.currPlayer === player_me && window.GwentOnlineMatch &&
 					typeof window.GwentOnlineMatch.publishSnapshotAndWait === "function") {
+					if (typeof window.GwentOnlineMatch.setGuestInputReady === "function")
+						window.GwentOnlineMatch.setGuestInputReady(false);
 					const synchronized = await window.GwentOnlineMatch.publishSnapshotAndWait();
 					if (!synchronized)
 						throw new Error("The opponent did not confirm the current turn state.");
