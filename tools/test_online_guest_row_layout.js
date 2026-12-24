@@ -54,6 +54,54 @@ for (const property of [
   assert.equal(style[property], "", "Stale row-card style must be cleared: " + property);
 }
 
+
+const normalizeMatch = boot.match(/function onlineGuestNormalizeRowLayout\\(container\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
+assert.ok(normalizeMatch, "Guest row DOM must be normalized after each snapshot.");
+
+class FakeRow {}
+const makeCardElement = () => ({ style: {} });
+const firstElem = makeCardElement();
+const secondElem = makeCardElement();
+const staleElem = makeCardElement();
+const rowElem = {
+  style: {},
+  children: [staleElem, secondElem, firstElem],
+  insertBefore(node, reference) {
+    const currentIndex = this.children.indexOf(node);
+    if (currentIndex >= 0) this.children.splice(currentIndex, 1);
+    const targetIndex = reference ? this.children.indexOf(reference) : this.children.length;
+    this.children.splice(targetIndex < 0 ? this.children.length : targetIndex, 0, node);
+  },
+  removeChild(node) {
+    const index = this.children.indexOf(node);
+    assert.notEqual(index, -1, "Only existing row nodes can be removed.");
+    this.children.splice(index, 1);
+  }
+};
+const firstCard = { elem: firstElem };
+const secondCard = { elem: secondElem };
+let rowResizeCalls = 0;
+const normalizeRow = new Function("Row", "container", normalizeMatch[1]);
+normalizeRow(FakeRow, {
+  elem: rowElem,
+  cards: [firstCard, secondCard],
+  resize() { rowResizeCalls++; }
+});
+assert.deepEqual(rowElem.children, [firstElem, secondElem],
+  "Guest row DOM must exactly match the authoritative card order and remove stale nodes.");
+assert.equal(rowResizeCalls, 1, "Row spacing must be recalculated after DOM reconciliation.");
+for (const cardElem of [firstElem, secondElem]) {
+  assert.equal(cardElem.style.position, "relative");
+  for (const property of [
+    "left", "right", "top", "bottom", "transform", "transition",
+    "marginLeft", "marginRight", "marginTop", "marginBottom",
+    "width", "height", "flex", "order", "visibility"
+  ]) {
+    assert.equal(cardElem.style[property], "",
+      "Transient card styling must be cleared: " + property);
+  }
+}
+
 const addCardMatch = boot.match(/function onlineRestoreAddCard\(container, card, index\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(addCardMatch, "Both snapshot restore paths must use the shared card insertion helper.");
 assert.match(addCardMatch[1], /container instanceof Row\) onlineRestoreResetRowCardLayout\(card\)/);
