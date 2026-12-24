@@ -429,12 +429,21 @@ class Game {
 					);
 					this.onlineMatchStarted = true;
 				} else if (this.activeOnlineActionId) {
-					await window.GwentOnline.commitCurrentEngineTransition(
-						this.onlineMatchContext,
-						this.activeOnlineActionId,
+					if (this.currPlayer === player_me) {
+						await window.GwentOnline.commitCurrentEngineTransition(
+							this.onlineMatchContext,
+							this.activeOnlineActionId,
 						"playing"
-					);
+						);
+					}
+					// The remote controller publishes this state before releasing the
+					// guest's input, so it is the barrier when the guest owns this turn.
 					this.activeOnlineActionId = null;
+				} else if (this.currPlayer === player_me && window.GwentOnlineMatch &&
+					typeof window.GwentOnlineMatch.publishSnapshotAndWait === "function") {
+					const synchronized = await window.GwentOnlineMatch.publishSnapshotAndWait();
+					if (!synchronized)
+						throw new Error("The opponent did not confirm the current turn state.");
 				}
 			} catch (error) {
 				window.GwentOnline.reportError(error);
@@ -444,7 +453,8 @@ class Game {
 			if (!this.isCurrentRun(runId)) return;
 		}
 		ui.enablePlayer(this.currPlayer === player_me);
-		if (this.onlineMatchContext && window.GwentOnlineMatch) window.GwentOnlineMatch.pushSnapshot();
+		// Snapshot publication happens before input is enabled: local host turns
+		// wait above, while remote guest turns wait in GwentRemoteController.
 		this.currPlayer.startTurn(runId);
 	}
 
