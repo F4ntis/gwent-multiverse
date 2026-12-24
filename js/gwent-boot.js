@@ -209,6 +209,8 @@ function onlineRestoreCardState(card, serialized, playersByUserId) {
 // ---- FIX 3c: FLIP + enter animation when adding a card ----
 function onlineRestoreResetRowCardLayout(card) {
 	if (!card || !card.elem) return;
+	if (typeof restoreOnlineRowFlightStyles === "function")
+		restoreOnlineRowFlightStyles(card);
 	const style = card.elem.style;
 	// translateTo(..., true) intentionally leaves a flight transform in place
 	// until the matching snapshot arrives. Clear every temporary positioning
@@ -225,6 +227,10 @@ function onlineRestoreResetRowCardLayout(card) {
 	style.marginRight = "";
 	style.marginTop = "";
 	style.marginBottom = "";
+	style.width = "";
+	style.height = "";
+	style.flex = "";
+	style.minWidth = "";
 	style.visibility = "";
 }
 
