@@ -170,6 +170,7 @@
         return {
             state: mirroredState,
             privateState: snapshot.privateState,
+            seq: Number.isSafeInteger(snapshot.seq) ? snapshot.seq : 0,
             eventSeq: Number.isSafeInteger(snapshot.eventSeq) ? snapshot.eventSeq : 0
         };
     }
@@ -348,20 +349,77 @@
     let pushTimer = null;
     let snapshotSeq = 0;
 
+    function createSnapshotAckTracker() {
+        let acknowledgedSequence = 0;
+        const waiters = new Set();
+
+        return {
+            wait(sequence, timeoutMs = 20000) {
+                if (!Number.isSafeInteger(sequence) || sequence < 1)
+                    return Promise.resolve(false);
+                if (sequence <= acknowledgedSequence)
+                    return Promise.resolve(true);
+
+                return new Promise(resolve => {
+                    const waiter = { sequence: sequence, resolve: resolve, timer: null };
+                    waiter.timer = setTimeout(() => {
+                        waiters.delete(waiter);
+                        resolve(false);
+                    }, Math.max(1000, Number(timeoutMs) || 20000));
+                    waiters.add(waiter);
+                });
+            },
+
+            acknowledge(sequence) {
+                if (!Number.isSafeInteger(sequence) || sequence < 1 ||
+                    sequence <= acknowledgedSequence) return false;
+
+                acknowledgedSequence = sequence;
+                Array.from(waiters).forEach(waiter => {
+                    if (waiter.sequence > acknowledgedSequence) return;
+                    waiters.delete(waiter);
+                    clearTimeout(waiter.timer);
+                    waiter.resolve(true);
+                });
+                return true;
+            },
+
+            reset() {
+                acknowledgedSequence = 0;
+                Array.from(waiters).forEach(waiter => {
+                    waiters.delete(waiter);
+                    clearTimeout(waiter.timer);
+                    waiter.resolve(false);
+                });
+            },
+
+            get sequence() {
+                return acknowledgedSequence;
+            }
+        };
+    }
+
+    const snapshotAckTracker = createSnapshotAckTracker();
+
     function flushSnapshotNow() {
-        if (role() !== "host") { pushPending = false; return; }
-        if (!pushPending) return;
+        if (role() !== "host") { pushPending = false; return 0; }
+        if (!pushPending) return 0;
         pushPending = false;
         if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+
         const snapshot = serializeMatch();
-        snapshotSeq += 1;
-        sendRaw({
+        const nextSequence = snapshotSeq + 1;
+        const sent = sendRaw({
             t: "snapshot",
-            seq: snapshotSeq,
+            seq: nextSequence,
             eventSeq: hostVisualEventSeq,
             state: snapshot.state,
             privateState: snapshot.privateState
         });
+        if (!sent) return 0;
+
+        snapshotSeq = nextSequence;
+        return snapshotSeq;
     }
 
     function resolveGuestContainer(desc) {
@@ -519,9 +577,16 @@
     }
 
     function pushSnapshotImmediate() {
-        if (role() !== "host") return;
+        if (role() !== "host") return 0;
         pushPending = true;
-        flushSnapshotNow();
+        return flushSnapshotNow();
+    }
+
+    function publishSnapshotAndWait(timeoutMs = 20000) {
+        if (role() !== "host") return Promise.resolve(true);
+        const sequence = pushSnapshotImmediate();
+        if (!sequence) return Promise.resolve(false);
+        return snapshotAckTracker.wait(sequence, timeoutMs);
     }
 
     let lastAppliedSeq = -1;
@@ -1044,6 +1109,11 @@
         } catch (error) { return true; }
     }
 
+    function acknowledgeAppliedSnapshot(sequence) {
+        if (Number.isSafeInteger(sequence) && sequence > 0)
+            sendRaw({ t: "snapshot_ack", seq: sequence });
+    }
+
     function applySnapshot(mirrored) {
         return waitForGuestVisualBarrier(mirrored.eventSeq).then(() =>
             prepareMoveFlightsForSnapshot(mirrored)
@@ -1087,6 +1157,7 @@
             if (mirrored.state.finished && typeof GameState !== "undefined" &&
                 game.state !== GameState.END_SCREEN) {
                 Promise.resolve(game.endGame()).catch(error => online().reportError(error));
+                acknowledgeAppliedSnapshot(mirrored.seq);
                 return;
             }
             // The guest never runs startGame(), so its local state stays
@@ -1098,6 +1169,7 @@
             }
             game.updateTurnStatus();
             maybeGuestRedraw(mirrored.state);
+            acknowledgeAppliedSnapshot(mirrored.seq);
         }).finally(() => {
             window.GwentSkipFlipUids = null;
         });
@@ -1334,8 +1406,17 @@
             // locally and the guest receives a fresh snapshot so the same turn
             // can be retried without accidentally passing the round.
             while (this.game && this.game.isCurrentRun(runId) && this.game.currPlayer === player) {
-                pushSnapshotImmediate();
-                const intent = await this.waitForIntent();
+                const intentPromise = this.waitForIntent();
+                const snapshotSequence = pushSnapshotImmediate();
+                const synchronized = await snapshotAckTracker.wait(snapshotSequence);
+                if (!synchronized) {
+                    this.cancel();
+                    if (online()) online().reportError(new Error(
+                        "The opponent did not confirm the latest board state. The match has been paused to prevent desynchronization."
+                    ));
+                    return;
+                }
+                const intent = await intentPromise;
                 if (!intent) return;
                 try {
                     await this.applyIntent(player, intent);
@@ -1489,16 +1570,19 @@
         },
         startCurrentEngineMatch(context, firstTurnUserId) {
             if (role() !== "host") return Promise.resolve();
-            // The guest's initial snapshot (hand + redraw prompt) must go out
-            // before the host waits on anything, otherwise the guest has no
-            // board to act on.
-            pushSnapshotImmediate();
-            return Promise.resolve();
+            // Do not open the first redraw/turn until the guest has restored the
+            // initial hand and acknowledged the same authoritative state.
+            return publishSnapshotAndWait().then(ready => {
+                if (!ready) throw new Error("The opponent did not confirm the initial game state.");
+            });
         },
         commitCurrentEngineTransition(context, actionId) {
             if (role() !== "host") return Promise.resolve();
-            pushSnapshot();
-            return Promise.resolve();
+            // Turn transitions are lockstep: the next player is not released
+            // until the other browser has applied this committed snapshot.
+            return publishSnapshotAndWait().then(ready => {
+                if (!ready) throw new Error("The opponent did not confirm the latest game state.");
+            });
         },
         attachRemoteController(userId, controller, context) {
             // The host already owns the controller. On the guest the restored
@@ -1507,6 +1591,11 @@
         rejectAction(error) { return Promise.resolve(); },
         handleMessage(message) {
             if (!message) return false;
+            if (message.t === "snapshot_ack" && role() === "host") {
+                if (Number.isSafeInteger(message.seq) && message.seq <= snapshotSeq)
+                    snapshotAckTracker.acknowledge(message.seq);
+                return true;
+            }
             if (message.t === "visual_event" && role() === "guest") {
                 enqueueGuestVisualEvent(message);
                 return true;
@@ -1594,6 +1683,7 @@
         reset() {
             pushPending = false;
             if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+            snapshotAckTracker.reset();
             snapshotSeq = 0;
             resetGuestVisualStream();
             lastAppliedSeq = -1;
@@ -1612,6 +1702,7 @@
         },
         pushSnapshot: pushSnapshot,
         pushSnapshotImmediate: pushSnapshotImmediate,
+        publishSnapshotAndWait: publishSnapshotAndWait,
         sendMoveHint: sendMoveHint,
         getVisualStreamState() {
             return {
