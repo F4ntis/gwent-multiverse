@@ -23,6 +23,27 @@ const cardRule = css.match(/\.field-row\s*>\s*\.row-cards\s*>\s*\.card\s*\{([^}]
 assert.ok(cardRule, "Cards inside battlefield rows must have their own positioning rule.");
 assert.match(cardRule[1], /position\s*:\s*relative\s*;/);
 
+
+const boardMainRule = css.match(/main\s*\{([^}]+)\}/);
+assert.ok(boardMainRule, "The game board must define its own inline-size container.");
+assert.match(boardMainRule[1], /container-type\s*:\s*inline-size\s*;/);
+
+const normalRowCardRule = css.match(/\.field-row\s*>\s*\.row-cards\s*>\s*\.card\s*\{([^}]+)\}/);
+assert.ok(normalRowCardRule, "Normal row cards need responsive board-relative sizing.");
+assert.match(normalRowCardRule[1], /flex\s*:\s*0\s+1\s+4\.45cqw\s*;/);
+assert.match(normalRowCardRule[1], /min-width\s*:\s*1\.8cqw\s*;/);
+
+const specialRowCardRule = css.match(/\.field-row\s*>\s*\.row-special\s*>\s*\.card\s*\{([^}]+)\}/);
+assert.ok(specialRowCardRule, "Special row cards need the same board-relative sizing.");
+assert.match(specialRowCardRule[1], /flex\s*:\s*0\s+0\s+4\.45cqw\s*;/);
+assert.match(specialRowCardRule[1], /min-width\s*:\s*1\.8cqw\s*;/);
+
+const resizeMethod = boardSource.match(/resizeCardContainer\(overlap_count, gap, coef, unit = "vw"\)\s*\{([\s\S]*?)\n\t\}/);
+assert.ok(resizeMethod, "Card spacing must accept the rendered board's sizing unit.");
+assert.match(resizeMethod[1], /gap \+ unit/);
+assert.match(resizeMethod[1], /defineCardRowMargin\(n, coef, unit\)/);
+assert.match(boardSource, /this\.resizeCardContainer\(10, 0\.09, \.00275, "cqw"\)/);
+
 const resetMatch = boot.match(/function onlineRestoreResetRowCardLayout\(card\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(resetMatch, "Row cards must be cleared of stale movement styles before insertion.");
 assert.match(resetMatch[1], /style\.transform\s*=\s*""/);
@@ -173,7 +194,7 @@ for (const property of [
 const specialCssRule = css.match(/\.field-row\s*>\s*\.row-special\s*>\s*\.card\s*\{([^}]+)\}/);
 assert.ok(specialCssRule, "Special-slot cards must use the same battlefield dimensions as regular cards.");
 assert.match(specialCssRule[1], /aspect-ratio\s*:\s*309\s*\/\s*444\s*;/);
-assert.match(specialCssRule[1], /flex\s*:\s*0\s+0\s+4\.45vw\s*;/);
+assert.match(specialCssRule[1], /flex\s*:\s*0\s+0\s+4\.45cqw\s*;/);
 const fullRestoreSpecial = boot.match(/if \(rowState\.special\) \{([\s\S]*?)\n\s*\}\n\s*onlineGuestNormalizeSpecialLayout\(row\);/);
 assert.ok(fullRestoreSpecial, "Full snapshot rebuild must normalize special cards too.");
 assert.match(fullRestoreSpecial[1], /onlineRestoreResetRowCardLayout\(card\)/);

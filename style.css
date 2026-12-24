@@ -30,6 +30,9 @@ body::-webkit-scrollbar {
 main {
 	position:absolute;
 	width: 100%;
+	/* Board-relative units keep battlefield cards proportional when the
+	   16:9 board is letterboxed inside a narrower landscape viewport. */
+	container-type: inline-size;
 	height: calc(100vw * 1080 / 1920);
 	background-image: url('img/board.jpg');
 	background-size: 100% auto;
@@ -1324,8 +1327,8 @@ main { background-image: url('img/boardtest8.png'); }
 	position: relative;
 	height: auto;
 	aspect-ratio: 309 / 444;
-	flex: 0 0 4.45vw;
-	min-width: 1.8vw;
+	flex: 0 0 4.45cqw;
+	min-width: 1.8cqw;
 }
 
 .row-cards {
@@ -1346,8 +1349,8 @@ main { background-image: url('img/boardtest8.png'); }
 	position: relative;
 	height: auto;
 	aspect-ratio: 309 / 444;
-	flex: 0 1 4.45vw;
-	min-width: 1.8vw;
+	flex: 0 1 4.45cqw;
+	min-width: 1.8cqw;
 }
 
 .row-weather {

@@ -427,15 +427,15 @@ class CardContainer {
 	resize(){}
 	
 	// Modifies the margin of card elements inside a row-like container to stack properly
-	resizeCardContainer(overlap_count, gap, coef) {
+	resizeCardContainer(overlap_count, gap, coef, unit = "vw") {
 		let n = this.elem.children.length;
-		let param = (n < overlap_count) ?  "" + gap+"vw" : defineCardRowMargin(n, coef);
+		let param = (n < overlap_count) ?  "" + gap + unit : defineCardRowMargin(n, coef, unit);
 		let children = this.elem.getElementsByClassName("card");
 		for (let x of children)
 			x.style.marginLeft = x.style.marginRight = param;
 		
-		function defineCardRowMargin(n, coef = 0){
-			return "calc((100% - (4.45vw * " + n + ")) / (2*" +n+ ") - (" +coef+ "vw * " +n+ "))";
+		function defineCardRowMargin(n, coef = 0, unit = "vw"){
+			return "calc((100% - (4.45" + unit + " * " + n + ")) / (2*" +n+ ") - (" +coef+ unit + " * " +n+ "))";
 		}
 	}
 	
@@ -823,7 +823,10 @@ class Row extends CardContainer {
 	
 	// Override
 	resize(){
-		this.resizeCardContainer(10, 0.09, .00275);
+		// Use the rendered board's actual width, not the browser viewport width.
+		// On letterboxed/mobile landscape layouts the board can be narrower than
+		// the viewport; cqw keeps card widths and overlap margins in lockstep.
+		this.resizeCardContainer(10, 0.09, .00275, "cqw");
 	}
 	
 	// Updates the row's score by summing the current power of its cards
