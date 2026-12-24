@@ -174,6 +174,10 @@ const specialCssRule = css.match(/\.field-row\s*>\s*\.row-special\s*>\s*\.card\s
 assert.ok(specialCssRule, "Special-slot cards must use the same battlefield dimensions as regular cards.");
 assert.match(specialCssRule[1], /aspect-ratio\s*:\s*309\s*\/\s*444\s*;/);
 assert.match(specialCssRule[1], /flex\s*:\s*0\s+0\s+4\.45vw\s*;/);
+const fullRestoreSpecial = boot.match(/if \(rowState\.special\) \{([\s\S]*?)\n\s*\}\n\s*onlineGuestNormalizeSpecialLayout\(row\);/);
+assert.ok(fullRestoreSpecial, "Full snapshot rebuild must normalize special cards too.");
+assert.match(fullRestoreSpecial[1], /onlineRestoreResetRowCardLayout\(card\)/);
+assert.match(fullRestoreSpecial[1], /row\.elem_special\.appendChild\(card\.elem\)/);
 
 const addCardMatch = boot.match(/function onlineRestoreAddCard\(container, card, index\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(addCardMatch, "Both snapshot restore paths must use the shared card insertion helper.");
