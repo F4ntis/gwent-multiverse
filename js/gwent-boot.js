@@ -423,8 +423,15 @@ function onlineGuestTakeUnassignedCard(available, used, ownerPlayer) {
 	}
 	return card;
 }
+function onlineGuestHasPendingRowFlight(row) {
+	const sync = window.GwentOnlineMatch;
+	return Boolean(sync && typeof sync.hasPendingMoveFlightForRow === "function" &&
+		sync.hasPendingMoveFlightForRow(row));
+}
+
 function onlineGuestNormalizeRowLayout(container) {
-	if (!(container instanceof Row) || !container.elem) return;
+	if (!(container instanceof Row) || !container.elem ||
+		onlineGuestHasPendingRowFlight(container)) return;
 	if (typeof clearOnlineRowFlightPreview === "function")
 		clearOnlineRowFlightPreview(container, false);
 	// The model array is authoritative. A previous optimistic flight or an
@@ -478,6 +485,7 @@ function onlineGuestNormalizeRowLayout(container) {
 }
 
 function onlineGuestReconcileContainer(container, desired, containers) {
+	if (container instanceof Row && onlineGuestHasPendingRowFlight(container)) return;
 	if (container instanceof Row && typeof clearOnlineRowFlightPreview === "function")
 		clearOnlineRowFlightPreview(container, false);
 	const wanted = new Set(desired);
