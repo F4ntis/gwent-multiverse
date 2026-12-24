@@ -651,8 +651,11 @@
             optimisticCard.elem.remove();
         } else if (optimisticCard && optimisticCard.elem) {
             const st = optimisticCard.elem.style;
-            // Restore the inline spacing the container layout had given the card
-            // (translate() overwrote it); wiping it breaks row/hand spacing.
+            // Restore flight dimensions before restoring hand spacing. If the
+            // move is rejected, the card is still in hand; if accepted, the
+            // snapshot will now place it using the row's own CSS sizing.
+            if (typeof restoreOnlineRowFlightStyles === "function")
+                restoreOnlineRowFlightStyles(optimisticCard);
             const saved = optimisticMeta && optimisticMeta.saved;
             st.visibility = ""; st.transform = ""; st.position = ""; st.transition = "";
             st.marginLeft = saved ? saved.ml : ""; st.marginRight = saved ? saved.mr : "";

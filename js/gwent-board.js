@@ -428,11 +428,17 @@ class CardContainer {
 	
 	// Modifies the margin of card elements inside a row-like container to stack properly
 	resizeCardContainer(overlap_count, gap, coef, unit = "vw") {
-		let n = this.elem.children.length;
+		if (!this.elem) return;
+		// The model list is authoritative. Temporary move-flight elements and
+		// stale DOM nodes must never inflate the count and force real cards to
+		// overlap as if the row contained many more cards than it does.
+		const cards = Array.isArray(this.cards)
+			? this.cards.filter(card => card && card.elem)
+			: [];
+		let n = cards.length;
 		let param = (n < overlap_count) ?  "" + gap + unit : defineCardRowMargin(n, coef, unit);
-		let children = this.elem.getElementsByClassName("card");
-		for (let x of children)
-			x.style.marginLeft = x.style.marginRight = param;
+		for (const card of cards)
+			card.elem.style.marginLeft = card.elem.style.marginRight = param;
 		
 		function defineCardRowMargin(n, coef = 0, unit = "vw"){
 			return "calc((100% - (4.45" + unit + " * " + n + ")) / (2*" +n+ ") - (" +coef+ unit + " * " +n+ "))";
