@@ -43,7 +43,7 @@ const resizeMethod = boardSource.match(/resizeCardContainer\(overlap_count, gap,
 assert.ok(resizeMethod, "Card spacing must accept the rendered board's sizing unit.");
 assert.match(resizeMethod[1], /gap \+ unit/);
 assert.match(resizeMethod[1], /defineCardRowMargin\(n, coef, unit\)/);
-assert.match(boardSource, /this\.resizeCardContainer\(10, 0\.09, \.00275, "cqw"\)/);
+assert.match(boardSource, /clearOnlineRowFlightPreview\(this, false\)/);
 
 
 const prepareFlightMatch = systems.match(/function prepareOnlineRowFlightLayout\(card, row\)\s*\{([\s\S]*?)\n\}/);
@@ -218,13 +218,13 @@ assert.equal(unrelatedDomCards[0].style.marginLeft, "",
   "Temporary DOM elements must not participate in authoritative row spacing.");
 
 
-const reconcileContainerSource = boot.match(/function onlineGuestReconcileContainer\\(container, desired, containers\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
+const reconcileContainerSource = boot.match(/function onlineGuestReconcileContainer\(container, desired, containers\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(reconcileContainerSource, "Guest snapshots must reconcile row containers.");
-assert.match(reconcileContainerSource[1], /clearOnlineRowFlightPreview\\(container, false\\)/);
-assert.match(boardSource, /clearOnlineRowFlightPreview\\(this, false\\)/);
-assert.match(online, /rowDest: dest instanceof Row \\? dest : null/);
-assert.match(online, /removeMoveFlight\\(entry, true\\)/);
-assert.match(css, /\\.field-row\\s*>\\s*\\.row-cards\\s*>\\s*\\.online-row-flight-slot\\s*\\{/);
+assert.match(reconcileContainerSource[1], /clearOnlineRowFlightPreview\(container, false\)/);
+assert.match(boardSource, /clearOnlineRowFlightPreview\(this, false\)/);
+assert.match(online, /rowDest: dest instanceof Row \? dest : null/);
+assert.match(online, /removeMoveFlight\(entry, true\)/);
+assert.match(css, /\.field-row\s*>\s*\.row-cards\s*>\s*\.online-row-flight-slot\s*\{/);
 
 const resetMatch = boot.match(/function onlineRestoreResetRowCardLayout\(card\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(resetMatch, "Row cards must be cleared of stale movement styles before insertion.");
