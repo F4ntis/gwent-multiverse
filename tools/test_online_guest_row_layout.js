@@ -55,7 +55,7 @@ for (const property of [
 }
 
 
-const normalizeMatch = boot.match(/function onlineGuestNormalizeRowLayout\\(container\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
+const normalizeMatch = boot.match(/function onlineGuestNormalizeRowLayout\(container\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(normalizeMatch, "Guest row DOM must be normalized after each snapshot.");
 
 class FakeRow {}
