@@ -426,7 +426,7 @@ class EventManager
 
 // Translates a card between two containers
 function prepareOnlineRowFlightLayout(card, row) {
-	if (!card || !card.elem || !(row instanceof Row) || !row.elem) return null;
+	if (!card || !card.elem || !row || !row.elem) return null;
 	const board = document.querySelector("main");
 	const boardWidth = board && board.getBoundingClientRect().width ||
 		(document.getElementById("dimensions") && document.getElementById("dimensions").offsetWidth) ||
@@ -511,7 +511,7 @@ async function translateTo(card, container_source, container_dest, hold){
 
 	let x, y;
 	let rowFlight = null;
-	if (container_dest instanceof Row && !card.isSpecial()) {
+	if (container_dest instanceof Row) {
 		rowFlight = prepareOnlineRowFlightLayout(card, container_dest);
 	}
 	if (rowFlight) {
