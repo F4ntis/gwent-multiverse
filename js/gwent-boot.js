@@ -938,11 +938,16 @@ window.GwentRestoreOnlineMatch = async function (options) {
 			const owner = playersByUserId[ownerId] || player_me;
 			const card = onlineRestoreTakeCard(pools[ownerId] || pools[hostUserId], rowState.special, owner.deck.faction, owner, playersByUserId);
 			onlineRestoreCardState(card, rowState.special, playersByUserId);
+			// Special cards are not in Row.cards, so they bypass the normal
+			// onlineRestoreAddCard() style cleanup used by regular row cards.
+			// Reset their deck/flight layout before placing them in row-special.
+			onlineRestoreResetRowCardLayout(card);
 			row.special = card;
 			row.elem_special.appendChild(card.elem);
 			card.elem.classList.add("noclick");
 			onlineGuestSetInspectableCard(row, card);
 		}
+		onlineGuestNormalizeSpecialLayout(row);
 		row.updateScore();
 	});
 
