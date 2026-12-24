@@ -82,11 +82,13 @@ const firstCard = { elem: firstElem };
 const secondCard = { elem: secondElem };
 let rowResizeCalls = 0;
 const normalizeRow = new Function("Row", "container", normalizeMatch[1]);
-normalizeRow(FakeRowForNormalize, {
+const fakeRowContainer = new FakeRowForNormalize();
+Object.assign(fakeRowContainer, {
   elem: rowElem,
   cards: [firstCard, secondCard],
   resize() { rowResizeCalls++; }
 });
+normalizeRow(FakeRowForNormalize, fakeRowContainer);
 assert.deepEqual(rowElem.children, [firstElem, secondElem],
   "Guest row DOM must exactly match the authoritative card order and remove stale nodes.");
 assert.equal(rowResizeCalls, 1, "Row spacing must be recalculated after DOM reconciliation.");
