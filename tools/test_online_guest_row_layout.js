@@ -102,7 +102,7 @@ assert.match(translateMatch[1], /restoreOnlineRowFlightStyles\(card\)/);
 
 const resizeCardContainerMatch = boardSource.match(/resizeCardContainer\(overlap_count, gap, coef, unit = "vw"\)\s*\{([\s\S]*?)\n\t\}/);
 assert.ok(resizeCardContainerMatch, "Row spacing must use the authoritative model card list.");
-const resizeCardContainer = new Function("container", "overlap_count", "gap", "coef", "unit",
+const resizeCardContainer = new Function("overlap_count", "gap", "coef", "unit",
   resizeCardContainerMatch[1]);
 const modelCardElements = [{ style: {} }, { style: {} }];
 const modelCards = modelCardElements.map(elem => ({ elem }));
@@ -111,7 +111,7 @@ const fakeRowElem = {
   children: unrelatedDomCards,
   getElementsByClassName() { return unrelatedDomCards; }
 };
-resizeCardContainer({
+resizeCardContainer.call({
   elem: fakeRowElem,
   cards: modelCards
 }, 10, 0.09, 0.00275, "cqw");
