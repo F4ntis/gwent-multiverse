@@ -757,6 +757,14 @@
             src: srcKind || "hand",
             uid: Number.isSafeInteger(card.uid) ? card.uid : undefined
         };
+        // Only public, already-played card values are mirrored. This lets the
+        // visual-only copy show the same current points as the host.
+        if (destKey !== "hand") {
+            if (Number.isFinite(card.basePower)) message.basePower = card.basePower;
+            if (Number.isFinite(card.power)) message.power = card.power;
+            if (Number.isFinite(card.damage)) message.damage = card.damage;
+            if (Number.isFinite(card.dynamicBonus)) message.dynamicBonus = card.dynamicBonus;
+        }
         // Do not reveal the host's private draw when a card enters a hidden hand.
         if (destKey !== "hand") {
             message.name = card.name;
@@ -898,6 +906,66 @@
         Array.from(card.elem.children).forEach(child => { child.style.position = "relative"; });
     }
 
+    // Position an opponent card at the hidden-hand anchor using viewport
+    // coordinates. This gives both visual flights the same fixed overlay path.
+    function positionMoveStandInAtHand(card, hand) {
+        if (!card || !card.elem || !card.elem.style ||
+            typeof document === "undefined" || !document.body) return false;
+        const anchor = hand && (hand.hidden_elem || hand.elem);
+        if (!anchor || typeof anchor.getBoundingClientRect !== "function") return false;
+        const rect = anchor.getBoundingClientRect();
+        if (!rect || !(rect.width > 0) || !(rect.height > 0)) return false;
+
+        styleStandIn(card);
+        Object.assign(card.elem.style, {
+            position: "fixed",
+            left: rect.left + "px",
+            top: rect.top + "px",
+            right: "auto",
+            bottom: "auto",
+            width: rect.width + "px",
+            height: rect.height + "px",
+            boxSizing: "border-box",
+            margin: "0",
+            marginLeft: "0",
+            marginRight: "0",
+            marginTop: "0",
+            marginBottom: "0",
+            flex: "none",
+            minWidth: "0",
+            zIndex: "9999",
+            pointerEvents: "none",
+            visibility: "visible",
+            transform: "none",
+            transition: "none",
+            animation: "none"
+        });
+        document.body.appendChild(card.elem);
+        return true;
+    }
+
+    // The host's printed and current power can differ after card effects.
+    // Copy the public runtime value to the visual-only opponent card.
+    function applyMoveHintCardPower(card, message) {
+        if (!card || !message) return;
+        if (Number.isFinite(message.basePower) && message.basePower !== card.basePower) {
+            card.basePower = message.basePower;
+            const number = card.elem && card.elem.children[0] &&
+                card.elem.children[0].children[0];
+            if (number) {
+                number.textContent = String(message.basePower);
+                if (number.dataset)
+                    number.dataset.digits = String(Math.abs(message.basePower)).length;
+            }
+        }
+        if (Number.isFinite(message.damage)) card.damage = message.damage;
+        if (Number.isFinite(message.dynamicBonus)) card.dynamicBonus = message.dynamicBonus;
+        if (Number.isFinite(message.power)) {
+            if (typeof card.setPower === "function") card.setPower(message.power);
+            else card.power = message.power;
+        }
+    }
+
     // The guest's own Card object must stay in the authoritative hand until the
     // host snapshot commits the move. Animate a DOM-only copy so this path has
     // the same temporary-element lifecycle as an opponent card flight.
@@ -925,6 +993,11 @@
             elem.classList.remove("online-card-enter");
             elem.classList.remove("online-card-move");
         }
+        // Card badges, row icons and power values are positioned inside
+        // their card slot. Keep the same child layout on the visual copy.
+        Array.from(elem.children).forEach(child => {
+            if (child && child.style) child.style.position = "relative";
+        });
 
         Object.assign(elem.style, {
             position: "fixed",
@@ -1144,6 +1217,7 @@
                 const data = findHintCardData(message);
                 if (!data) return null;
                 const card = new Card(data, player_op);
+                applyMoveHintCardPower(card, message);
                 // The temporary visual copy carries the authoritative ID so
                 // deduplication and snapshot reconciliation refer to one card.
                 if (Number.isSafeInteger(message.uid)) {
@@ -1151,6 +1225,10 @@
                     if (Number.isFinite(Card._uidCounter))
                         Card._uidCounter = Math.max(Card._uidCounter, message.uid);
                 }
+                // Place it in the same viewport coordinate system as the
+                // guest's own overlay. Keep the hidden-hand path as fallback
+                // for older layouts where the anchor has no measurable box.
+                positionMoveStandInAtHand(card, player_op.hand);
                 return startMoveFlight(message, card, player_op.hand, dest, true);
             }
 
