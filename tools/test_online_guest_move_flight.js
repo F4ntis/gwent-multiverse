@@ -513,7 +513,7 @@ for (const asset of [
     "js/online-match.js?v=20261225-online-v6-authoritative-v18-card-scale-300",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
-    "style.css?v=20261225-online-card-inspector-v5-no-reflow-hover"
+    "style.css?v=20261225-online-card-inspector-v6-static-hover-full-size-entry"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
 
 assert.ok(css.includes("/* Online 1vs1 card inspector — compact frame with a large centered ability emblem, title and fitting text. */"),
