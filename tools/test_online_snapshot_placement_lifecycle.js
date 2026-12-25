@@ -365,4 +365,53 @@ assert.equal(availableCards.has(hostVariant), true);
 assert.equal(availableCards.has(guestVariant), false);
 assert.equal(usedCards.has(guestVariant), true);
 
+// The snapshot watermark advances only through a contiguous prefix of committed
+// visual events. An intermediate snapshot cannot claim a later card's move.
+const ledgerBody = extractBody(match, "function createHostVisualEventLedger()");
+const buildLedger = new Function(
+    "return function createHostVisualEventLedger() {\n" + ledgerBody + "\n};"
+)();
+const ledger = buildLedger();
+const firstMoveSeq = ledger.nextSequence();
+assert.equal(firstMoveSeq, 1);
+assert.equal(ledger.record(firstMoveSeq, "move_hint", { uid: 801 }), true);
+assert.equal(ledger.sent, 1);
+assert.equal(ledger.committed, 0,
+    "A move_hint remains uncommitted until the host inserts the card into its destination.");
+
+const followingEffectSeq = ledger.nextSequence();
+ledger.record(followingEffectSeq, "card_effect", { uid: 801 });
+assert.equal(ledger.sent, 2);
+assert.equal(ledger.committed, 0,
+    "A later instant event cannot overtake an earlier uncommitted card movement.");
+
+assert.equal(ledger.commitCard({ uid: 801 }), true);
+assert.equal(ledger.committed, 2,
+    "Committing the earlier card movement releases the contiguous committed event prefix.");
+
+const secondCardSeq = ledger.nextSequence();
+const thirdCardSeq = ledger.nextSequence();
+ledger.record(secondCardSeq, "move_hint", { uid: 802 });
+ledger.record(thirdCardSeq, "move_hint", { uid: 803 });
+assert.equal(ledger.committed, 2);
+assert.equal(ledger.commitCard({ uid: 802 }), true);
+assert.equal(ledger.committed, secondCardSeq,
+    "A snapshot after the first placement must not claim the second card's pending move.");
+assert.equal(ledger.commitCard({ uid: 803 }), true);
+assert.equal(ledger.committed, thirdCardSeq);
+ledger.reset();
+assert.equal(ledger.sent, 0);
+assert.equal(ledger.committed, 0);
+
+assert.match(match, /eventSeq:\s*hostVisualEventLedger\.committed/,
+    "Snapshots must advertise the committed watermark, not every event already sent.");
+assert.match(match, /hostVisualEventLedger\.record\(seq, kind, safePayload\)/);
+assert.match(match, /function commitMoveHint\(card\)/);
+const boardSource = fs.readFileSync(path.join(root, "js", "gwent-board.js"), "utf8");
+const moveToMatch = boardSource.match(/async moveTo\(card, dest, source\)\s*\{([\s\S]*?)\n\t\}/);
+assert.ok(moveToMatch);
+assert.match(moveToMatch[1], /await dest\.addCard\(movedCard\)/);
+assert.match(moveToMatch[1], /commitMoveHint\(card\)/,
+    "The host must commit a visual move only after its authoritative model insertion.");
+
 console.log("Online snapshot placement lifecycle tests passed.");
