@@ -67,9 +67,9 @@ const moveFlightBoundsBody = extractBody(match, "function getMoveFlightBounds(re
 const getMoveFlightBounds = new Function("rect", moveFlightBoundsBody);
 const centeredBounds = getMoveFlightBounds({ left: 10, top: 20, width: 100, height: 140 });
 assert.equal(centeredBounds.width, 108);
-assert.equal(centeredBounds.height, 151.2);
-assert.equal(centeredBounds.left + centeredBounds.width / 2, 60);
-assert.equal(centeredBounds.top + centeredBounds.height / 2, 90);
+assert.ok(Math.abs(centeredBounds.height - 151.2) < 1e-9);
+assert.ok(Math.abs(centeredBounds.left + centeredBounds.width / 2 - 60) < 1e-9);
+assert.ok(Math.abs(centeredBounds.top + centeredBounds.height / 2 - 90) < 1e-9);
 
 const standInBody = extractBody(match, "function createGuestOwnMoveStandIn(sourceCard)");
 const removedChildIds = [];
