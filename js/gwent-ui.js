@@ -484,7 +484,7 @@ class UI {
 			}
 		};
 		fitNode(desc.children[1], 0.72);
-		fitNode(desc.children[2], 0.68);
+		fitNode(desc.children[2], 0.56);
 	}
 	
 	// Hides the card preview then disables and removes highlighting from card destinations

@@ -10,7 +10,7 @@ const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
-    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v5-description-fit") &&
+    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v6-description-fit") &&
         html.includes("style.css?v=20261225-online-card-inspector-v3-description-fit");
 }
 
