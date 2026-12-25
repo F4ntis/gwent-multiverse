@@ -29,10 +29,12 @@ host snapshot.
 3. The host validates that the card UID is in the remote player's hand, resolves
    the requested side+row against its own board, and runs the normal engine
    placement path exactly once.
-4. The host emits an ordered `move_hint` visual event. The guest animates the
-   corresponding card using the shared `translateTo` implementation.
+4. The host emits an ordered `move_hint` visual event. The guest animates a
+   temporary DOM-only copy using the shared `translateTo` implementation. For
+   the guest's own card, the real model object stays hidden in its hand slot.
 5. The host publishes the canonical snapshot. The guest waits for all visual
-   events covered by the snapshot watermark, then reconciles its model and DOM.
+   events covered by the snapshot watermark, removes the temporary flight copy,
+   then reparents the real model card without replaying the same flight.
 6. Snapshot acknowledgement releases the next host turn/input barrier.
 
 ### Identity rules
