@@ -111,10 +111,10 @@ assert.equal(visualCopy._onlineFlightSourceCard, sourceCard);
 assert.equal(visualCopy.onlineStandIn, false);
 assert.equal(overlayRoot.appended, clonedElem);
 assert.equal(clonedElem.style.position, "fixed");
-assert.equal(clonedElem.style.left, "119.32px");
-assert.equal(clonedElem.style.top, "450.72px");
-assert.equal(clonedElem.style.width, "99.36px");
-assert.equal(clonedElem.style.height, "142.56px");
+assert.equal(clonedElem.style.left, "117.48px");
+assert.equal(clonedElem.style.top, "448.08px");
+assert.equal(clonedElem.style.width, "103.04px");
+assert.equal(clonedElem.style.height, "147.84px");
 assert.equal(clonedElem.style.pointerEvents, "none");
 assert.equal(clonedElem.idRemoved, true);
 assert.deepEqual(removedChildIds, ["id"]);
@@ -153,10 +153,10 @@ assert.equal(positionStandIn({ elem: overlayBody }, { hidden_elem: remoteAnchor 
 assert.equal(styledStandIn, true);
 assert.equal(remoteOverlayRoot.appended, overlayBody);
 assert.equal(overlayBody.style.position, "fixed");
-assert.equal(overlayBody.style.left, "737.68px");
-assert.equal(overlayBody.style.top, "28.68px");
-assert.equal(overlayBody.style.width, "62.64px");
-assert.equal(overlayBody.style.height, "89.64px");
+assert.equal(overlayBody.style.left, "736.52px");
+assert.equal(overlayBody.style.top, "27.02px");
+assert.equal(overlayBody.style.width, "64.96px");
+assert.equal(overlayBody.style.height, "92.96px");
 assert.equal(overlayBody.children[0].style.position, "relative");
 assert.equal(overlayBody.style.pointerEvents, "none");
 
@@ -491,7 +491,7 @@ assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v9-card-scale-v4",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v10-card-scale-v5",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
     "style.css?v=20261225-online-flight-landing-v4"
