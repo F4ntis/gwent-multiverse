@@ -223,7 +223,7 @@ class FakeRow {}
 assert.equal(announceMove(
     { onlineMatchContext: {} },
     movedCard,
-    hostRows[3],
+    Object.assign(new FakeRow(), hostRows[3]),
     guestHand,
     {},
     FakeRow,
@@ -271,15 +271,15 @@ const destinationContainer = Object.assign(new FakeRow2(), { elem: destinationEl
 const movingCard = { elem: movingElement, onlineStandIn: true, holder: { controller: {} }, isSpecial: () => false };
 const translateTo = new Function(
     "card", "container_source", "container_dest", "hold",
-    "player_op", "player_me", "HandAI", "Deck", "Grave", "Weather", "Row",
+    "player_op", "player_me", "HandAI", "Deck", "Grave", "Weather", "Row", "Hand",
     "ControllerAI", "prepareOnlineRowFlightLayout", "translate", "restoreOnlineRowFlightStyles",
     translateBody
 );
 const localPlayer = { hand: {} };
 const remotePlayer = { hand: {}, deck: {} };
-await translateTo(
+translateTo(
     movingCard, sourceContainer, destinationContainer, true,
-    remotePlayer, localPlayer, FakeHandAI, FakeDeck, FakeGrave, FakeWeather, FakeRow2,
+    remotePlayer, localPlayer, FakeHandAI, FakeDeck, FakeGrave, FakeWeather, FakeRow2, FakeHand,
     function ControllerAI() {}, () => null,
     (elem, x, y) => { translated = { x, y }; return Promise.resolve(); },
     () => {}
