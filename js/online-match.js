@@ -1275,11 +1275,12 @@
                 const seats = game && game.onlineMatchContext && game.onlineMatchContext.seatUsers;
                 const eventMoverUserId = message.moverUserId ||
                     (seats ? (mover === "guest" ? seats.me : seats.op) : null);
+                const rowDestination = dest === weather ? null : dest;
                 const sameMover = activeFlight.mover === mover &&
                     (!activeFlight.moverUserId || !eventMoverUserId ||
                         activeFlight.moverUserId === eventMoverUserId);
-                if (sameMover && activeFlight.rowDest === (dest instanceof Row ? dest : null) &&
-                    (dest instanceof Row || activeFlight.dest === message.dest)) {
+                if (sameMover && activeFlight.rowDest === rowDestination &&
+                    (rowDestination || activeFlight.dest === message.dest)) {
                     if (Number.isSafeInteger(message.eventSeq))
                         activeFlight.eventSeq = message.eventSeq;
                     activeFlight.localPrediction = false;
