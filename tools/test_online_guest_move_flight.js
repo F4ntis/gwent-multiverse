@@ -259,7 +259,7 @@ class FakeDeck {}
 class FakeGrave {}
 class FakeWeather {}
 let translated = null;
-const sourceElement = { offsetLeft: 10, offsetTop: 0, offsetWidth: 40, offsetHeight: 60, parentElement: null };
+const sourceElement = { offsetLeft: 0, offsetTop: 0, offsetWidth: 40, offsetHeight: 60, parentElement: null };
 const destinationElement = { offsetLeft: 110, offsetTop: 0, offsetWidth: 40, offsetHeight: 100, parentElement: null };
 const movingElement = {
     offsetLeft: 10, offsetTop: 0, offsetWidth: 40, offsetHeight: 60, parentElement: sourceElement,
