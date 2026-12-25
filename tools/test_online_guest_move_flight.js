@@ -66,8 +66,8 @@ const cardDict = [
 const moveFlightBoundsBody = extractBody(match, "function getMoveFlightBounds(rect)");
 const getMoveFlightBounds = new Function("rect", moveFlightBoundsBody);
 const centeredBounds = getMoveFlightBounds({ left: 10, top: 20, width: 100, height: 140 });
-assert.equal(centeredBounds.width, 118);
-assert.ok(Math.abs(centeredBounds.height - 165.2) < 1e-9);
+assert.equal(centeredBounds.width, 125);
+assert.ok(Math.abs(centeredBounds.height - 175) < 1e-9);
 assert.ok(Math.abs(centeredBounds.left + centeredBounds.width / 2 - 60) < 1e-9);
 assert.ok(Math.abs(centeredBounds.top + centeredBounds.height / 2 - 90) < 1e-9);
 
@@ -111,10 +111,10 @@ assert.equal(visualCopy._onlineFlightSourceCard, sourceCard);
 assert.equal(visualCopy.onlineStandIn, false);
 assert.equal(overlayRoot.appended, clonedElem);
 assert.equal(clonedElem.style.position, "fixed");
-assert.equal(clonedElem.style.left, "114.72px");
-assert.equal(clonedElem.style.top, "444.12px");
-assert.equal(clonedElem.style.width, "108.56px");
-assert.equal(clonedElem.style.height, "155.76px");
+assert.equal(clonedElem.style.left, "111.5px");
+assert.equal(clonedElem.style.top, "439.5px");
+assert.equal(clonedElem.style.width, "115px");
+assert.equal(clonedElem.style.height, "165px");
 assert.equal(clonedElem.style.pointerEvents, "none");
 assert.equal(clonedElem.idRemoved, true);
 assert.deepEqual(removedChildIds, ["id"]);
@@ -153,10 +153,10 @@ assert.equal(positionStandIn({ elem: overlayBody }, { hidden_elem: remoteAnchor 
 assert.equal(styledStandIn, true);
 assert.equal(remoteOverlayRoot.appended, overlayBody);
 assert.equal(overlayBody.style.position, "fixed");
-assert.equal(overlayBody.style.left, "734.78px");
-assert.equal(overlayBody.style.top, "24.53px");
-assert.equal(overlayBody.style.width, "68.44px");
-assert.equal(overlayBody.style.height, "97.94px");
+assert.equal(overlayBody.style.left, "732.75px");
+assert.equal(overlayBody.style.top, "21.63px");
+assert.equal(overlayBody.style.width, "72.5px");
+assert.equal(overlayBody.style.height, "103.75px");
 assert.equal(overlayBody.children[0].style.position, "relative");
 assert.equal(overlayBody.style.pointerEvents, "none");
 
@@ -491,10 +491,17 @@ assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v12-card-scale-v7",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v13-card-scale-v8",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
-    "style.css?v=20261225-online-flight-landing-v4"
+    "style.css?v=20261225-online-ui-refresh-v2"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
+
+assert.ok(css.includes("/* Online visual refresh v2 — aged gold and forest glass */"),
+    "The refreshed online button and lobby theme must be present in style.css.");
+assert.ok(css.includes("#online-screen[data-mode=\"draft\"] #online-panel"),
+    "Draft online mode must keep its own compatible visual treatment.");
+assert.ok(css.includes("grid-template-columns: repeat(2, minmax(0, 1fr))"),
+    "Online quick actions must retain their two-column desktop layout.");
 
 console.log("Guest move identity, destination mapping, flight geometry and preview layout tests passed.");
