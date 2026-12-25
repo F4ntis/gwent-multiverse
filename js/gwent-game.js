@@ -59,6 +59,7 @@ class Game {
 			});
 		this.runId = (this.runId || 0) + 1;
 		this.onlineMatchContext = null;
+		document.body?.classList.remove("online-guest-board");
 		this.onlineMatchStarted = false;
 		this.onlineStartActionId = null;
 		this.activeOnlineActionId = null;
