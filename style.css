@@ -552,6 +552,105 @@ main > .card-preview > .card-description > p {
 	-webkit-line-clamp: 4;
 }
 
+/* Online 1vs1 card inspector — larger, centered contents inside the description panel. */
+main > .card-preview.online-card-preview > .card-description {
+	top: 42.7cqw;
+	height: 13.4cqw;
+	padding: .62cqw .92cqw .66cqw;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto auto minmax(0, 1fr);
+	column-gap: 0;
+	row-gap: .3cqw;
+	align-content: stretch;
+	align-items: center;
+	justify-items: stretch;
+	text-align: center;
+}
+main > .card-preview.online-card-preview > .card-description > div {
+	position: static;
+	grid-column: 1;
+	grid-row: 1;
+	align-self: center;
+	justify-self: center;
+	width: 1.9cqw;
+	height: 1.9cqw;
+	min-width: 16px;
+	min-height: 16px;
+	max-width: 34px;
+	max-height: 34px;
+	margin: 0;
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center;
+}
+main > .card-preview.online-card-preview > .card-description > h1 {
+	position: static;
+	grid-column: 1;
+	grid-row: 2;
+	align-self: center;
+	justify-self: stretch;
+	width: auto;
+	height: auto;
+	min-width: 0;
+	max-height: 2.5cqw;
+	margin: 0;
+	padding: 0 .2cqw;
+	font-size: clamp(16px, 1.85cqw, 30px);
+	line-height: 1.08;
+	text-align: center;
+	white-space: normal;
+	overflow: hidden;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
+}
+main > .card-preview.online-card-preview > .card-description > p {
+	position: static;
+	grid-column: 1;
+	grid-row: 3;
+	align-self: center;
+	justify-self: center;
+	width: 100%;
+	height: auto;
+	min-width: 0;
+	min-height: 0;
+	max-height: 100%;
+	margin: 0;
+	padding: 0 .15cqw;
+	font-size: clamp(14px, 1.55cqw, 25px);
+	line-height: 1.23;
+	text-align: center;
+	overflow: hidden;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 5;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+	main > .card-preview.online-card-preview > .card-description {
+		top: 42.1cqw;
+		height: 13.9cqw;
+		padding: 1cqw 1.1cqw;
+		row-gap: .35cqw;
+	}
+	main > .card-preview.online-card-preview > .card-description > div {
+		width: 2.15cqw;
+		height: 2.15cqw;
+		min-width: 14px;
+		min-height: 14px;
+	}
+	main > .card-preview.online-card-preview > .card-description > h1 {
+		font-size: clamp(15px, 1.9cqw, 20px);
+		max-height: 3.8cqw;
+	}
+	main > .card-preview.online-card-preview > .card-description > p {
+		font-size: clamp(13px, 1.65cqw, 17px);
+		line-height: 1.18;
+		-webkit-line-clamp: 4;
+	}
+}
+
 /* ------- carousel ------------- */
 
 #carousel {
