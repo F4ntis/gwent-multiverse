@@ -7,6 +7,8 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const match = fs.readFileSync(path.join(root, "js", "online-match.js"), "utf8");
 const boardSource = fs.readFileSync(path.join(root, "js", "gwent-board.js"), "utf8");
+const bootSource = fs.readFileSync(path.join(root, "js", "gwent-boot.js"), "utf8");
+const gameSource = fs.readFileSync(path.join(root, "js", "gwent-game.js"), "utf8");
 const systems = fs.readFileSync(path.join(root, "js", "gwent-systems.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -251,8 +253,45 @@ assert.equal(resolveDestination(
     "A host-side destination must resolve to the matching row in the guest's mirrored board.");
 
 // Verify the complete receive path with duplicate names on the guest's hand.
+const predictionBody = extractBody(match, "function predictGuestMoveForIntent(intent)");
+const guestTargetCard = {
+    uid: 77, name: "Twin Unit", elem: {}, filename: "guest-copy.png",
+    faction: "guest-faction", row: "close", basePower: 4, power: 4, damage: 0, dynamicBonus: 0
+};
+const predictionMessages = [];
+const predictionBoard = {
+    row: guestRows,
+    getRow(card, rowName, player) {
+        return guestRows.find(row => row.side === "guest" && row.type === rowName) || null;
+    }
+};
+const predictGuestMove = new Function(
+    "intent", "role", "game", "player_me", "board", "weather",
+    "getRowSideUserId", "rowTypeOf", "findMoveFlight", "handleMoveHint",
+    "return function predictGuestMoveForIntent(intent) {\n" + predictionBody + "\n};"
+)(
+    { kind: "play", cardUid: 77, row: "close", rowSideUserId: guestId },
+    () => "guest",
+    guestGame,
+    { hand: { cards: [guestTargetCard] } },
+    predictionBoard,
+    {},
+    row => row.side === "guest" ? guestId : hostId,
+    rowTypeOf,
+    () => null,
+    message => { predictionMessages.push(message); return Promise.resolve("predicted-flight"); }
+);
+const prediction = predictGuestMove({ kind: "play", cardUid: 77, row: "close", rowSideUserId: guestId });
+assert.deepEqual(prediction, { uid: 77 });
+assert.equal(predictionMessages.length, 1);
+assert.equal(predictionMessages[0].localPrediction, true);
+assert.equal(predictionMessages[0].moverUserId, guestId);
+assert.equal(predictionMessages[0].destSideUserId, guestId);
+assert.equal(predictionMessages[0].destRowType, "close");
+assert.equal(predictionMessages[0].src, "hand");
+assert.equal(predictionMessages[0].uid, 77);
+
 const handlerSource = extractBody(match, "function handleMoveHint(message)");
-const guestTargetCard = { uid: 77, name: "Twin Unit", elem: {}, filename: "guest-copy.png" };
 const guestDuplicateCard = { uid: 76, name: "Twin Unit", elem: {}, filename: "guest-copy.png" };
 const guestLocalPlayer = { hand: { cards: [guestDuplicateCard, guestTargetCard] } };
 const hostRemotePlayer = { hand: { cards: [] } };
@@ -270,7 +309,7 @@ Card._uidCounter = 1;
 const handleHint = new Function(
     "message", "role", "game", "board", "weather", "player_me", "player_op", "Card",
     "resolveMoveHintMover", "resolveMoveHintDestination", "findHintCardData",
-    "findMoveFlight", "createGuestOwnMoveStandIn",
+    "findMoveFlight", "removeMoveFlight", "createGuestOwnMoveStandIn",
     "positionMoveStandInAtHand", "applyMoveHintCardPower", "startMoveFlight",
     handlerSource
 );
@@ -300,6 +339,7 @@ const ownHandler = (message) => handleHint(
     m => resolveDestination(m, guestGame, {}, { row: guestRows }, rowTypeOf),
     findGuestData,
     () => null,
+    () => {},
     makeOwnStandIn,
     (card, hand) => { card.positionedAtHand = hand; return true; },
     (card, message) => { card.currentVisualPower = message.power; },
@@ -320,6 +360,43 @@ assert.equal(flights[0][4], true,
     "The guest's own visual copy must use the same temporary-flight lifecycle as an opponent card.");
 assert.equal(flights[0][0].eventSeq, 44,
     "The active flight must retain its authoritative visual-event sequence.");
+
+// The host's authoritative cue must merge into a guest prediction instead
+// of starting a second animation or waiting until after the snapshot.
+const reusedPromise = Promise.resolve("same-flight");
+const predictedFlight = {
+    uid: 77, mover: "guest", moverUserId: guestId, rowDest: guestRows[2],
+    dest: 3, eventSeq: null, localPrediction: true,
+    card: { uid: 77, currentPower: 4 }, promise: reusedPromise
+};
+let removedPredictedFlight = false;
+const mergeHandler = new Function(
+    "message", "role", "game", "board", "weather", "player_me", "player_op", "Card",
+    "resolveMoveHintMover", "resolveMoveHintDestination", "findHintCardData",
+    "findMoveFlight", "removeMoveFlight", "createGuestOwnMoveStandIn",
+    "positionMoveStandInAtHand", "applyMoveHintCardPower", "startMoveFlight",
+    handlerSource
+)(
+    Object.assign({}, emitted.payload, {
+        moverUserId: guestId, uid: 77, name: "Twin Unit",
+        filename: "guest-copy.png", eventSeq: 44
+    }),
+    () => "guest", guestGame, { row: guestRows }, {}, guestLocalPlayer, hostRemotePlayer, Card,
+    m => resolveMover(m, guestGame),
+    m => resolveDestination(m, guestGame, {}, { row: guestRows }, rowTypeOf),
+    findGuestData,
+    uid => uid === 77 ? predictedFlight : null,
+    () => { removedPredictedFlight = true; },
+    makeOwnStandIn,
+    (card, hand) => { card.positionedAtHand = hand; return true; },
+    (card, message) => { card.currentVisualPower = message.power; },
+    () => { throw new Error("A confirmed prediction must not start another flight."); }
+);
+assert.equal(mergeHandler, reusedPromise);
+assert.equal(predictedFlight.eventSeq, 44);
+assert.equal(predictedFlight.localPrediction, false);
+assert.equal(predictedFlight.card.currentVisualPower, emitted.payload.power);
+assert.equal(removedPredictedFlight, false);
 
 flights.length = 0;
 ownHandler(Object.assign({}, emitted.payload, {
@@ -509,11 +586,29 @@ assert.match(onlineTitleRule[1], /grid-row\s*:\s*2\s*;/);
 assert.match(onlineDescriptionRule[1], /grid-row\s*:\s*3\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1] + onlineTitleRule[1] + onlineDescriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
+assert.match(boardSource,
+    /resizeCardContainer\(10, 0\.09, \.00275, "cqw", guestBoard \? 4\.55 : 4\.45\)/,
+    "Guest row spacing must use the same slightly larger card width as guest CSS.");
+assert.match(css,
+    /body\.online-guest-board \.field-row > \.row-cards > \.card\s*\{\s*flex-basis:\s*4\.55cqw;/,
+    "Guest battlefield unit cards must be slightly larger.");
+assert.match(css,
+    /body\.online-guest-board \.field-row > \.row-special > \.card\s*\{\s*flex-basis:\s*4\.55cqw;/,
+    "Guest special-row cards must use the same enlarged scale.");
+assert.match(bootSource,
+    /document\.body\.classList\.toggle\("online-guest-board",\s*room\.userId === guestUserId\)/);
+assert.match(gameSource,
+    /document\.body\?\.classList\.remove\("online-guest-board"\)/);
+assert.match(match, /const predictedMove = predictGuestMoveForIntent\(outgoing\)/);
+assert.match(match, /cancelGuestPredictedMove\(predictedMove\)/);
+
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v18-card-scale-300",
-    "js/gwent-board.js?v=20261225-online-v6-authoritative-v3-click-surface-only",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v19-guest-predictive-flight",
+    "js/gwent-board.js?v=20261225-online-v6-authoritative-v4-guest-card-width",
+    "js/gwent-game.js?v=20261225-online-guest-board-card-size-v1",
+    "js/gwent-boot.js?v=20261225-online-flight-landing-v5-guest-board-card-size",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
-    "style.css?v=20261225-online-card-inspector-v6-static-hover-full-size-entry"
+    "style.css?v=20261225-online-guest-board-card-size-v1"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
 
 assert.ok(css.includes("/* Online 1vs1 card inspector — compact frame with a large centered ability emblem, title and fitting text. */"),
