@@ -1597,7 +1597,6 @@
                         // destination instead of relying on card.holder defaults.
                         const targetRow = resolveRemotePlayRow(player, card, card.row);
                         await player.playCardToRow(card, targetRow);
-                        await enforceIntentRow(player, card, { row: card.row });
                     } else if (card.row === "weather" && typeof player.playCardToRow === "function") {
                         await player.playCardToRow(card, weather);
                     } else {
