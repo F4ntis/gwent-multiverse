@@ -689,6 +689,15 @@ class Hand extends CardContainer {
 	}
 }
 
+// Row/card click separation: card clicks belong to Card.createCardElem;
+// only clicks on the empty row surface may select a destination row.
+function handleBoardContainerClick(row, event) {
+	const target = event && event.target;
+	if (target && typeof target.closest === "function" && target.closest(".card"))
+		return;
+	ui.selectRow(row);
+}
+
 // Contains active cards and effects. Calculates the current score of each card and the row.
 class Row extends CardContainer {
 	constructor(elem) {
@@ -699,8 +708,8 @@ class Row extends CardContainer {
 		this.special = null;
 		this.total = 0;
 		this.effects = {weather:false, halfWeather: false, bond: {}, morale: 0, horn: 0, mardroeme: 0};
-		this.elem?.addEventListener("click", () => ui.selectRow(this), true);
-		this.elem_special?.addEventListener("click", () => ui.selectRow(this), false, true);
+		this.elem?.addEventListener("click", event => handleBoardContainerClick(this, event), true);
+		this.elem_special?.addEventListener("click", event => handleBoardContainerClick(this, event));
 	}
 	
 	// Returns a copy of the row
@@ -1134,7 +1143,7 @@ class Weather extends CardContainer {
 		for (let key of Object.keys(this.types))
 			this.types[key].rows = [board.row[i], board.row[5-i++]];
 		
-		this.elem.addEventListener("click",() => ui.selectRow(this), false);
+		this.elem.addEventListener("click", event => handleBoardContainerClick(this, event));
 	}
 	
 	// Adds a card if unique and clears all weather if 'clear weather' card added
