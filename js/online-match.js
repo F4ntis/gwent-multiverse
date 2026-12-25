@@ -913,8 +913,8 @@
         const width = Math.round(rect.width * scale * 100) / 100;
         const height = Math.round(rect.height * scale * 100) / 100;
         return {
-            left: rect.left - (width - rect.width) / 2,
-            top: rect.top - (height - rect.height) / 2,
+            left: Math.round((rect.left - (width - rect.width) / 2) * 100) / 100,
+            top: Math.round((rect.top - (height - rect.height) / 2) * 100) / 100,
             width: width,
             height: height
         };
