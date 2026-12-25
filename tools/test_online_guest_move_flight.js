@@ -273,8 +273,8 @@ const sourceContainer = Object.assign(new FakeHand(), { elem: sourceElement });
 const destinationContainer = Object.assign(new FakeRow2(), { elem: destinationElement, cards: [] });
 const movingCard = { elem: movingElement, onlineStandIn: true, holder: { controller: {} }, isSpecial: () => false };
 const translateToFactorySource =
-    "return async function translateTo(card, container_source, container_dest, hold) {\\n" +
-    translateBody + "\\n};";
+    "return async function translateTo(card, container_source, container_dest, hold) {\n" +
+    translateBody + "\n};";
 const buildTranslateTo = new Function(
     "player_op", "player_me", "HandAI", "Deck", "Grave", "Weather", "Row", "Hand",
     "ControllerAI", "prepareOnlineRowFlightLayout", "translate", "restoreOnlineRowFlightStyles",
