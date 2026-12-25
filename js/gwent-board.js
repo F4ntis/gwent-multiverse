@@ -158,10 +158,16 @@ class Player {
 			? (row === "weather" ? weather : board.getRow(card, rowName, this))
 			: row;
 		if (!targetRow) throw new Error("The selected destination row is not available.");
+		const rowSideUserId = targetRow !== weather && window.GwentOnlineMatch &&
+			typeof window.GwentOnlineMatch.getRowSideUserId === "function"
+			? window.GwentOnlineMatch.getRowSideUserId(targetRow) : null;
 		await this.playCardAction(
 			card,
 			async () => await board.moveTo(card, targetRow, this.hand),
-			rowName ? { row: rowName } : {}
+			rowName ? Object.assign(
+				{ row: rowName },
+				rowSideUserId ? { rowSideUserId: rowSideUserId } : {}
+			) : {}
 		);
 	}
 	
