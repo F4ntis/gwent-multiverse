@@ -456,6 +456,7 @@ class UI {
 		this.previewBroadcasted = Boolean(broadcast &&
 			window.GwentOnlineMatch && typeof window.GwentOnlineMatch.sendCardPreview === "function" &&
 			window.GwentOnlineMatch.sendCardPreview(card, false));
+		this.preview.classList.toggle("online-card-preview", Boolean(game && game.onlineMatchContext));
 		this.preview.classList.remove("hide");
 		setCardArtwork(this.preview.getElementsByClassName("card-lg")[0], card);
 		let desc_elem = this.preview.getElementsByClassName("card-description")[0];
@@ -475,6 +476,7 @@ class UI {
 		document.getElementById('pass-button').classList.remove("noclick");
 		
 		this.preview.classList.add("hide");
+		this.preview.classList.remove("online-card-preview");
 		this.setSelectable(null, false);
 		this.previewCard = null;
 		this.lastRow = null;
