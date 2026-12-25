@@ -686,6 +686,7 @@
             clearOptimisticPlay();
             optimisticCard = card;
             optimisticMeta = { own: true, uid: card.uid, row: dest,
+                baseSnapshotSeq: lastAppliedSeq,
                 saved: { ml: card.elem.style.marginLeft, mr: card.elem.style.marginRight } };
             optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
             translateTo(card, player_me.hand, dest, true).catch(() => clearOptimisticPlay());
@@ -1122,7 +1123,15 @@
                 const seat = mirrored.privateState.seats && mirrored.privateState.seats[room.userId];
                 const hand = seat && seat.handCards;
                 if (!Array.isArray(hand)) return true;
-                return !hand.some(c => c && c.uid === optimisticMeta.uid);
+                const stillInHand = hand.some(c => c && c.uid === optimisticMeta.uid);
+                if (!stillInHand) return true;
+                // The turn-start snapshot is already applied before input is
+                // enabled. A newer authoritative snapshot that still contains
+                // this card in hand means the host rejected the move; do not
+                // keep flying it toward a row for the six-second safety timeout.
+                const baseSequence = Number.isSafeInteger(optimisticMeta.baseSnapshotSeq)
+                    ? optimisticMeta.baseSnapshotSeq : -1;
+                return Number.isSafeInteger(mirrored.seq) && mirrored.seq > baseSequence;
             }
             const opPublic = mirrored.state.players && mirrored.state.players[1];
             if (!opPublic || !Number.isInteger(opPublic.handCount)) return true;
@@ -1256,22 +1265,26 @@
         startGuestRedraw(state.redraw.limit, key);
     }
 
-    // After playCardToRow, make sure the card physically sits in the row whose
-    // TYPE matches the intent. The row STRING sent by the guest is a global
-    // type ("close"/"ranged"/"siege"), so the host must resolve it against
-    // the guest's own three rows, not rely on player_op.playCardToRow's
-    // internal mapping (which is asymmetric for player_me vs player_op).
+    function resolveRemotePlayRow(player, card, rowName) {
+        if (rowName === "weather") return weather;
+        if (!["close", "ranged", "siege"].includes(rowName))
+            throw new Error("The selected row is invalid: " + rowName + ".");
+        // Board.getRow takes the acting player explicitly. This is important
+        // on the host: the remote guest is player_op, not player_me.
+        const target = board.getRow(card, rowName, player);
+        if (!target) throw new Error("The selected row is not available.");
+        return target;
+    }
+
+    // Reconcile against the exact row object resolved for the acting player.
+    // Spy placement is also covered: Board.getRow maps spies to the opposing side.
     async function enforceIntentRow(player, card, intent) {
-        if (!card || !intent || intent.row === "weather") return;
-        const ownRows = ownRowsOf(player);
-        const expectedRow = ownRows.find(r => rowTypeOf(r) === intent.row);
-        const actualRow = board.row.find(r => r.cards.includes(card));
-        // Cards that were deliberately placed across the board (spies, Take
-        // Control) or that an ability moved elsewhere must not be dragged back.
-        if (!actualRow || !ownRows.includes(actualRow)) return;
-        if (expectedRow && actualRow !== expectedRow) {
+        if (!card || !intent || !intent.row || intent.row === "weather") return;
+        if ((card.abilities || []).some(ability => /take_control|mind_trick/.test(ability))) return;
+        const expectedRow = resolveRemotePlayRow(player, card, intent.row);
+        const actualRow = board.row.find(row => row.cards.includes(card));
+        if (actualRow && actualRow !== expectedRow)
             await board.moveTo(card, expectedRow, actualRow);
-        }
     }
 
     class GwentRemoteController {
@@ -1501,11 +1514,33 @@
                             await cyberScorch(card);
                             await board.toGrave(card, player.hand);
                         });
-                    } else if (intent.row === "weather") {
-                        await player.playCardToRow(card, weather);
                     } else if (intent.row && typeof player.playCardToRow === "function") {
-                        await player.playCardToRow(card, intent.row);
+                        const targetRow = resolveRemotePlayRow(player, card, intent.row);
+                        await player.playCardToRow(card, targetRow);
                         await enforceIntentRow(player, card, intent);
+                    } else if (card.row === "agile" && typeof player.playCardToRow === "function") {
+                        // An agile card must never silently default to Close
+                        // when the guest's row selection was not included in
+                        // the intent. Ask the guest to choose between its two
+                        // legal destinations on the mirrored board.
+                        const rows = [
+                            resolveRemotePlayRow(player, card, "close"),
+                            resolveRemotePlayRow(player, card, "ranged")
+                        ];
+                        const selected = await this.chooseRow(card, rows);
+                        if (!selected) throw new Error("No valid row was selected for the agile card.");
+                        const selectedRow = rowTypeOf(selected);
+                        await player.playCardToRow(card, selected);
+                        await enforceIntentRow(player, card, { row: selectedRow });
+                    } else if (["close", "ranged", "siege"].includes(card.row) &&
+                        typeof player.playCardToRow === "function") {
+                        // Fixed-row cards also use an explicit player-relative
+                        // destination instead of relying on card.holder defaults.
+                        const targetRow = resolveRemotePlayRow(player, card, card.row);
+                        await player.playCardToRow(card, targetRow);
+                        await enforceIntentRow(player, card, { row: card.row });
+                    } else if (card.row === "weather" && typeof player.playCardToRow === "function") {
+                        await player.playCardToRow(card, weather);
                     } else {
                         await player.playCard(card);
                     }
@@ -1678,11 +1713,22 @@
             return false;
         },
         sendIntent(intent) {
+            // Give the host an explicit semantic target even when a caller
+            // submits a fixed-row card without going through the row click.
+            const outgoing = intent && typeof intent === "object"
+                ? Object.assign({}, intent) : intent;
+            if (role() === "guest" && outgoing && outgoing.kind === "play" && !outgoing.row) {
+                const card = player_me && player_me.hand && player_me.hand.cards.find(item =>
+                    Number.isSafeInteger(outgoing.cardUid) ? item.uid === outgoing.cardUid : item.name === outgoing.cardName
+                );
+                if (card && ["close", "ranged", "siege", "weather"].includes(card.row))
+                    outgoing.row = card.row;
+            }
             // In the guest's browser, the host-authoritative engine does not
             // execute UI preview code. Render the same card/leader preview here.
-            guestPreviewForIntent(intent);
-            const sent = sendRaw({ t: "intent", intent: intent });
-            if (sent) guestOptimisticPlay(intent);
+            guestPreviewForIntent(outgoing);
+            const sent = sendRaw({ t: "intent", intent: outgoing });
+            if (sent) guestOptimisticPlay(outgoing);
             // Do not lock the guest's controls if the DataChannel is already
             // closed: otherwise a failed send leaves the local game unusable.
             if (!sent) {
