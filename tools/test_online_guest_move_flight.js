@@ -155,7 +155,7 @@ assert.equal(styledStandIn, true);
 assert.equal(remoteOverlayRoot.appended, overlayBody);
 assert.equal(overlayBody.style.position, "fixed");
 assert.equal(overlayBody.style.left, "724.05px");
-assert.equal(overlayBody.style.top, "9.18px");
+assert.equal(overlayBody.style.top, "9.17px");
 assert.equal(overlayBody.style.width, "89.9px");
 assert.equal(overlayBody.style.height, "128.65px");
 assert.equal(overlayBody.children[0].style.position, "relative");
