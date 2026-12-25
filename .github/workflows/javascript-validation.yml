@@ -31,6 +31,7 @@ jobs:
           node tools/test_poker_rules.js
           node tools/test_online_guest_row_layout.js
           node tools/test_online_guest_action_routing.js
+          node tools/test_online_guest_move_flight.js
           node tools/test_online_guest_action_preview.js
           node tools/test_online_guest_event_stream.js
           node tools/test_online_snapshot_ack.js
