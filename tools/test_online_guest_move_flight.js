@@ -80,10 +80,7 @@ const overlayRoot = {
     appended: null,
     appendChild(elem) { this.appended = elem; elem.parentElement = this; }
 };
-const fakeDocument = {
-    body: overlayRoot,
-    querySelector(selector) { assert.equal(selector, "main"); return overlayRoot; }
-};
+const fakeDocument = { body: overlayRoot };
 const sourceElem = {
     style: { visibility: "" },
     getBoundingClientRect() { return { left: 123, top: 456, width: 92, height: 132 }; },
@@ -91,7 +88,10 @@ const sourceElem = {
 };
 const cardPrototype = { isSpecial() { return false; } };
 const sourceCard = Object.assign(Object.create(cardPrototype), { uid: 990, name: "Visual Copy", elem: sourceElem });
-const makeGuestStandIn = new Function("document", "return (" + standInBody + ");")(fakeDocument);
+const makeGuestStandIn = new Function(
+    "document",
+    "return function createGuestOwnMoveStandIn(sourceCard) {\n" + standInBody + "\n};"
+)(fakeDocument);
 const visualCopy = makeGuestStandIn(sourceCard);
 assert.equal(cloneDeep, true, "The visual stand-in must deep-clone the card artwork and text.");
 assert.equal(visualCopy.uid, sourceCard.uid);
@@ -412,7 +412,7 @@ assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v3",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v4",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
     "style.css?v=20261225-online-flight-landing-v4"
