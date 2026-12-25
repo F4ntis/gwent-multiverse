@@ -881,6 +881,7 @@
             dest: message.dest,
             destSideUserId: message.destSideUserId || null,
             destRowType: message.destRowType || null,
+            eventSeq: Number.isSafeInteger(message.eventSeq) ? message.eventSeq : null,
             rowDest: dest instanceof Row ? dest : null,
             card: card,
             temporary: Boolean(temporary),
@@ -1022,6 +1023,12 @@
             !Number.isSafeInteger(mirrored.seq) ||
             !Number.isSafeInteger(entry.baseSnapshotSeq) ||
             mirrored.seq <= entry.baseSnapshotSeq) return false;
+        // A later snapshot can still describe a state that predates this card's
+        // move_hint. Only a snapshot whose visual-event watermark includes the
+        // flight may reject it while the UID remains in the source hand.
+        if (Number.isSafeInteger(entry.eventSeq) &&
+            (!Number.isSafeInteger(mirrored.eventSeq) || mirrored.eventSeq < entry.eventSeq))
+            return false;
 
         const seats = mirrored.state.seatUsers || {};
         const sourceUserId = entry.moverUserId ||
@@ -1134,7 +1141,10 @@
                 handleCardEffect(Object.assign({}, payload, { eventSeq: event.seq }));
                 break;
             case "move_hint": {
-                const flight = handleMoveHint(payload);
+                // Carry the visual-event watermark into the flight registry.
+                // A snapshot generated before this event must never roll this
+                // new flight back merely because its snapshot sequence is newer.
+                const flight = handleMoveHint(Object.assign({}, payload, { eventSeq: event.seq }));
                 if (flight) trackGuestVisualTask(event.seq, flight);
                 break;
             }
