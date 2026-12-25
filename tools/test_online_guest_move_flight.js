@@ -63,6 +63,14 @@ const cardDict = [
     { name: "Twin Unit", filename: "guest-copy.png", deck: "guest-faction", faction: "guest-faction", row: "close" }
 ];
 
+const moveFlightBoundsBody = extractBody(match, "function getMoveFlightBounds(rect)");
+const getMoveFlightBounds = new Function("rect", moveFlightBoundsBody);
+const centeredBounds = getMoveFlightBounds({ left: 10, top: 20, width: 100, height: 140 });
+assert.equal(centeredBounds.width, 108);
+assert.equal(centeredBounds.height, 151.2);
+assert.equal(centeredBounds.left + centeredBounds.width / 2, 60);
+assert.equal(centeredBounds.top + centeredBounds.height / 2, 90);
+
 const standInBody = extractBody(match, "function createGuestOwnMoveStandIn(sourceCard)");
 const removedChildIds = [];
 let cloneDeep = false;
@@ -90,9 +98,9 @@ const sourceElem = {
 const cardPrototype = { isSpecial() { return false; } };
 const sourceCard = Object.assign(Object.create(cardPrototype), { uid: 990, name: "Visual Copy", elem: sourceElem });
 const makeGuestStandIn = new Function(
-    "document",
+    "document", "getMoveFlightBounds",
     "return function createGuestOwnMoveStandIn(sourceCard) {\n" + standInBody + "\n};"
-)(fakeDocument);
+)(fakeDocument, getMoveFlightBounds);
 const visualCopy = makeGuestStandIn(sourceCard);
 assert.equal(cloneDeep, true, "The visual stand-in must deep-clone the card artwork and text.");
 assert.equal(visualCopy.uid, sourceCard.uid);
@@ -103,10 +111,10 @@ assert.equal(visualCopy._onlineFlightSourceCard, sourceCard);
 assert.equal(visualCopy.onlineStandIn, false);
 assert.equal(overlayRoot.appended, clonedElem);
 assert.equal(clonedElem.style.position, "fixed");
-assert.equal(clonedElem.style.left, "123px");
-assert.equal(clonedElem.style.top, "456px");
-assert.equal(clonedElem.style.width, "92px");
-assert.equal(clonedElem.style.height, "132px");
+assert.equal(clonedElem.style.left, "119.32px");
+assert.equal(clonedElem.style.top, "450.72px");
+assert.equal(clonedElem.style.width, "99.36px");
+assert.equal(clonedElem.style.height, "142.56px");
 assert.equal(clonedElem.style.pointerEvents, "none");
 assert.equal(clonedElem.idRemoved, true);
 assert.deepEqual(removedChildIds, ["id"]);
@@ -132,22 +140,23 @@ const remoteAnchor = {
     getBoundingClientRect() { return { left: 740, top: 32, width: 58, height: 83 }; }
 };
 const positionStandIn = new Function(
-    "card", "hand", "styleStandIn", "document",
+    "card", "hand", "styleStandIn", "document", "getMoveFlightBounds",
     "return function positionMoveStandInAtHand(card, hand) {\n" + positionBody + "\n};"
 )(
     { elem: overlayBody },
     { hidden_elem: remoteAnchor },
     card => { styledStandIn = true; card.elem.children.forEach(child => { child.style.position = "relative"; }); },
-    { body: remoteOverlayRoot }
+    { body: remoteOverlayRoot },
+    getMoveFlightBounds
 );
 assert.equal(positionStandIn({ elem: overlayBody }, { hidden_elem: remoteAnchor }), true);
 assert.equal(styledStandIn, true);
 assert.equal(remoteOverlayRoot.appended, overlayBody);
 assert.equal(overlayBody.style.position, "fixed");
-assert.equal(overlayBody.style.left, "740px");
-assert.equal(overlayBody.style.top, "32px");
-assert.equal(overlayBody.style.width, "58px");
-assert.equal(overlayBody.style.height, "83px");
+assert.equal(overlayBody.style.left, "737.68px");
+assert.equal(overlayBody.style.top, "28.68px");
+assert.equal(overlayBody.style.width, "62.64px");
+assert.equal(overlayBody.style.height, "89.64px");
 assert.equal(overlayBody.children[0].style.position, "relative");
 assert.equal(overlayBody.style.pointerEvents, "none");
 
@@ -482,7 +491,7 @@ assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v5",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v6-card-scale-v1",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
     "style.css?v=20261225-online-flight-landing-v4"
