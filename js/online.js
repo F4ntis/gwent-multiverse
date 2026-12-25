@@ -12,7 +12,8 @@
     const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const CODE_LENGTH = 6;
     const PEER_PREFIX = "gwentmultiverse-";
-    const PROTOCOL_VERSION = 5;
+    // Version 6 adds semantic row-side IDs to play intents and row metadata to snapshots.
+    const PROTOCOL_VERSION = 6;
 
     const state = {
         peer: null,
