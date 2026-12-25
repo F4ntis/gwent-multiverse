@@ -456,6 +456,53 @@ body:has(#toggle-sfx:focus-within) #toggle-notifications { transform: translateX
 	font-size: 0.9vw;
 }
 
+/* The in-game preview is positioned against the visible 16:9 board.
+   cqw follows main's actual rendered width when the board is letterboxed. */
+main > .card-preview {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 80;
+	pointer-events: none;
+}
+
+main > .card-preview > .card-lg {
+	top: 11.95cqw;
+	left: 80.3cqw;
+	width: 16.1cqw;
+	height: 30.4cqw;
+	border-radius: 1.5cqw;
+}
+
+main > .card-preview > .card-description {
+	top: 43.1cqw;
+	left: 67.95cqw;
+	width: 29.12cqw;
+	height: 7.87cqw;
+	box-sizing: border-box;
+	border: .1cqw solid #ffffff57;
+	border-width: .1cqw 0;
+}
+
+main > .card-preview > .card-description > div {
+	top: max(5px, 1cqw);
+	left: max(5px, .9cqw);
+	width: max(11px, 1.95cqw);
+	height: max(11px, 1.95cqw);
+	margin-bottom: max(-10px, -1.9cqw);
+}
+
+main > .card-preview > .card-description > h1 {
+	top: .5cqw;
+	margin-bottom: max(-12px, -2.1cqw);
+	font-size: max(9px, 1cqw);
+}
+
+main > .card-preview > .card-description > p {
+	font-size: max(8px, .9cqw);
+}
+
 /* ------- carousel ------------- */
 
 #carousel {

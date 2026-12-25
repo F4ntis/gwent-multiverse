@@ -148,10 +148,19 @@ class Player {
 	
 	// Plays a card to a specific row
 	async playCardToRow(card, row){
-		const rowName = typeof row === "string" ? row : row && row.elem && row.elem.dataset.row;
+		const rowName = typeof row === "string" ? row :
+			row === weather ? "weather" :
+			row && (row.type || row.elem_parent?.dataset?.row || row.elem?.dataset?.row);
+		// Resolve string row names against the player executing this action.
+		// Do not let a stale card.holder decide which side of the mirrored board
+		// receives a remote guest's card.
+		const targetRow = typeof row === "string"
+			? (row === "weather" ? weather : board.getRow(card, rowName, this))
+			: row;
+		if (!targetRow) throw new Error("The selected destination row is not available.");
 		await this.playCardAction(
 			card,
-			async () => await board.moveTo(card, row, this.hand),
+			async () => await board.moveTo(card, targetRow, this.hand),
 			rowName ? { row: rowName } : {}
 		);
 	}

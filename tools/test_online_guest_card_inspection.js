@@ -11,7 +11,7 @@ const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
     return html.includes("js/gwent-ui.js?v=20261216-online-card-details-v2") &&
-        html.includes("style.css?v=20261224-row-flight-reflow-v1");
+        html.includes("style.css?v=20261225-online-preview-placement-v1");
 }
 
 function extractBody(source, marker) {
@@ -181,6 +181,18 @@ select.call({
     assert.ok(boot.includes("function onlineGuestMarkLeaderCardsInspectable()"));
     assert.ok(boot.includes('player.leader.elem.classList.add("online-guest-inspectable")'));
     assert.ok(htmlCacheIsFresh(), "Both the online UI script and card-inspection stylesheet must bust the browser cache.");
+    const boardPreviewRule = css.match(/main\s*>\s*\.card-preview\s*\{([^}]+)\}/);
+    assert.ok(boardPreviewRule, "In-game card details must be positioned inside the rendered board.");
+    assert.match(boardPreviewRule[1], /position\s*:\s*absolute\s*;/);
+    assert.match(boardPreviewRule[1], /inset\s*:\s*0\s*;/);
+    const boardPreviewArtRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-lg\s*\{([^}]+)\}/);
+    assert.ok(boardPreviewArtRule, "The enlarged card must use board-relative coordinates.");
+    assert.match(boardPreviewArtRule[1], /top\s*:\s*11\.95cqw\s*;/);
+    assert.match(boardPreviewArtRule[1], /left\s*:\s*80\.3cqw\s*;/);
+    const boardPreviewDescriptionRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\s*\{([^}]+)\}/);
+    assert.ok(boardPreviewDescriptionRule, "The description must remain within the game board.");
+    assert.match(boardPreviewDescriptionRule[1], /top\s*:\s*43\.1cqw\s*;/);
+    assert.match(boardPreviewDescriptionRule[1], /left\s*:\s*67\.95cqw\s*;/);
 
     console.log("Guest card order and online card detail tests passed.");
 }).catch(error => {
