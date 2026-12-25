@@ -637,67 +637,11 @@
         scheduleGuestSnapshotDrain();
     }
 
-    // The guest only sees a move once the host has animated it and sent a
-    // snapshot. To make the guest's own plain-unit plays feel instant, fly the
-    // card towards its row right away. The authoritative snapshot then places
-    // the real card; the flying element is hidden until it arrives (with a
-    // safety timeout in case the host rejects the move).
-    let optimisticCard = null;
-    let optimisticMeta = null;
-    let optimisticTimer = null;
-    function clearOptimisticPlay(preserveRowLayout = false) {
-        if (optimisticTimer) { clearTimeout(optimisticTimer); optimisticTimer = null; }
-        const previewRow = optimisticMeta && optimisticMeta.row;
-        if (optimisticMeta && optimisticMeta.ghost && optimisticCard && optimisticCard.elem) {
-            optimisticCard.elem.remove();
-        } else if (optimisticCard && optimisticCard.elem) {
-            const st = optimisticCard.elem.style;
-            // Restore flight dimensions before restoring hand spacing. If the
-            // move is rejected, the card is still in hand; if accepted, the
-            // snapshot will now place it using the row's own CSS sizing.
-            if (typeof restoreOnlineRowFlightStyles === "function")
-                restoreOnlineRowFlightStyles(optimisticCard);
-            const saved = optimisticMeta && optimisticMeta.saved;
-            st.visibility = ""; st.transform = ""; st.position = ""; st.transition = "";
-            st.marginLeft = saved ? saved.ml : ""; st.marginRight = saved ? saved.mr : "";
-        }
-        optimisticCard = null;
-        optimisticMeta = null;
-        if (!preserveRowLayout && previewRow &&
-            typeof clearOnlineRowFlightPreview === "function") {
-            clearOnlineRowFlightPreview(previewRow, true);
-        }
-    }
-    function guestOptimisticPlay(intent) {
-        try {
-            if (role() !== "guest" || !intent || intent.kind !== "play") return;
-            if (typeof player_me === "undefined" || !player_me || typeof cardNeedsPreview !== "function") return;
-            const card = player_me.hand.cards.find(c => c.uid === intent.cardUid) ||
-                player_me.hand.cards.find(c => c.name === intent.cardName);
-            if (!card || !card.elem) return;
-            // Cards that need a target (decoy-like swaps) cannot be predicted.
-            if (typeof card.isDecoy === "function" && card.isDecoy()) return;
-            if ((card.abilities || []).some(a => /take_control|mind_trick|^scorch$|^cyber_scorch$|medic|spy/.test(a)) &&
-                !(intent.row)) return;
-            const rowName = intent.row || card.row;
-            if (!["close", "ranged", "siege", "weather"].includes(rowName)) return;
-            const dest = board.getRow(card, rowName, player_me);
-            if (!dest) return;
-            clearOptimisticPlay();
-            optimisticCard = card;
-            optimisticMeta = { own: true, uid: card.uid, row: dest,
-                baseSnapshotSeq: lastAppliedSeq,
-                saved: { ml: card.elem.style.marginLeft, mr: card.elem.style.marginRight } };
-            optimisticTimer = setTimeout(clearOptimisticPlay, 6000);
-            translateTo(card, player_me.hand, dest, true).catch(() => clearOptimisticPlay());
-        } catch (error) {
-            clearOptimisticPlay();
-        }
-    }
+    // All online card flights on the guest are started by the authoritative
+    // move_hint event emitted by the host. The guest does not start a second,
+    // locally timed prediction when it sends an intent. This gives both sides
+    // the same translateTo path, destination-row layout and flight duration.
 
-    // Host -> guest move events are cosmetic predictions. Keep every flight
-    // independently: Muster, Medic and draw effects may move several cards in
-    // one engine action, so a single optimisticCard slot is not sufficient.
     function sendMoveHint(card, dest, srcKind) {
         if (role() !== "host" || !card || !card.holder) return;
         const seats = game.onlineMatchContext && game.onlineMatchContext.seatUsers;
@@ -871,6 +815,8 @@
             if (entry.temporary) {
                 elem.remove();
             } else {
+                if (typeof restoreOnlineRowFlightStyles === "function")
+                    restoreOnlineRowFlightStyles(entry.card);
                 const style = elem.style;
                 style.visibility = "";
                 style.transform = "";
@@ -905,21 +851,21 @@
                 mr: card.elem.style.marginRight
             },
             born: performance.now(),
+            baseSnapshotSeq: Number.isSafeInteger(lastAppliedSeq) ? lastAppliedSeq : -1,
             timer: null,
             promise: null
         };
         moveFlights.push(entry);
         entry.timer = setTimeout(() => removeMoveFlight(entry), 6000);
         let flight;
-        window.GwentFlightMs = 380;
         try {
-            // Call immediately: translate() reads GwentFlightMs before its first await.
+            // The common translate() implementation supplies the same online
+            // duration used by the host engine. Hold only the guest DOM node
+            // at the destination until its matching authoritative snapshot.
             flight = translateTo(card, source, dest, true);
         } catch (error) {
             removeMoveFlight(entry);
             return null;
-        } finally {
-            window.GwentFlightMs = 0;
         }
         entry.promise = Promise.resolve(flight).catch(() => removeMoveFlight(entry));
         return entry.promise;
@@ -956,15 +902,18 @@
                 return startMoveFlight(message, card, player_op.hand, dest, true);
             }
 
-            // The guest may already be animating its own ordinary play.
-            // Otherwise use a temporary card so the authoritative card stays
-            // in the hand until the snapshot commits the move.
+            // This is the guest's own card. Animate the existing Card element
+            // from the visible hand, exactly as the host animates its copy of
+            // player_op's card. Do not create a ghost or start a second
+            // optimistic animation from sendIntent().
             const existing = typeof player_me !== "undefined" && player_me
                 ? player_me.hand.cards.find(item => Number.isSafeInteger(message.uid)
                     ? item.uid === message.uid : item.name === message.name)
                 : null;
-            if (existing && optimisticMeta && optimisticMeta.own && optimisticMeta.uid === existing.uid)
-                return null;
+            if (existing && existing.elem)
+                return startMoveFlight(message, existing, player_me.hand, dest, false);
+
+            // A stand-in is only a recovery path for an already-missing card.
             const data = findHintCardData(message, existing);
             if (!data) return null;
             const card = new Card(data, player_me);
@@ -973,6 +922,22 @@
             // A failed cosmetic prediction must never interrupt the real snapshot.
             return null;
         }
+    }
+
+    function snapshotRejectsMove(mirrored, entry) {
+        if (!entry || !Number.isSafeInteger(entry.uid) || !mirrored || !mirrored.state ||
+            !Number.isSafeInteger(mirrored.seq) ||
+            !Number.isSafeInteger(entry.baseSnapshotSeq) ||
+            mirrored.seq <= entry.baseSnapshotSeq) return false;
+
+        const seats = mirrored.state.seatUsers || {};
+        const sourceUserId = entry.mover === "guest" ? seats.me :
+            entry.mover === "host" ? seats.op : null;
+        if (!sourceUserId) return false;
+        const privateSeats = mirrored.privateState && mirrored.privateState.seats;
+        const sourceSeat = privateSeats && privateSeats[sourceUserId];
+        const hand = sourceSeat && sourceSeat.handCards;
+        return Array.isArray(hand) && hand.some(card => card && card.uid === entry.uid);
     }
 
     function snapshotContainsMove(mirrored, entry) {
@@ -996,6 +961,11 @@
     }
 
     function prepareMoveFlightsForSnapshot(mirrored) {
+        const rejected = moveFlights.filter(entry =>
+            !snapshotContainsMove(mirrored, entry) && snapshotRejectsMove(mirrored, entry)
+        );
+        rejected.forEach(entry => removeMoveFlight(entry));
+
         const matched = moveFlights.filter(entry => snapshotContainsMove(mirrored, entry));
         if (!matched.length) {
             window.GwentSkipFlipUids = null;
@@ -1115,30 +1085,6 @@
         }
     }
 
-    function snapshotReflectsPrediction(mirrored) {
-        try {
-            if (!optimisticMeta) return true;
-            if (optimisticMeta.own) {
-                const room = online().getRoom();
-                const seat = mirrored.privateState.seats && mirrored.privateState.seats[room.userId];
-                const hand = seat && seat.handCards;
-                if (!Array.isArray(hand)) return true;
-                const stillInHand = hand.some(c => c && c.uid === optimisticMeta.uid);
-                if (!stillInHand) return true;
-                // The turn-start snapshot is already applied before input is
-                // enabled. A newer authoritative snapshot that still contains
-                // this card in hand means the host rejected the move; do not
-                // keep flying it toward a row for the six-second safety timeout.
-                const baseSequence = Number.isSafeInteger(optimisticMeta.baseSnapshotSeq)
-                    ? optimisticMeta.baseSnapshotSeq : -1;
-                return Number.isSafeInteger(mirrored.seq) && mirrored.seq > baseSequence;
-            }
-            const opPublic = mirrored.state.players && mirrored.state.players[1];
-            if (!opPublic || !Number.isInteger(opPublic.handCount)) return true;
-            return opPublic.handCount < optimisticMeta.opCount;
-        } catch (error) { return true; }
-    }
-
     function acknowledgeAppliedSnapshot(sequence) {
         if (Number.isSafeInteger(sequence) && sequence > 0)
             sendRaw({ t: "snapshot_ack", seq: sequence });
@@ -1148,18 +1094,9 @@
         return waitForGuestVisualBarrier(mirrored.eventSeq).then(() =>
             prepareMoveFlightsForSnapshot(mirrored)
         ).then(() => {
-        // A snapshot that predates the move (e.g. sent before the host's card
-        // landed) must not wipe the predicted flight: keep it until a snapshot
-        // actually contains the move.
-        const hadPrediction = Boolean(optimisticCard);
-        const predOwn = Boolean(optimisticMeta && optimisticMeta.own);
-        const predElem = optimisticCard && optimisticCard.elem;
-        if (hadPrediction && !snapshotReflectsPrediction(mirrored)) {
-            setSkipFlip(predOwn ? predElem : null, !predOwn);
-        } else {
-            clearOptimisticPlay(true);
-            if (hadPrediction) setSkipFlip(predOwn ? predElem : null, !predOwn);
-        }
+        // move_hint flights have already completed behind the event barrier.
+        // prepareMoveFlightsForSnapshot either commits their matching card
+        // elements or rolls back a move rejected by this newer snapshot.
         if (typeof ui !== "undefined" && ui.previewCard) ui.cancel();
         return Promise.resolve(window.GwentRestoreOnlineMatch({
             room: online().getRoom(),
@@ -1728,7 +1665,6 @@
             // execute UI preview code. Render the same card/leader preview here.
             guestPreviewForIntent(outgoing);
             const sent = sendRaw({ t: "intent", intent: outgoing });
-            if (sent) guestOptimisticPlay(outgoing);
             // Do not lock the guest's controls if the DataChannel is already
             // closed: otherwise a failed send leaves the local game unusable.
             if (!sent) {
@@ -1779,8 +1715,7 @@
         publishSnapshotAndWait: publishSnapshotAndWait,
         setGuestInputReady: setGuestInputReady,
         hasPendingMoveFlightForRow(row) {
-            return Boolean((optimisticMeta && optimisticMeta.row === row) ||
-                moveFlights.some(entry => entry.rowDest === row));
+            return moveFlights.some(entry => entry.rowDest === row);
         },
         sendMoveHint: sendMoveHint,
         getVisualStreamState() {
