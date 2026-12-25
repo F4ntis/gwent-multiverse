@@ -331,12 +331,19 @@ const height = Number((previewRule[1].match(/height\s*:\s*([\d.]+)cqw/) || [])[1
 assert.ok(Number.isFinite(top) && Number.isFinite(height));
 assert.ok(top + height <= 56.25,
     "The description panel must fit inside the 16:9 board instead of extending below it.");
-assert.match(previewRule[1], /grid-template-columns\s*:\s*2\.45cqw/);
+assert.match(previewRule[1], /grid-template-columns\s*:\s*2\.85cqw/);
+assert.match(previewRule[1], /height\s*:\s*10\.8cqw/);
+assert.match(previewRule[1], /left\s*:\s*67\.28cqw/);
 const titleRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\s*>\s*h1\s*\{([^}]+)\}/);
 const descriptionRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\s*>\s*p\s*\{([^}]+)\}/);
 assert.ok(titleRule && descriptionRule);
 assert.match(titleRule[1], /position\s*:\s*static\s*;/);
+assert.match(titleRule[1], /font-size\s*:\s*clamp\(12px,\s*1\.35cqw,\s*22px\)/);
+assert.match(titleRule[1], /text-align\s*:\s*left\s*;/);
 assert.match(descriptionRule[1], /position\s*:\s*static\s*;/);
+assert.match(descriptionRule[1], /font-size\s*:\s*clamp\(10px,\s*1\.15cqw,\s*18px\)/);
+assert.match(descriptionRule[1], /-webkit-line-clamp\s*:\s*4\s*;/);
+assert.match(descriptionRule[1], /text-align\s*:\s*left\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
