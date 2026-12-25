@@ -642,30 +642,50 @@
     // locally timed prediction when it sends an intent. This gives both sides
     // the same translateTo path, destination-row layout and flight duration.
 
-    function sendMoveHint(card, dest, srcKind) {
-        if (role() !== "host" || !card || !card.holder) return;
-        const seats = game.onlineMatchContext && game.onlineMatchContext.seatUsers;
-        if (!seats) return;
+    function sendMoveHint(card, dest, srcKind, source) {
+        if (role() !== "host" || !card || !game || !game.onlineMatchContext) return false;
+        const seats = game.onlineMatchContext.seatUsers;
+        if (!seats) return false;
+
+        // A card can change holder during control/swap abilities. Its actual
+        // source container is the reliable identity of the player moving it.
+        const moverUserId = source === player_me.hand ? seats.me :
+            source === player_op.hand ? seats.op : null;
+        if (srcKind === "hand" && !moverUserId) return false;
+
         let destKey;
-        if (dest === weather) destKey = "weather";
-        else if (srcKind === "deck" && dest === card.holder.hand) destKey = "hand";
-        else {
+        let destSideUserId = null;
+        let destRowType = null;
+        if (dest === weather) {
+            destKey = "weather";
+        } else if (srcKind === "deck" && dest === card.holder.hand) {
+            destKey = "hand";
+        } else {
             const index = board.row.indexOf(dest);
-            if (index < 0) return;
-            destKey = 5 - index;      // guest board is the host board reversed
+            if (index < 0) return false;
+            destKey = 5 - index; // legacy fallback for older clients
+            destSideUserId = index < 3 ? seats.op : seats.me;
+            destRowType = rowTypeOf(dest);
+            if (!destRowType) return false;
         }
-        const mover = card.holder === player_me ? "host" : "guest";
+
         const message = {
-            mover: mover, dest: destKey, src: srcKind || "hand",
+            mover: moverUserId === seats.me ? "host" : "guest",
+            moverUserId: moverUserId,
+            dest: destKey,
+            destSideUserId: destSideUserId,
+            destRowType: destRowType,
+            src: srcKind || "hand",
             uid: Number.isSafeInteger(card.uid) ? card.uid : undefined
         };
         // Do not reveal the host's private draw when a card enters a hidden hand.
         if (destKey !== "hand") {
             message.name = card.name;
             message.faction = card.faction;
+            message.deck = card.faction;
             message.filename = card.filename;
         }
-        sendVisualEvent("move_hint", message);
+        return sendVisualEvent("move_hint", message);
     }
 
     function sendCardEffect(card, name, bFade, bExpand) {
@@ -841,6 +861,7 @@
         const entry = {
             uid: uid,
             mover: message.mover,
+            moverUserId: message.moverUserId || null,
             source: message.src,
             dest: message.dest,
             rowDest: dest instanceof Row ? dest : null,
@@ -871,55 +892,110 @@
         return entry.promise;
     }
 
+    function resolveMoveHintMover(message) {
+        if (!message) return null;
+        const seats = game && game.onlineMatchContext && game.onlineMatchContext.seatUsers;
+        if (message.moverUserId && seats) {
+            if (message.moverUserId === seats.me) return "guest";
+            if (message.moverUserId === seats.op) return "host";
+            return null;
+        }
+        // Backward compatibility for already-open rooms using the older
+        // visual-event payload shape.
+        return message.mover === "host" || message.mover === "guest"
+            ? message.mover : null;
+    }
+
+    function resolveMoveHintDestination(message) {
+        if (!message) return null;
+        if (message.dest === "weather") return weather;
+
+        const seats = game && game.onlineMatchContext && game.onlineMatchContext.seatUsers;
+        if (message.destSideUserId && message.destRowType && seats) {
+            if (message.destSideUserId !== seats.me && message.destSideUserId !== seats.op)
+                return null;
+            // In the guest's mirrored board rows 0..2 belong to player_op
+            // and rows 3..5 belong to player_me. Resolve by identity + type,
+            // not by reversing an index supplied by the other browser.
+            return board.row.find((row, index) => {
+                const sideUserId = index < 3 ? seats.op : seats.me;
+                return sideUserId === message.destSideUserId &&
+                    rowTypeOf(row) === message.destRowType;
+            }) || null;
+        }
+
+        // Compatibility with older visual events that only carried a reversed index.
+        const legacyIndex = Number(message.dest);
+        return Number.isInteger(legacyIndex) && legacyIndex >= 0 && legacyIndex < board.row.length
+            ? board.row[legacyIndex] : null;
+    }
+
     function findHintCardData(message, sourceCard) {
         const name = message.name || (sourceCard && sourceCard.name);
-        const faction = message.faction || (sourceCard && sourceCard.faction);
-        const filename = message.filename || (sourceCard && sourceCard.filename);
         if (!name) return null;
-        return card_dict.find(card => card.name === name && card.row !== "leader" &&
-            (!filename || card.filename === filename) && (!faction || card.deck === faction)) ||
-            card_dict.find(card => card.name === name && card.row !== "leader" &&
-                (!faction || card.deck === faction)) ||
-            card_dict.find(card => card.name === name && card.row !== "leader");
+
+        let candidates = card_dict.filter(card => card.name === name && card.row !== "leader");
+        const filename = message.filename || (sourceCard && sourceCard.filename);
+        const deck = message.deck || message.faction || (sourceCard && sourceCard.faction);
+        const faction = message.faction || (sourceCard && sourceCard.faction);
+
+        if (filename) candidates = candidates.filter(card => card.filename === filename);
+        if (deck) candidates = candidates.filter(card => card.deck === deck);
+        else if (faction) {
+            const factionMatches = candidates.filter(card =>
+                card.deck === faction || card.faction === faction
+            );
+            if (factionMatches.length) candidates = factionMatches;
+        }
+
+        return candidates.length === 1 ? candidates[0] : null;
     }
 
     function handleMoveHint(message) {
         try {
-            // Only hidden-hand plays use temporary stand-ins. Deck and grave
-            // cards are present in the guest model and are animated from their
-            // actual source positions by snapshot reconciliation.
-            if (role() !== "guest" || !message || message.src !== "hand") return;
-            const moverIsHost = message.mover === "host";
-            if (!moverIsHost && message.mover !== "guest") return;
-            const dest = message.dest === "weather" ? weather : board.row[message.dest];
-            if (!dest) return;
+            // Only hidden-hand plays use this event. Deck/grave moves are
+            // reconciled from their real previous DOM positions in the snapshot.
+            if (role() !== "guest" || !message || message.src !== "hand") return null;
+            const mover = resolveMoveHintMover(message);
+            if (!mover) return null;
+            const dest = resolveMoveHintDestination(message);
+            if (!dest) return null;
 
-            if (moverIsHost) {
+            if (mover === "host") {
                 if (typeof player_op === "undefined" || !player_op) return null;
                 const data = findHintCardData(message);
                 if (!data) return null;
                 const card = new Card(data, player_op);
+                // The temporary visual copy carries the authoritative ID so
+                // deduplication and snapshot reconciliation refer to one card.
+                if (Number.isSafeInteger(message.uid)) {
+                    card.uid = message.uid;
+                    if (Number.isFinite(Card._uidCounter))
+                        Card._uidCounter = Math.max(Card._uidCounter, message.uid);
+                }
                 return startMoveFlight(message, card, player_op.hand, dest, true);
             }
 
-            // This is the guest's own card. Animate the existing Card element
-            // from the visible hand, exactly as the host animates its copy of
-            // player_op's card. Do not create a ghost or start a second
-            // optimistic animation from sendIntent().
-            const existing = typeof player_me !== "undefined" && player_me
-                ? player_me.hand.cards.find(item => Number.isSafeInteger(message.uid)
-                    ? item.uid === message.uid : item.name === message.name)
-                : null;
-            if (existing && existing.elem)
-                return startMoveFlight(message, existing, player_me.hand, dest, false);
-
-            // A stand-in is only a recovery path for an already-missing card.
-            const data = findHintCardData(message, existing);
-            if (!data) return null;
-            const card = new Card(data, player_me);
-            return startMoveFlight(message, card, player_me.hand, dest, true);
+            // The guest's own animation must use the exact UID. Falling back
+            // to a same-name card can animate the wrong copy when a deck has
+            // duplicates, making the guest's and opponent's cards appear to swap.
+            let existing = null;
+            if (typeof player_me !== "undefined" && player_me && player_me.hand) {
+                if (Number.isSafeInteger(message.uid)) {
+                    existing = player_me.hand.cards.find(item => item.uid === message.uid) || null;
+                    if (!existing) return null;
+                } else {
+                    const candidates = player_me.hand.cards.filter(item =>
+                        item && item.name === message.name &&
+                        (!message.filename || item.filename === message.filename)
+                    );
+                    if (candidates.length === 1) existing = candidates[0];
+                }
+            }
+            if (!existing || !existing.elem || existing.name !== message.name) return null;
+            return startMoveFlight(message, existing, player_me.hand, dest, false);
         } catch (error) {
-            // A failed cosmetic prediction must never interrupt the real snapshot.
+            // A failed cosmetic event must never interrupt the real snapshot.
             return null;
         }
     }
@@ -931,8 +1007,9 @@
             mirrored.seq <= entry.baseSnapshotSeq) return false;
 
         const seats = mirrored.state.seatUsers || {};
-        const sourceUserId = entry.mover === "guest" ? seats.me :
-            entry.mover === "host" ? seats.op : null;
+        const sourceUserId = entry.moverUserId ||
+            (entry.mover === "guest" ? seats.me : entry.mover === "host" ? seats.op : null);
+        if (sourceUserId !== seats.me && sourceUserId !== seats.op) return false;
         if (!sourceUserId) return false;
         const privateSeats = mirrored.privateState && mirrored.privateState.seats;
         const sourceSeat = privateSeats && privateSeats[sourceUserId];

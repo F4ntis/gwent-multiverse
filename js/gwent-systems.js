@@ -630,7 +630,8 @@ async function translateTo(card, container_source, container_dest, hold){
 			x += (container_dest.getSortedIndex(card) === container_dest.cards.length) ? elem.offsetWidth/2 : -elem.offsetWidth/2;
 		}
 		// Online stand-ins for non-row destinations behave like AI cards (same hidden pile geometry).
-		if (card.holder.controller instanceof ControllerAI || card.onlineStandIn)
+		if (!(container_dest instanceof Row) &&
+			(card.holder.controller instanceof ControllerAI || card.onlineStandIn))
 			x += elem.offsetWidth/2;
 		if (container_source instanceof Row && container_dest instanceof Grave && !card.isSpecial()) {
 			let mid = trueOffset(container_source.elem, true) + container_source.elem.offsetWidth/2;
