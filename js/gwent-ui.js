@@ -431,11 +431,11 @@ class UI {
 	// Displays a card preview then enables and highlights potential card destinations
 	showPreview(card, allowClose = true) {
 		this.previewBroadcasted = false;
-		// Keep the classic lightweight selection behavior, but in online 1v1
-		// show the same full card details to both players for every selected card.
+		// Online card selection is private. The other player only receives a
+		// preview when the engine actually resolves/plays an ability card.
 		const showOnlineCardDetails = Boolean(game && game.onlineMatchContext);
 		if (allowClose && !showOnlineCardDetails && !cardNeedsPreview(card)) this.previewCard = card;
-		else this.showPreviewVisuals(card);
+		else this.showPreviewVisuals(card, false);
 		this.setSelectable(card, true);
 		AudioManager.playSFX('open');
 		if (allowClose)
