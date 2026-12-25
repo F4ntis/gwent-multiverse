@@ -66,8 +66,8 @@ const cardDict = [
 const moveFlightBoundsBody = extractBody(match, "function getMoveFlightBounds(rect)");
 const getMoveFlightBounds = new Function("rect", moveFlightBoundsBody);
 const centeredBounds = getMoveFlightBounds({ left: 10, top: 20, width: 100, height: 140 });
-assert.equal(centeredBounds.width, 125);
-assert.ok(Math.abs(centeredBounds.height - 175) < 1e-9);
+assert.equal(centeredBounds.width, 140);
+assert.ok(Math.abs(centeredBounds.height - 196) < 1e-9);
 assert.ok(Math.abs(centeredBounds.left + centeredBounds.width / 2 - 60) < 1e-9);
 assert.ok(Math.abs(centeredBounds.top + centeredBounds.height / 2 - 90) < 1e-9);
 
@@ -111,10 +111,10 @@ assert.equal(visualCopy._onlineFlightSourceCard, sourceCard);
 assert.equal(visualCopy.onlineStandIn, false);
 assert.equal(overlayRoot.appended, clonedElem);
 assert.equal(clonedElem.style.position, "fixed");
-assert.equal(clonedElem.style.left, "111.5px");
-assert.equal(clonedElem.style.top, "439.5px");
-assert.equal(clonedElem.style.width, "115px");
-assert.equal(clonedElem.style.height, "165px");
+assert.equal(clonedElem.style.left, "104.6px");
+assert.equal(clonedElem.style.top, "429.6px");
+assert.equal(clonedElem.style.width, "128.8px");
+assert.equal(clonedElem.style.height, "184.8px");
 assert.equal(clonedElem.style.pointerEvents, "none");
 assert.equal(clonedElem.idRemoved, true);
 assert.deepEqual(removedChildIds, ["id"]);
@@ -153,10 +153,10 @@ assert.equal(positionStandIn({ elem: overlayBody }, { hidden_elem: remoteAnchor 
 assert.equal(styledStandIn, true);
 assert.equal(remoteOverlayRoot.appended, overlayBody);
 assert.equal(overlayBody.style.position, "fixed");
-assert.equal(overlayBody.style.left, "732.75px");
-assert.equal(overlayBody.style.top, "21.63px");
-assert.equal(overlayBody.style.width, "72.5px");
-assert.equal(overlayBody.style.height, "103.75px");
+assert.equal(overlayBody.style.left, "728.4px");
+assert.equal(overlayBody.style.top, "15.4px");
+assert.equal(overlayBody.style.width, "81.2px");
+assert.equal(overlayBody.style.height, "116.2px");
 assert.equal(overlayBody.children[0].style.position, "relative");
 assert.equal(overlayBody.style.pointerEvents, "none");
 
@@ -488,15 +488,29 @@ assert.match(descriptionRule[1], /position\s*:\s*static\s*;/);
 assert.match(descriptionRule[1], /font-size\s*:\s*clamp\(12px,\s*1\.35cqw,\s*21px\)/);
 assert.match(descriptionRule[1], /-webkit-line-clamp\s*:\s*4\s*;/);
 assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
-assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
+const onlinePreviewRule = css.match(/main\s*>\s*\.card-preview\.online-card-preview\s*>\s*\.card-description\s*\{([^}]+)\}/);
+const onlineTitleRule = css.match(/main\s*>\s*\.card-preview\.online-card-preview\s*>\s*\.card-description\s*>\s*h1\s*\{([^}]+)\}/);
+const onlineDescriptionRule = css.match(/main\s*>\s*\.card-preview\.online-card-preview\s*>\s*\.card-description\s*>\s*p\s*\{([^}]+)\}/);
+assert.ok(onlinePreviewRule && onlineTitleRule && onlineDescriptionRule,
+    "Online matches must have their own card-description layout.");
+assert.match(onlinePreviewRule[1], /grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s*;/);
+assert.match(onlinePreviewRule[1], /height\s*:\s*13\.4cqw\s*;/);
+assert.match(onlineTitleRule[1], /font-size\s*:\s*clamp\(16px,\s*1\.85cqw,\s*30px\)/);
+assert.match(onlineTitleRule[1], /text-align\s*:\s*center\s*;/);
+assert.match(onlineDescriptionRule[1], /font-size\s*:\s*clamp\(14px,\s*1\.55cqw,\s*25px\)/);
+assert.match(onlineDescriptionRule[1], /-webkit-line-clamp\s*:\s*5\s*;/);
+assert.match(onlineDescriptionRule[1], /text-align\s*:\s*center\s*;/);
+assert.doesNotMatch(titleRule[1] + descriptionRule[1] + onlineTitleRule[1] + onlineDescriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v13-card-scale-v8",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v14-card-scale-v9",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
-    "style.css?v=20261225-online-ui-refresh-v2"
+    "style.css?v=20261225-online-card-inspector-v1"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
 
+assert.ok(css.includes("/* Online 1vs1 card inspector — larger, centered contents inside the description panel. */"),
+    "Online card descriptions must use the dedicated centered layout.");
 assert.ok(css.includes("/* Online visual refresh v2 — aged gold and forest glass */"),
     "The refreshed online button and lobby theme must be present in style.css.");
 assert.ok(css.includes("#online-screen[data-mode=\"draft\"] #online-panel"),
