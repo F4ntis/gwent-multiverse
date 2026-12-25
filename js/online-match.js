@@ -909,7 +909,7 @@
     // Flight stand-ins use an 18% scale to match board cards, centered on their original anchor.
     // the scaled bounds keeps the original hand/slot anchor unchanged.
     function getMoveFlightBounds(rect) {
-        const scale = 1.18;
+        const scale = 1.25;
         const width = Math.round(rect.width * scale * 100) / 100;
         const height = Math.round(rect.height * scale * 100) / 100;
         return {
