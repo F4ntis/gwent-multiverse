@@ -226,7 +226,7 @@ assert.match(boot, /function onlineGuestHasPendingRowFlight\(row\)/);
 assert.match(online, /hasPendingMoveFlightForRow\(row\)/);
 assert.match(boardSource, /clearOnlineRowFlightPreview\(this, false\)/);
 assert.match(online, /rowDest: dest instanceof Row \? dest : null/);
-assert.match(online, /removeMoveFlight\(entry, true, !entry\.temporary\)/,
+assert.match(online, /removeMoveFlight\(entry, true, true\)/,
   "A completed real guest flight must remain at its destination until snapshot capture.");
 assert.match(css, /\.field-row\s*>\s*\.row-cards\s*>\s*\.online-row-flight-slot\s*\{/);
 
