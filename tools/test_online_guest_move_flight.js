@@ -511,7 +511,7 @@ assert.doesNotMatch(titleRule[1] + descriptionRule[1] + onlineTitleRule[1] + onl
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
     "js/online-match.js?v=20261225-online-v6-authoritative-v18-card-scale-300",
-    "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
+    "js/gwent-board.js?v=20261225-online-v6-authoritative-v3-click-surface-only",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
     "style.css?v=20261225-online-card-inspector-v6-static-hover-full-size-entry"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
