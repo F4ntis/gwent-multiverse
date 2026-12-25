@@ -129,8 +129,8 @@ assert.equal(rectReadCount, 1, "The snapshot must read the card's position while
 // exactly as it commits the same card into the authoritative destination.
 const resetBody = extractBody(boot, "function onlineRestoreResetRowCardLayout(card)");
 const resetCardLayout = new Function(
-    "card", "restoreOnlineRowFlightStyles",
-    resetBody
+    "restoreOnlineRowFlightStyles",
+    "return function onlineRestoreResetRowCardLayout(card) {\n" + resetBody + "\n};"
 )(() => {});
 const addBody = extractBody(boot, "function onlineRestoreAddCard(container, card, index)");
 function CardContainer() {}
