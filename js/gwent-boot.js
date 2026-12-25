@@ -134,15 +134,20 @@ function onlineRestoreSeatPrivate(privateState, userId, localUserId) {
 // Reuses the cached Card for the host's uid when possible so its DOM element
 // survives between snapshots and can be animated via FLIP.
 function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, playersByUserId) {
-	// 1) Reuse cached card when host uid matches
+	// 1) Reuse cached card when the authoritative UID matches.
 	if (serialized && serialized.uid !== undefined) {
 		const cached = ONLINE_CARD_CACHE.get(serialized.uid);
 		if (cached) {
 			const faction = serialized.faction || fallbackFaction;
 			let poolIndex = pool.findIndex(card =>
-				card.name === serialized.name && (!faction || card.faction === faction)
+				card.name === serialized.name &&
+				(!serialized.filename || card.filename === serialized.filename) &&
+				(!faction || card.faction === faction)
 			);
-			if (poolIndex < 0) poolIndex = pool.findIndex(card => card.name === serialized.name);
+			if (poolIndex < 0) poolIndex = pool.findIndex(card =>
+				card.name === serialized.name &&
+				(!serialized.filename || card.filename === serialized.filename)
+			);
 			if (poolIndex >= 0) pool.splice(poolIndex, 1);
 			if (typeof Card !== "undefined" && Number.isSafeInteger(serialized.uid))
 				Card._uidCounter = Math.max(Number(Card._uidCounter) || 0, serialized.uid);
@@ -154,20 +159,28 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 			return cached;
 		}
 	}
-	// 2) Pool lookup / token fallback (original behaviour)
+
+	// 2) Resolve a new local object by exact artwork first, then faction/owner.
 	const preferredFaction = serialized.faction || fallbackFaction;
-	let index = pool.findIndex(card => card.name === serialized.name &&
-		(!preferredFaction || card.faction === preferredFaction));
-	if (index < 0 && preferredFaction && serialized.faction) {
-		index = pool.findIndex(card => card.name === serialized.name && card.faction === fallbackFaction);
+	const matches = pool.filter(card => card.name === serialized.name);
+	let candidates = serialized.filename
+		? matches.filter(card => card.filename === serialized.filename)
+		: matches;
+	let index = candidates.findIndex(card => !preferredFaction || card.faction === preferredFaction);
+	if (index < 0 && candidates.length === 0) {
+		candidates = matches;
+		index = candidates.findIndex(card => !preferredFaction || card.faction === preferredFaction);
 	}
-	if (index < 0) {
-		index = pool.findIndex(card => card.name === serialized.name);
+	if (index < 0 && candidates.length === 1) index = 0;
+	if (index < 0 && candidates.length > 1) {
+		index = candidates.findIndex(card => card.owner === ownerPlayer || card.holder === ownerPlayer);
 	}
 	let card;
 	if (index < 0) {
-		// Fallback for summoned tokens (e.g. Take Control Token, Bovine Defense Force, Transformed Bear)
-		const dictCard = card_dict.find(c => c.name === serialized.name && c.row !== "leader" &&
+		// Fallback for summoned tokens (e.g. Take Control Token, Bovine Defense Force, Transformed Bear).
+		const dictCard = (serialized.filename && card_dict.find(c =>
+			c.name === serialized.name && c.row !== "leader" && c.filename === serialized.filename
+		)) || card_dict.find(c => c.name === serialized.name && c.row !== "leader" &&
 			(!preferredFaction || c.deck === preferredFaction)) ||
 			card_dict.find(c => c.name === serialized.name && c.row !== "leader");
 		if (!dictCard || !ownerPlayer) {
@@ -175,7 +188,9 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 		}
 		card = new Card(dictCard, ownerPlayer);
 	} else {
-		card = pool.splice(index, 1)[0];
+		const chosen = candidates[index];
+		const poolIndex = pool.indexOf(chosen);
+		card = pool.splice(poolIndex, 1)[0];
 	}
 	// 3) Adopt host uid + register in cache
 	if (serialized && serialized.uid !== undefined) {
@@ -189,6 +204,14 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 
 function onlineRestoreCardState(card, serialized, playersByUserId) {
 	if (!card) return;
+	// These fields are part of the authoritative card identity. Keeping the
+	// same UID while restoring old artwork/row metadata can make the guest
+	// display a different card than the host after control/swap effects.
+	if (typeof serialized.filename === "string" && serialized.filename) card.filename = serialized.filename;
+	if (typeof serialized.faction === "string" && serialized.faction) card.faction = serialized.faction;
+	if (typeof serialized.row === "string" && serialized.row) card.row = serialized.row;
+	if (typeof serialized.collection === "string") card.collection = serialized.collection;
+	if (typeof serialized.artwork === "string") card.artwork = serialized.artwork;
 	if (Number.isFinite(serialized.basePower)) card.basePower = serialized.basePower;
 	if (Number.isFinite(serialized.damage)) card.damage = serialized.damage;
 	if (Number.isFinite(serialized.dynamicBonus)) card.dynamicBonus = serialized.dynamicBonus;
@@ -232,6 +255,7 @@ function onlineRestoreResetRowCardLayout(card) {
 	style.flex = "";
 	style.minWidth = "";
 	style.visibility = "";
+	delete card._onlineMoveFlight;
 }
 
 function onlineQueueRestoredCardAnimation(card, oldRect) {
@@ -281,7 +305,8 @@ function onlineRestoreAddCard(container, card, index) {
 	if (!card) return;
 	if (card.uid !== undefined) _restoreUsedUids.add(card.uid);
 	const oldRect = _oldRects.get(card.uid) || null;
-	if (container instanceof Row) onlineRestoreResetRowCardLayout(card);
+	if (container instanceof Row || card._onlineMoveFlight || card._onlineRowFlightStyles)
+		onlineRestoreResetRowCardLayout(card);
 	CardContainer.prototype.addCard.call(container, card, index);
 	if (typeof container.resize === "function") container.resize();
 	onlineGuestSetInspectableCard(container, card);
@@ -342,19 +367,28 @@ function onlineGuestResolveCard(serialized, fallbackFaction, ownerPlayer, availa
 	if (!serialized || !serialized.name) return null;
 	let card = serialized.uid !== undefined ? ONLINE_CARD_CACHE.get(serialized.uid) : null;
 	if (!card || !available.has(card) || used.has(card)) {
-		const candidates = Array.from(available).filter(candidate =>
+		const matches = Array.from(available).filter(candidate =>
 			!used.has(candidate) && candidate.name === serialized.name
 		);
+		const filenameMatches = serialized.filename
+			? matches.filter(candidate => candidate.filename === serialized.filename)
+			: matches;
+		const candidates = filenameMatches.length ? filenameMatches : matches;
+		const faction = serialized.faction || fallbackFaction;
 		card = candidates.find(candidate =>
-			serialized.faction && candidate.faction === serialized.faction
+			faction && candidate.faction === faction &&
+			(candidate.owner === ownerPlayer || candidate.holder === ownerPlayer)
 		) || candidates.find(candidate =>
-			candidate.owner === ownerPlayer || candidate.holder === ownerPlayer
-		) || candidates.find(candidate => candidate.faction === fallbackFaction) ||
-			candidates[0] || null;
+			ownerPlayer && (candidate.owner === ownerPlayer || candidate.holder === ownerPlayer)
+		) || candidates.find(candidate => faction && candidate.faction === faction) ||
+			(candidates.length === 1 ? candidates[0] : null);
 	}
 	if (!card) {
 		const faction = serialized.faction || fallbackFaction;
-		const data = card_dict.find(candidate =>
+		const data = (serialized.filename && card_dict.find(candidate =>
+			candidate.name === serialized.name && candidate.row !== "leader" &&
+			candidate.filename === serialized.filename
+		)) || card_dict.find(candidate =>
 			candidate.name === serialized.name && candidate.row !== "leader" &&
 			(!faction || candidate.deck === faction || ["neutral", "special", "weather"].includes(candidate.deck))
 		) || card_dict.find(candidate => candidate.name === serialized.name && candidate.row !== "leader");
@@ -668,8 +702,11 @@ function onlineGuestReconcileSnapshot(options, context) {
 	const available = new Set(allCards);
 	const used = new Set();
 
-	const desiredRows = state.rows.map((rowState, index) => {
-		const row = board.row[index];
+	const desiredRows = board.row.map((row, index) => {
+		const sideUserId = index < 3 ? opponentUserId : localUserId;
+		const rowState = (state.rows || []).find(candidate =>
+			candidate && candidate.sideUserId === sideUserId && candidate.rowType === row.type
+		) || (state.rows && state.rows[index]) || null;
 		const cards = (rowState && Array.isArray(rowState.cards) ? rowState.cards : []).map(serialized => {
 			const ownerId = serialized.ownerUserId || rowState.sideUserId || localUserId;
 			const owner = playersByUserId[ownerId] || player_me;
@@ -931,8 +968,11 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	// snapshot can be rebuilt without double counting.
 	player_me.total = 0;
 	player_op.total = 0;
-	(state.rows || []).forEach((rowState, index) => {
-		const row = board.row[index];
+	board.row.forEach((row, index) => {
+		const sideUserId = index < 3 ? guestUserId : hostUserId;
+		const rowState = (state.rows || []).find(candidate =>
+			candidate && candidate.sideUserId === sideUserId && candidate.rowType === row.type
+		) || (state.rows && state.rows[index]) || null;
 		if (!row || !rowState) return;
 		row.total = 0;
 		row.effects = {

@@ -58,7 +58,7 @@ assert.match(match, /function handleCardPreview\(message\)/);
 assert.match(match, /function sendCardPreview\(card, close = false\)/);
 assert.match(match, /sendCardPreview: sendCardPreview/);
 assert.match(match, /guestPreviewForIntent\(outgoing\);/);
-assert.match(online, /const PROTOCOL_VERSION = 5;/);
+assert.match(online, /const PROTOCOL_VERSION = 6;/);
 assert.match(online, /message\.t === "card_preview"/);
 assert.match(ui, /sendCardPreview\(card, false\)/);
 assert.match(ui, /sendCardPreview\(this\.previewCard, true\)/);

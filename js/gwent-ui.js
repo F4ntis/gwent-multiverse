@@ -398,9 +398,13 @@ class UI {
 		if (holder === player_me && window.GwentOnline && typeof window.GwentOnline.isGuestInput === "function" &&
 			window.GwentOnline.isGuestInput()) {
 			const rowName = row === weather ? "weather" : (row?.type || row?.elem?.dataset?.row);
+			const rowSideUserId = row !== weather && window.GwentOnlineMatch &&
+				typeof window.GwentOnlineMatch.getRowSideUserId === "function"
+				? window.GwentOnlineMatch.getRowSideUserId(row) : null;
 			window.GwentOnline.sendIntent(Object.assign(
 				{ kind: "play", cardName: card.name, cardUid: card.uid },
-				rowName ? { row: rowName } : {}
+				rowName ? { row: rowName } : {},
+				rowSideUserId ? { rowSideUserId: rowSideUserId } : {}
 			));
 			return;
 		}

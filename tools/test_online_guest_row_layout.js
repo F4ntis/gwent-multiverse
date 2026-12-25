@@ -226,7 +226,8 @@ assert.match(boot, /function onlineGuestHasPendingRowFlight\(row\)/);
 assert.match(online, /hasPendingMoveFlightForRow\(row\)/);
 assert.match(boardSource, /clearOnlineRowFlightPreview\(this, false\)/);
 assert.match(online, /rowDest: dest instanceof Row \? dest : null/);
-assert.match(online, /removeMoveFlight\(entry, true\)/);
+assert.match(online, /removeMoveFlight\(entry, true, !entry\.temporary\)/,
+  "A completed real guest flight must remain at its destination until snapshot capture.");
 assert.match(css, /\.field-row\s*>\s*\.row-cards\s*>\s*\.online-row-flight-slot\s*\{/);
 
 assert.match(boardSource, /board\.getRow\(card, rowName, this\)/,
@@ -408,7 +409,9 @@ assert.match(fullRestoreSpecial[1], /row\.elem_special\.appendChild\(card\.elem\
 
 const addCardMatch = boot.match(/function onlineRestoreAddCard\(container, card, index\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(addCardMatch, "Both snapshot restore paths must use the shared card insertion helper.");
-assert.match(addCardMatch[1], /container instanceof Row\) onlineRestoreResetRowCardLayout\(card\)/);
+assert.match(addCardMatch[1], /container instanceof Row \|\| card\._onlineMoveFlight \|\| card\._onlineRowFlightStyles/);
+assert.match(addCardMatch[1], /onlineRestoreResetRowCardLayout\(card\)/,
+  "Held flight styles must be reset when the snapshot commits the card into any destination container.");
 assert.match(addCardMatch[1], /onlineQueueRestoredCardAnimation\(card, oldRect\)/);
 assert.doesNotMatch(addCardMatch[1], /onlineAnimateMove\(/);
 

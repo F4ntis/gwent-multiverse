@@ -169,7 +169,7 @@ const ownHandler = (message) => handleHint(
 );
 
 ownHandler(Object.assign({}, emitted.payload, {
-    moverUserId: guestId, uid: 77, name: "Twin Unit", filename: "guest-copy.png"
+    moverUserId: guestId, uid: 77, name: "Twin Unit", filename: "guest-copy.png", eventSeq: 44
 }));
 assert.equal(flights.length, 1);
 assert.equal(flights[0][1], guestTargetCard,
@@ -177,6 +177,8 @@ assert.equal(flights[0][1], guestTargetCard,
 assert.equal(flights[0][2], guestLocalPlayer.hand);
 assert.equal(flights[0][3], guestRows[2]);
 assert.equal(flights[0][4], false);
+assert.equal(flights[0][0].eventSeq, 44,
+    "The active flight must retain its authoritative visual-event sequence.");
 
 flights.length = 0;
 ownHandler(Object.assign({}, emitted.payload, {
@@ -243,14 +245,40 @@ assert.equal(announceArgs[3], guestHand,
 // is still in that user's hand. It must not infer the source from card.holder.
 const rejectSource = extractBody(match, "function snapshotRejectsMove(mirrored, entry)");
 const rejects = new Function("mirrored", "entry", rejectSource);
-const rejectEntry = { uid: 77, moverUserId: guestId, baseSnapshotSeq: 20 };
+const rejectEntry = { uid: 77, moverUserId: guestId, baseSnapshotSeq: 20, eventSeq: 34 };
 const rejectSnapshot = {
     seq: 21,
+    eventSeq: 33,
     state: { seatUsers: { me: guestId, op: hostId } },
     privateState: { seats: { [guestId]: { handCards: [{ uid: 77 }] }, [hostId]: { handCards: [] } } }
 };
-assert.equal(rejects(rejectSnapshot, rejectEntry), true);
+assert.equal(rejects(rejectSnapshot, rejectEntry), false,
+    "A newer snapshot generated before this move_hint must not reject the active flight.");
+rejectSnapshot.eventSeq = 34;
+assert.equal(rejects(rejectSnapshot, rejectEntry), true,
+    "A snapshot whose visual watermark includes the move may reject it if the UID is still in hand.");
 assert.equal(rejects(rejectSnapshot, Object.assign({}, rejectEntry, { moverUserId: "unknown-seat" })), false);
+
+const dispatchBody = extractBody(match, "function dispatchGuestVisualEvent(event)");
+let dispatchedMessage = null;
+let trackedSeq = null;
+const dispatchGuestVisualEvent = new Function(
+    "event", "role", "handleCardEffect", "handleMoveHint", "trackGuestVisualTask",
+    "handleCardPreview", "ui", dispatchBody
+);
+dispatchGuestVisualEvent(
+    { seq: 44, kind: "move_hint", payload: { uid: 77, mover: "guest" } },
+    () => "guest",
+    () => {},
+    message => { dispatchedMessage = message; return Promise.resolve(); },
+    (seq, task) => { trackedSeq = seq; },
+    () => {},
+    {}
+);
+assert.equal(dispatchedMessage.eventSeq, 44,
+    "The ordered visual event sequence must reach the move-flight registry.");
+assert.equal(trackedSeq, 44,
+    "The flight must remain tracked behind the same visual-event barrier.");
 
 // Exercise the production translateTo fallback with a row destination and
 // an online stand-in. It must not receive the extra offset used by hidden piles.
@@ -312,8 +340,8 @@ assert.match(descriptionRule[1], /position\s*:\s*static\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-flight-identity-v2",
-    "js/gwent-board.js?v=20261225-flight-identity-v2",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v2",
+    "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-flight-identity-v2",
     "style.css?v=20261225-flight-identity-v2"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);

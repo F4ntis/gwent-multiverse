@@ -158,10 +158,16 @@ class Player {
 			? (row === "weather" ? weather : board.getRow(card, rowName, this))
 			: row;
 		if (!targetRow) throw new Error("The selected destination row is not available.");
+		const rowSideUserId = targetRow !== weather && window.GwentOnlineMatch &&
+			typeof window.GwentOnlineMatch.getRowSideUserId === "function"
+			? window.GwentOnlineMatch.getRowSideUserId(targetRow) : null;
 		await this.playCardAction(
 			card,
 			async () => await board.moveTo(card, targetRow, this.hand),
-			rowName ? { row: rowName } : {}
+			rowName ? Object.assign(
+				{ row: rowName },
+				rowSideUserId ? { rowSideUserId: rowSideUserId } : {}
+			) : {}
 		);
 	}
 	
@@ -1283,19 +1289,27 @@ class Board {
 		if (isString(dest))
 			dest = this.getRow(card, dest);
 		const hintSource = this.announceMove(card, dest, source);
-		await translateTo(card, source ? source : null, dest);
 		const playedFromHand = (card.collection === "cyberpunk" || card.collection === "starwars") &&
-			dest instanceof Row && source === card.holder.hand;
+			dest instanceof Row && (source === player_me.hand || source === player_op.hand);
 		const preserveBoardState = source instanceof Row && dest instanceof Row;
 		if (playedFromHand) card.playedFromHand = true;
 		if (preserveBoardState) card.preserveBoardState = true;
 		try {
+			await translateTo(card, source ? source : null, dest);
 			const movedCard = source ? source.removeCard(card) : card;
 			if (movedCard)
 				await dest.addCard(movedCard);
-			if (hintSource && window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
-				window.GwentOnlineMatch.pushSnapshot();
 		} finally {
+			// A move_hint is only snapshot-visible after the authoritative model
+			// has completed (or rejected) the corresponding engine movement.
+			// Commit before the coalesced snapshot flushes so its event watermark
+			// cannot include an in-flight move from a later card in the same effect.
+			if (hintSource && window.GwentOnlineMatch) {
+				if (typeof window.GwentOnlineMatch.commitMoveHint === "function")
+					window.GwentOnlineMatch.commitMoveHint(card);
+				if (typeof window.GwentOnlineMatch.pushSnapshot === "function")
+					window.GwentOnlineMatch.pushSnapshot();
+			}
 			if (playedFromHand) delete card.playedFromHand;
 			if (preserveBoardState) delete card.preserveBoardState;
 		}
@@ -1305,11 +1319,18 @@ class Board {
 	async addCardToRow(card, row_name, player, source, options = {}) {
 		let row = this.getRow(card, row_name, player);
 		const hinted = this.announceMove(card, row, source, options);
-		await translateTo(card, source, row);
-		await row.addCard(card);
-		if (hinted && !options.deferSnapshot &&
-			window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
-			window.GwentOnlineMatch.pushSnapshot();
+		try {
+			await translateTo(card, source, row);
+			await row.addCard(card);
+		} finally {
+			if (hinted && window.GwentOnlineMatch) {
+				if (typeof window.GwentOnlineMatch.commitMoveHint === "function")
+					window.GwentOnlineMatch.commitMoveHint(card);
+				if (!options.deferSnapshot &&
+					typeof window.GwentOnlineMatch.pushSnapshot === "function")
+					window.GwentOnlineMatch.pushSnapshot();
+			}
+		}
 	}
 	
 	// Returns the CardCard associated with the row name that the card would be sent to

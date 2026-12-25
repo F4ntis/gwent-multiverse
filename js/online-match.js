@@ -9,7 +9,6 @@
 (function () {
     "use strict";
 
-    const PROTOCOL_VERSION = 1;
     let localCounter = 0;
     let guestInputReady = false;
 
@@ -25,6 +24,15 @@
         if (player === player_me) return seats.me;
         if (player === player_op) return seats.op;
         return null;
+    }
+
+    // Row indices are local-view indices. Resolving the side through seat IDs
+    // keeps the same target meaningful after the guest mirrors the board.
+    function getRowSideUserId(row) {
+        const index = board.row.indexOf(row);
+        const seats = game && game.onlineMatchContext && game.onlineMatchContext.seatUsers;
+        if (index < 0 || !seats) return null;
+        return index < 3 ? seats.op : seats.me;
     }
 
     // Returns the three rows that belong to `player` on the host's board.
@@ -50,6 +58,10 @@
             uid: card.uid,
             name: card.name,
             faction: card.faction,
+            filename: card.filename,
+            artwork: card.artwork || "",
+            row: card.row,
+            collection: card.collection,
             basePower: card.basePower,
             damage: card.damage,
             dynamicBonus: card.dynamicBonus,
@@ -70,6 +82,7 @@
 
         const rows = board.row.map((row, index) => ({
             sideUserId: index < 3 ? guestId : hostId,
+            rowType: rowTypeOf(row),
             effects: {
                 weather: Boolean(row.effects && row.effects.weather),
                 halfWeather: Boolean(row.effects && row.effects.halfWeather),
@@ -239,22 +252,88 @@
         };
     }
 
-    let hostVisualEventSeq = 0;
+    // Sent events and committed events are different watermarks. A move_hint
+    // is sent before the host's card animation/model insertion starts, so a
+    // snapshot must not claim to include that event until the engine finishes
+    // moving the same UID into its destination container.
+    function createHostVisualEventLedger() {
+        let sentSequence = 0;
+        let committedSequence = 0;
+        const statusBySequence = new Map();
+        const pendingMovesByUid = new Map();
+
+        function advanceCommittedSequence() {
+            while (statusBySequence.get(committedSequence + 1) === true) {
+                statusBySequence.delete(committedSequence + 1);
+                committedSequence += 1;
+            }
+        }
+
+        return {
+            nextSequence() { return sentSequence + 1; },
+            record(sequence, kind, payload) {
+                if (!Number.isSafeInteger(sequence) || sequence !== sentSequence + 1)
+                    return false;
+                sentSequence = sequence;
+                const isMove = kind === "move_hint";
+                statusBySequence.set(sequence, !isMove);
+                if (isMove) {
+                    const uid = payload && payload.uid;
+                    if (!Number.isSafeInteger(uid)) {
+                        // A hand move without a stable UID cannot be animated
+                        // safely by the guest. Do not block later snapshots.
+                        statusBySequence.set(sequence, true);
+                    } else {
+                        const queue = pendingMovesByUid.get(uid) || [];
+                        queue.push(sequence);
+                        pendingMovesByUid.set(uid, queue);
+                    }
+                }
+                advanceCommittedSequence();
+                return true;
+            },
+            commitCard(card) {
+                if (!card || !Number.isSafeInteger(card.uid)) return false;
+                const queue = pendingMovesByUid.get(card.uid);
+                if (!queue || !queue.length) return false;
+                const sequence = queue.shift();
+                if (!queue.length) pendingMovesByUid.delete(card.uid);
+                statusBySequence.set(sequence, true);
+                advanceCommittedSequence();
+                return true;
+            },
+            reset() {
+                sentSequence = 0;
+                committedSequence = 0;
+                statusBySequence.clear();
+                pendingMovesByUid.clear();
+            },
+            get sent() { return sentSequence; },
+            get committed() { return committedSequence; }
+        };
+    }
+
+    const hostVisualEventLedger = createHostVisualEventLedger();
     const guestVisualTasks = new Map();
     const guestVisualWaiters = new Set();
 
     function sendVisualEvent(kind, payload) {
         if (role() !== "host" || !game || !game.onlineMatchContext ||
             typeof kind !== "string" || !kind) return false;
-        const seq = hostVisualEventSeq + 1;
+        const safePayload = payload && typeof payload === "object" ? payload : {};
+        const seq = hostVisualEventLedger.nextSequence();
         const sent = sendRaw({
             t: "visual_event",
             seq: seq,
             kind: kind,
-            payload: payload && typeof payload === "object" ? payload : {}
+            payload: safePayload
         });
-        if (sent) hostVisualEventSeq = seq;
+        if (sent) hostVisualEventLedger.record(seq, kind, safePayload);
         return sent;
+    }
+
+    function commitMoveHint(card) {
+        return hostVisualEventLedger.commitCard(card);
     }
 
     function notifyGuestVisualProgress() {
@@ -321,7 +400,7 @@
     }
 
     function resetGuestVisualStream() {
-        hostVisualEventSeq = 0;
+        hostVisualEventLedger.reset();
         guestVisualTasks.clear();
         guestVisualEventQueue.reset();
         Array.from(guestVisualWaiters).forEach(check => check(true));
@@ -414,7 +493,7 @@
         const sent = sendRaw({
             t: "snapshot",
             seq: nextSequence,
-            eventSeq: hostVisualEventSeq,
+            eventSeq: hostVisualEventLedger.committed,
             state: snapshot.state,
             privateState: snapshot.privateState
         });
@@ -826,7 +905,7 @@
         return moveFlights.find(entry => entry.uid === uid) || null;
     }
 
-    function removeMoveFlight(entry, preserveRowLayout = false) {
+    function removeMoveFlight(entry, preserveRowLayout = false, preserveFlightVisual = false) {
         if (!entry) return;
         if (entry.timer) clearTimeout(entry.timer);
         moveFlights = moveFlights.filter(item => item !== entry);
@@ -834,7 +913,7 @@
         if (elem) {
             if (entry.temporary) {
                 elem.remove();
-            } else {
+            } else if (!preserveFlightVisual) {
                 if (typeof restoreOnlineRowFlightStyles === "function")
                     restoreOnlineRowFlightStyles(entry.card);
                 const style = elem.style;
@@ -844,6 +923,7 @@
                 style.transition = "";
                 style.marginLeft = entry.saved ? entry.saved.ml : "";
                 style.marginRight = entry.saved ? entry.saved.mr : "";
+                delete entry.card._onlineMoveFlight;
             }
         }
         if (!preserveRowLayout && entry.rowDest &&
@@ -858,12 +938,16 @@
         const uid = Number.isSafeInteger(message.uid) ? message.uid : null;
         if (uid !== null && findMoveFlight(uid)) return null;
         if (temporary) styleStandIn(card);
+        else card._onlineMoveFlight = true;
         const entry = {
             uid: uid,
             mover: message.mover,
             moverUserId: message.moverUserId || null,
             source: message.src,
             dest: message.dest,
+            destSideUserId: message.destSideUserId || null,
+            destRowType: message.destRowType || null,
+            eventSeq: Number.isSafeInteger(message.eventSeq) ? message.eventSeq : null,
             rowDest: dest instanceof Row ? dest : null,
             card: card,
             temporary: Boolean(temporary),
@@ -1005,6 +1089,12 @@
             !Number.isSafeInteger(mirrored.seq) ||
             !Number.isSafeInteger(entry.baseSnapshotSeq) ||
             mirrored.seq <= entry.baseSnapshotSeq) return false;
+        // A later snapshot can still describe a state that predates this card's
+        // move_hint. Only a snapshot whose visual-event watermark includes the
+        // flight may reject it while the UID remains in the source hand.
+        if (Number.isSafeInteger(entry.eventSeq) &&
+            (!Number.isSafeInteger(mirrored.eventSeq) || mirrored.eventSeq < entry.eventSeq))
+            return false;
 
         const seats = mirrored.state.seatUsers || {};
         const sourceUserId = entry.moverUserId ||
@@ -1029,8 +1119,18 @@
             const hand = seat && seat.handCards;
             return Array.isArray(hand) && hand.some(card => card && card.uid === entry.uid);
         }
-        const index = Number(entry.dest);
-        const row = Number.isInteger(index) && mirrored.state.rows && mirrored.state.rows[index];
+
+        let row = null;
+        if (entry.destSideUserId && entry.destRowType) {
+            row = (mirrored.state.rows || []).find(candidate =>
+                candidate && candidate.sideUserId === entry.destSideUserId &&
+                candidate.rowType === entry.destRowType
+            ) || null;
+        } else {
+            // Compatibility fallback for snapshots from older payload versions.
+            const index = Number(entry.dest);
+            row = Number.isInteger(index) && mirrored.state.rows && mirrored.state.rows[index];
+        }
         return Boolean(row && (
             (row.cards || []).some(card => card && card.uid === entry.uid) ||
             (row.special && row.special.uid === entry.uid)
@@ -1050,7 +1150,7 @@
         }
         return Promise.all(matched.map(entry => Promise.resolve(entry.promise).catch(() => {}))).then(() => {
             const skip = new Set(matched.filter(entry => entry.uid !== null).map(entry => entry.uid));
-            matched.forEach(entry => removeMoveFlight(entry, true));
+            matched.forEach(entry => removeMoveFlight(entry, true, !entry.temporary));
             window.GwentSkipFlipUids = skip;
         });
     }
@@ -1107,7 +1207,10 @@
                 handleCardEffect(Object.assign({}, payload, { eventSeq: event.seq }));
                 break;
             case "move_hint": {
-                const flight = handleMoveHint(payload);
+                // Carry the visual-event watermark into the flight registry.
+                // A snapshot generated before this event must never roll this
+                // new flight back merely because its snapshot sequence is newer.
+                const flight = handleMoveHint(Object.assign({}, payload, { eventSeq: event.seq }));
                 if (flight) trackGuestVisualTask(event.seq, flight);
                 break;
             }
@@ -1279,26 +1382,46 @@
         startGuestRedraw(state.redraw.limit, key);
     }
 
-    function resolveRemotePlayRow(player, card, rowName) {
+    function resolveRemotePlayRow(player, card, rowName, requestedSideUserId) {
         if (rowName === "weather") return weather;
         if (!["close", "ranged", "siege"].includes(rowName))
             throw new Error("The selected row is invalid: " + rowName + ".");
-        // Board.getRow takes the acting player explicitly. This is important
-        // on the host: the remote guest is player_op, not player_me.
-        const target = board.getRow(card, rowName, player);
-        if (!target) throw new Error("The selected row is not available.");
-        return target;
-    }
 
-    // Reconcile against the exact row object resolved for the acting player.
-    // Spy placement is also covered: Board.getRow maps spies to the opposing side.
-    async function enforceIntentRow(player, card, intent) {
-        if (!card || !intent || !intent.row || intent.row === "weather") return;
-        if ((card.abilities || []).some(ability => /take_control|mind_trick/.test(ability))) return;
-        const expectedRow = resolveRemotePlayRow(player, card, intent.row);
-        const actualRow = board.row.find(row => row.cards.includes(card));
-        if (actualRow && actualRow !== expectedRow)
-            await board.moveTo(card, expectedRow, actualRow);
+        // Default rules remain player-relative (including Spy and Agile).
+        const expected = board.getRow(card, rowName, player);
+        if (!expected) throw new Error("The selected row is not available.");
+        if (!requestedSideUserId) return expected;
+
+        const seats = game && game.onlineMatchContext && game.onlineMatchContext.seatUsers;
+        if (!seats || ![seats.me, seats.op].includes(requestedSideUserId))
+            throw new Error("The selected row belongs to an unknown player.");
+
+        // Resolve the clicked row from stable seat identity + row type rather
+        // than assuming the host and guest share the same array index.
+        const selected = board.row.find(row =>
+            getRowSideUserId(row) === requestedSideUserId &&
+            rowTypeOf(row) === rowName
+        );
+        if (!selected) throw new Error("The selected row is not available.");
+
+        const playerUserId = userIdOf(player, seats);
+        const isGlobalSpecial = card.faction === "special" &&
+            ((typeof ncIsNC === "function" && ncIsNC(card)) ||
+             (typeof swIsSW === "function" && swIsSW(card))) &&
+            !(card.isDecoySwap && card.isDecoySwap());
+        const canChooseAnyOwnRow = Boolean(
+            game && game.pokerMode && card.isUnit && card.isUnit() &&
+            !(card.abilities || []).includes("spy")
+        );
+        const canChooseSpecialSlot = Boolean(card.isSpecial && card.isSpecial());
+
+        const isExpected = selected === expected;
+        const isAllowedOwnChoice = requestedSideUserId === playerUserId &&
+            (canChooseAnyOwnRow || canChooseSpecialSlot);
+        if (!isExpected && !isGlobalSpecial && !isAllowedOwnChoice)
+            throw new Error("The selected row is not a legal destination for this card.");
+
+        return selected;
     }
 
     class GwentRemoteController {
@@ -1529,9 +1652,10 @@
                             await board.toGrave(card, player.hand);
                         });
                     } else if (intent.row && typeof player.playCardToRow === "function") {
-                        const targetRow = resolveRemotePlayRow(player, card, intent.row);
+                        const targetRow = resolveRemotePlayRow(
+                            player, card, intent.row, intent.rowSideUserId
+                        );
                         await player.playCardToRow(card, targetRow);
-                        await enforceIntentRow(player, card, intent);
                     } else if (card.row === "agile" && typeof player.playCardToRow === "function") {
                         // An agile card must never silently default to Close
                         // when the guest's row selection was not included in
@@ -1543,16 +1667,13 @@
                         ];
                         const selected = await this.chooseRow(card, rows);
                         if (!selected) throw new Error("No valid row was selected for the agile card.");
-                        const selectedRow = rowTypeOf(selected);
                         await player.playCardToRow(card, selected);
-                        await enforceIntentRow(player, card, { row: selectedRow });
                     } else if (["close", "ranged", "siege"].includes(card.row) &&
                         typeof player.playCardToRow === "function") {
                         // Fixed-row cards also use an explicit player-relative
                         // destination instead of relying on card.holder defaults.
                         const targetRow = resolveRemotePlayRow(player, card, card.row);
                         await player.playCardToRow(card, targetRow);
-                        await enforceIntentRow(player, card, { row: card.row });
                     } else if (card.row === "weather" && typeof player.playCardToRow === "function") {
                         await player.playCardToRow(card, weather);
                     } else {
@@ -1731,12 +1852,18 @@
             // submits a fixed-row card without going through the row click.
             const outgoing = intent && typeof intent === "object"
                 ? Object.assign({}, intent) : intent;
-            if (role() === "guest" && outgoing && outgoing.kind === "play" && !outgoing.row) {
+            if (role() === "guest" && outgoing && outgoing.kind === "play") {
                 const card = player_me && player_me.hand && player_me.hand.cards.find(item =>
                     Number.isSafeInteger(outgoing.cardUid) ? item.uid === outgoing.cardUid : item.name === outgoing.cardName
                 );
-                if (card && ["close", "ranged", "siege", "weather"].includes(card.row))
-                    outgoing.row = card.row;
+                if (card) {
+                    if (!outgoing.row && ["close", "ranged", "siege", "weather"].includes(card.row))
+                        outgoing.row = card.row;
+                    if (outgoing.row && outgoing.row !== "weather" && !outgoing.rowSideUserId) {
+                        const selected = board.getRow(card, outgoing.row, player_me);
+                        outgoing.rowSideUserId = getRowSideUserId(selected);
+                    }
+                }
             }
             // In the guest's browser, the host-authoritative engine does not
             // execute UI preview code. Render the same card/leader preview here.
@@ -1783,7 +1910,7 @@
             pendingCardEffects.clear();
             cardEffectPlayback.clear();
             clearGuestActionPreviewTimer();
-            moveFlights.slice().forEach(removeMoveFlight);
+            moveFlights.slice().forEach(entry => removeMoveFlight(entry));
             window.GwentSkipFlipUids = null;
             if (typeof Carousel !== "undefined" && Carousel.curr) Carousel.curr.cancel();
         },
@@ -1794,10 +1921,13 @@
         hasPendingMoveFlightForRow(row) {
             return moveFlights.some(entry => entry.rowDest === row);
         },
+        getRowSideUserId: getRowSideUserId,
         sendMoveHint: sendMoveHint,
+        commitMoveHint: commitMoveHint,
         getVisualStreamState() {
             return {
-                sent: hostVisualEventSeq,
+                sent: hostVisualEventLedger.sent,
+                committed: hostVisualEventLedger.committed,
                 received: guestVisualEventQueue.sequence,
                 activeTasks: guestVisualTasks.size
             };
