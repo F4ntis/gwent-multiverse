@@ -63,6 +63,56 @@ const cardDict = [
     { name: "Twin Unit", filename: "guest-copy.png", deck: "guest-faction", faction: "guest-faction", row: "close" }
 ];
 
+const standInBody = extractBody(match, "function createGuestOwnMoveStandIn(sourceCard)");
+const removedChildIds = [];
+let cloneDeep = false;
+const clonedElem = {
+    style: {},
+    classList: { removed: [], remove(name) { this.removed.push(name); } },
+    removeAttribute(name) { if (name === "id") this.idRemoved = true; },
+    querySelectorAll(selector) {
+        assert.equal(selector, "[id]");
+        return [{ removeAttribute(name) { removedChildIds.push(name); } }];
+    },
+    setAttribute(name, value) { this.attributes = this.attributes || {}; this.attributes[name] = value; }
+};
+const overlayRoot = {
+    appended: null,
+    appendChild(elem) { this.appended = elem; elem.parentElement = this; }
+};
+const fakeDocument = {
+    body: overlayRoot,
+    querySelector(selector) { assert.equal(selector, "main"); return overlayRoot; }
+};
+const sourceElem = {
+    style: { visibility: "" },
+    getBoundingClientRect() { return { left: 123, top: 456, width: 92, height: 132 }; },
+    cloneNode(deep) { cloneDeep = deep; return clonedElem; }
+};
+const cardPrototype = { isSpecial() { return false; } };
+const sourceCard = Object.assign(Object.create(cardPrototype), { uid: 990, name: "Visual Copy", elem: sourceElem });
+const makeGuestStandIn = new Function("document", "return (" + standInBody + ");")(fakeDocument);
+const visualCopy = makeGuestStandIn(sourceCard);
+assert.equal(cloneDeep, true, "The visual stand-in must deep-clone the card artwork and text.");
+assert.equal(visualCopy.uid, sourceCard.uid);
+assert.equal(visualCopy.elem, clonedElem);
+assert.equal(Object.getPrototypeOf(visualCopy), cardPrototype,
+    "The visual copy must retain Card methods used by the shared movement/layout code.");
+assert.equal(visualCopy._onlineFlightSourceCard, sourceCard);
+assert.equal(visualCopy.onlineStandIn, false);
+assert.equal(overlayRoot.appended, clonedElem);
+assert.equal(clonedElem.style.position, "fixed");
+assert.equal(clonedElem.style.left, "123px");
+assert.equal(clonedElem.style.top, "456px");
+assert.equal(clonedElem.style.width, "92px");
+assert.equal(clonedElem.style.height, "132px");
+assert.equal(clonedElem.style.pointerEvents, "none");
+assert.equal(clonedElem.idRemoved, true);
+assert.deepEqual(removedChildIds, ["id"]);
+assert.equal(clonedElem.attributes["aria-hidden"], "true");
+assert.equal(sourceElem.style.visibility, "hidden");
+assert.equal(sourceCard._onlineMoveFlight, true);
+
 const sendHintSource = extractBody(match, "function sendMoveHint(card, dest, srcKind, source)");
 const sendHint = new Function(
     "role", "card", "dest", "srcKind", "source", "game",
@@ -146,13 +196,23 @@ Card._uidCounter = 1;
 
 const handleHint = new Function(
     "message", "role", "game", "board", "weather", "player_me", "player_op", "Card",
-    "resolveMoveHintMover", "resolveMoveHintDestination", "findHintCardData", "startMoveFlight",
+    "resolveMoveHintMover", "resolveMoveHintDestination", "findHintCardData",
+    "findMoveFlight", "createGuestOwnMoveStandIn", "startMoveFlight",
     handlerSource
 );
 const findData = new Function("message", "sourceCard", "card_dict",
     extractBody(match, "function findHintCardData(message, sourceCard)"));
 const startFlight = (...args) => { flights.push(args); return Promise.resolve(); };
 const findGuestData = message => findData(message, null, cardDict);
+const guestMoveStandIn = {
+    uid: 77, name: "Twin Unit", elem: {}, onlineStandIn: false,
+    _onlineFlightSourceCard: guestTargetCard
+};
+let standInSourceCard = null;
+const makeOwnStandIn = sourceCard => {
+    standInSourceCard = sourceCard;
+    return guestMoveStandIn;
+};
 const ownHandler = (message) => handleHint(
     message,
     () => "guest",
@@ -165,6 +225,8 @@ const ownHandler = (message) => handleHint(
     m => resolveMover(m, guestGame),
     m => resolveDestination(m, guestGame, {}, { row: guestRows }, rowTypeOf),
     findGuestData,
+    () => null,
+    makeOwnStandIn,
     startFlight
 );
 
@@ -172,11 +234,14 @@ ownHandler(Object.assign({}, emitted.payload, {
     moverUserId: guestId, uid: 77, name: "Twin Unit", filename: "guest-copy.png", eventSeq: 44
 }));
 assert.equal(flights.length, 1);
-assert.equal(flights[0][1], guestTargetCard,
-    "The guest must animate the exact UID even when another hand card has the same name.");
+assert.equal(flights[0][1], guestMoveStandIn,
+    "The guest must animate a visual-only copy of the exact UID, not reparent the live hand card.");
+assert.equal(standInSourceCard, guestTargetCard,
+    "The visual copy must be created from the exact UID even when another hand card has the same name.");
 assert.equal(flights[0][2], guestLocalPlayer.hand);
 assert.equal(flights[0][3], guestRows[2]);
-assert.equal(flights[0][4], false);
+assert.equal(flights[0][4], true,
+    "The guest's own visual copy must use the same temporary-flight lifecycle as an opponent card.");
 assert.equal(flights[0][0].eventSeq, 44,
     "The active flight must retain its authoritative visual-event sequence.");
 
@@ -338,19 +403,19 @@ const titleRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\
 const descriptionRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\s*>\s*p\s*\{([^}]+)\}/);
 assert.ok(titleRule && descriptionRule);
 assert.match(titleRule[1], /position\s*:\s*static\s*;/);
-assert.match(titleRule[1], /font-size\s*:\s*clamp\(12px,\s*1\.35cqw,\s*22px\)/);
-assert.match(titleRule[1], /text-align\s*:\s*left\s*;/);
+assert.match(titleRule[1], /font-size\s*:\s*clamp\(14px,\s*1\.55cqw,\s*26px\)/);
+assert.match(titleRule[1], /text-align\s*:\s*center\s*;/);
 assert.match(descriptionRule[1], /position\s*:\s*static\s*;/);
-assert.match(descriptionRule[1], /font-size\s*:\s*clamp\(10px,\s*1\.15cqw,\s*18px\)/);
+assert.match(descriptionRule[1], /font-size\s*:\s*clamp\(12px,\s*1\.35cqw,\s*21px\)/);
 assert.match(descriptionRule[1], /-webkit-line-clamp\s*:\s*4\s*;/);
-assert.match(descriptionRule[1], /text-align\s*:\s*left\s*;/);
+assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v2",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v3",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
-    "style.css?v=20261225-online-flight-landing-v3"
+    "style.css?v=20261225-online-flight-landing-v4"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
 
 console.log("Guest move identity, destination mapping, flight geometry and preview layout tests passed.");
