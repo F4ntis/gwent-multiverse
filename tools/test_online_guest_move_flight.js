@@ -272,21 +272,24 @@ const movingElement = {
 const sourceContainer = Object.assign(new FakeHand(), { elem: sourceElement });
 const destinationContainer = Object.assign(new FakeRow2(), { elem: destinationElement, cards: [] });
 const movingCard = { elem: movingElement, onlineStandIn: true, holder: { controller: {} }, isSpecial: () => false };
-const translateTo = new Function(
-    "card", "container_source", "container_dest", "hold",
+const translateToFactorySource =
+    "return async function translateTo(card, container_source, container_dest, hold) {\\n" +
+    translateBody + "\\n};";
+const buildTranslateTo = new Function(
     "player_op", "player_me", "HandAI", "Deck", "Grave", "Weather", "Row", "Hand",
     "ControllerAI", "prepareOnlineRowFlightLayout", "translate", "restoreOnlineRowFlightStyles",
-    translateBody
+    translateToFactorySource
 );
 const localPlayer = { hand: {} };
 const remotePlayer = { hand: {}, deck: {} };
-translateTo(
-    movingCard, sourceContainer, destinationContainer, true,
+const translateTo = buildTranslateTo(
     remotePlayer, localPlayer, FakeHandAI, FakeDeck, FakeGrave, FakeWeather, FakeRow2, FakeHand,
     function ControllerAI() {}, () => null,
     (elem, x, y) => { translated = { x, y }; return Promise.resolve(); },
     () => {}
 );
+const flightPromise = translateTo(movingCard, sourceContainer, destinationContainer, true);
+flightPromise.catch(error => { throw error; });
 assert.deepEqual(translated, { x: 80, y: 20 },
     "A battlefield row flight must not receive the extra hidden-pile stand-in offset.");
 
