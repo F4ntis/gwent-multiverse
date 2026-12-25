@@ -2434,6 +2434,12 @@ main.noclick #click-background:not(.noclick) {
 	outline-offset: .08vw;
 }
 
+/* Inspection is read-only: don't apply the selectable-card flex lift,
+   which changes row layout and makes adjacent opponent cards jump. */
+.card-selectable > .card.online-guest-inspectable:hover {
+	margin-bottom: 0 !important;
+}
+
 
 /* ----------- typography & alignment refinements ----------- */
 

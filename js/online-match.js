@@ -775,13 +775,52 @@
         return sendVisualEvent("move_hint", message);
     }
 
+    function getCardEffectLocation(card) {
+        if (!card || !game || !game.onlineMatchContext) return null;
+        const seats = game.onlineMatchContext.seatUsers;
+        if (!seats) return null;
+
+        if (typeof weather !== "undefined" && weather &&
+            Array.isArray(weather.cards) && weather.cards.includes(card))
+            return { kind: "weather" };
+
+        const players = [
+            { userId: seats.me, player: player_me },
+            { userId: seats.op, player: player_op }
+        ];
+        for (const entry of players) {
+            if (!entry.player) continue;
+            for (const kind of ["hand", "deck", "grave"]) {
+                const container = entry.player[kind];
+                if (container && Array.isArray(container.cards) && container.cards.includes(card))
+                    return { kind: kind, userId: entry.userId };
+            }
+        }
+
+        for (const row of board.row) {
+            if (row && ((Array.isArray(row.cards) && row.cards.includes(card)) || row.special === card)) {
+                const sideUserId = getRowSideUserId(row);
+                const rowType = rowTypeOf(row);
+                return sideUserId && rowType
+                    ? { kind: "row", rowType: rowType, sideUserId: sideUserId }
+                    : null;
+            }
+        }
+        return null;
+    }
+
     function sendCardEffect(card, name, bFade, bExpand) {
         if (role() !== "host" || !game || !game.onlineMatchContext ||
             !card || !Number.isSafeInteger(card.uid) || typeof name !== "string") return false;
-        return sendVisualEvent("card_effect", {
-            uid: card.uid, name: name,
-            bFade: bFade !== false, bExpand: bExpand !== false
-        });
+        const payload = {
+            uid: card.uid,
+            name: name,
+            bFade: bFade !== false,
+            bExpand: bExpand !== false
+        };
+        const location = getCardEffectLocation(card);
+        if (location) payload.location = location;
+        return sendVisualEvent("card_effect", payload);
     }
 
     let guestActionPreviewTimer = null;
@@ -802,6 +841,7 @@
             typeof ui.hidePreview === "function") {
             ui.hidePreview();
         }
+        ui.previewIsInspection = false;
         ui.showPreviewVisuals(card);
         // The host sends an explicit close event. This is only a safety net
         // for dropped messages or a peer disconnect during the preview.
@@ -906,9 +946,9 @@
         Array.from(card.elem.children).forEach(child => { child.style.position = "relative"; });
     }
 
-    // Flight stand-ins use 175% of their original size, centered on the original hand/slot anchor.
+    // Flight stand-ins use 200% of their original size, centered on the original hand/slot anchor.
     function getMoveFlightBounds(rect) {
-        const scale = 1.75;
+        const scale = 2;
         const width = Math.round(rect.width * scale * 100) / 100;
         const height = Math.round(rect.height * scale * 100) / 100;
         return {
@@ -1354,7 +1394,43 @@
     const pendingCardEffects = new Map();
     const cardEffectPlayback = new Map();
 
-    function findGuestCardForEffect(uid) {
+    function resolveGuestCardEffectContainer(location) {
+        if (!location || typeof location !== "object") return null;
+        if (location.kind === "weather")
+            return typeof weather !== "undefined" ? weather : null;
+
+        if (location.kind === "row") {
+            if (!Array.isArray(board && board.row)) return null;
+            return board.row.find(row =>
+                row && rowTypeOf(row) === location.rowType &&
+                getRowSideUserId(row) === location.sideUserId
+            ) || null;
+        }
+
+        if (!["hand", "deck", "grave"].includes(location.kind)) return null;
+        const seats = game && game.onlineMatchContext && game.onlineMatchContext.seatUsers;
+        if (!seats) return null;
+        const player = location.userId === seats.me ? player_me :
+            location.userId === seats.op ? player_op : null;
+        return player && player[location.kind] ? player[location.kind] : null;
+    }
+
+    function findGuestCardForEffect(uid, location) {
+        // New events carry the host-side container identity. Never fall back to
+        // a same-UID cache entry in another container: that can animate a stale
+        // visual copy while a Spy/Medic/row transition is being reconciled.
+        if (location && typeof location === "object") {
+            const container = resolveGuestCardEffectContainer(location);
+            if (!container) return null;
+            if (container.special && container.special.uid === uid &&
+                container.special.elem && container.special.elem.isConnected)
+                return container.special;
+            return (container.cards || []).find(item =>
+                item && item.uid === uid && item.elem && item.elem.isConnected
+            ) || null;
+        }
+
+        // Compatibility path for visual events sent by older clients.
         const containers = [];
         if (typeof player_me !== "undefined" && player_me)
             containers.push(player_me.hand, player_me.grave, player_me.deck);
@@ -1377,6 +1453,12 @@
         const cached = typeof ONLINE_CARD_CACHE !== "undefined"
             ? ONLINE_CARD_CACHE.get(uid) : null;
         return cached && cached.elem && cached.elem.isConnected ? cached : null;
+    }
+
+    function shouldDeferCardEffect(location) {
+        if (!location || location.kind !== "row") return false;
+        const row = resolveGuestCardEffectContainer(location);
+        return Boolean(row && moveFlights.some(entry => entry && entry.rowDest === row));
     }
 
     function playGuestCardEffect(card, effect) {
@@ -1423,20 +1505,24 @@
     function handleCardEffect(message) {
         if (role() !== "guest" || !message || !Number.isSafeInteger(message.uid) ||
             typeof message.name !== "string") return;
-        const card = findGuestCardForEffect(message.uid);
-        if (card && card.elem && card.elem.isConnected) {
-            playGuestCardEffect(card, message);
+        const location = message.location && typeof message.location === "object"
+            ? Object.assign({}, message.location) : null;
+        const card = findGuestCardForEffect(message.uid, location);
+        if (card && card.elem && card.elem.isConnected && !shouldDeferCardEffect(location)) {
+            playGuestCardEffect(card, Object.assign({}, message, { location: location }));
             return;
         }
 
         // Effects can arrive before the snapshot moves the real card between
-        // containers. Queue by host UID and resolve after reconciliation.
+        // containers, or while its placement flight is still rearranging a row.
+        // Queue by UID + exact location and resolve after reconciliation.
         const pending = pendingCardEffects.get(message.uid) || [];
         pending.push({
             uid: message.uid,
             name: message.name,
             bFade: message.bFade,
             bExpand: message.bExpand,
+            location: location,
             eventSeq: message.eventSeq,
             expiresAt: Date.now() + 10000
         });
@@ -1451,13 +1537,22 @@
                 pendingCardEffects.delete(uid);
                 continue;
             }
-            const card = findGuestCardForEffect(uid);
-            if (!card || !card.elem || !card.elem.isConnected) {
-                pendingCardEffects.set(uid, valid);
-                continue;
-            }
-            pendingCardEffects.delete(uid);
-            valid.forEach(effect => playGuestCardEffect(card, effect));
+
+            const ready = [];
+            const waiting = [];
+            valid.forEach(effect => {
+                const card = findGuestCardForEffect(uid, effect.location);
+                if (!card || !card.elem || !card.elem.isConnected ||
+                    shouldDeferCardEffect(effect.location)) {
+                    waiting.push(effect);
+                    return;
+                }
+                ready.push({ card: card, effect: effect });
+            });
+
+            if (waiting.length) pendingCardEffects.set(uid, waiting);
+            else pendingCardEffects.delete(uid);
+            ready.forEach(entry => playGuestCardEffect(entry.card, entry.effect));
         }
     }
 

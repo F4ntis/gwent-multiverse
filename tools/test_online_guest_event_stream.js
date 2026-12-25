@@ -7,6 +7,8 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const match = fs.readFileSync(path.join(root, "js", "online-match.js"), "utf8");
 const online = fs.readFileSync(path.join(root, "js", "online.js"), "utf8");
+const gameSource = fs.readFileSync(path.join(root, "js", "gwent-game.js"), "utf8");
+const abilities = fs.readFileSync(path.join(root, "js", "abilities.js"), "utf8");
 
 function extractFunction(source, marker) {
     const start = source.indexOf(marker);
@@ -96,6 +98,108 @@ async function run() {
     assert.ok(match.includes('sendVisualEvent("move_hint"'));
     assert.ok(match.includes('sendVisualEvent("card_preview"'));
     assert.ok(match.includes('sendVisualEvent("notification"'));
+
+    // Effects carry the exact container and seat identity from the host.
+    const hostRow = { type: "close", cards: [], special: null };
+    const hostCard = { uid: 9001 };
+    hostRow.cards.push(hostCard);
+    const medicCard = { uid: 9002 };
+    const hostPlayer = {
+        hand: { cards: [] }, deck: { cards: [] }, grave: { cards: [medicCard] }
+    };
+    const guestPlayer = {
+        hand: { cards: [] }, deck: { cards: [] }, grave: { cards: [] }
+    };
+    const hostGame = { onlineMatchContext: { seatUsers: { me: "host", op: "guest" } } };
+    const locationSource = extractFunction(match, "function getCardEffectLocation(card)");
+    const getLocation = new Function(
+        "game", "player_me", "player_op", "weather", "board", "rowTypeOf", "getRowSideUserId",
+        "return (" + locationSource + ");"
+    )(
+        hostGame, hostPlayer, guestPlayer, { cards: [] }, { row: [hostRow] },
+        row => row.type, () => "guest"
+    );
+    const bondLocation = getLocation(hostCard);
+    assert.deepEqual(bondLocation, { kind: "row", rowType: "close", sideUserId: "guest" });
+    assert.deepEqual(getLocation(medicCard), { kind: "grave", userId: "host" });
+
+    const guestRow = { type: "close" };
+    const guestGame = { onlineMatchContext: { seatUsers: { me: "guest", op: "host" } } };
+    const resolveLocationSource = extractFunction(match, "function resolveGuestCardEffectContainer(location)");
+    const resolveLocation = new Function(
+        "game", "board", "weather", "player_me", "player_op", "rowTypeOf", "getRowSideUserId",
+        "return (" + resolveLocationSource + ");"
+    )(
+        guestGame, { row: [guestRow] }, { cards: [] }, guestPlayer, hostPlayer,
+        row => row.type, () => "guest"
+    );
+    assert.equal(resolveLocation(bondLocation), guestRow,
+        "The guest must resolve Bond to the matching mirrored row by seat ID.");
+    assert.equal(resolveLocation({ kind: "grave", userId: "host" }), hostPlayer.grave,
+        "Medic must resolve to the correct graveyard.");
+
+    const deferSource = extractFunction(match, "function shouldDeferCardEffect(location)");
+    const deferEffect = new Function(
+        "location", "resolveGuestCardEffectContainer", "moveFlights", "return (" + deferSource + ");"
+    );
+    assert.equal(deferEffect(bondLocation, () => guestRow, [{ rowDest: guestRow }]), true,
+        "A Bond event must wait while a card is still flying into its row.");
+    assert.equal(deferEffect({ kind: "grave", userId: "host" }, () => hostPlayer.grave, [{ rowDest: guestRow }]), false,
+        "Medic in the graveyard must not wait for an unrelated row flight.");
+
+    const handleSource = extractFunction(match, "function handleCardEffect(message)");
+    const flushSource = extractFunction(match, "function flushPendingCardEffects()");
+    let rowFlightPending = true;
+    const pending = new Map();
+    const played = [];
+    const effectCard = { uid: 9001, elem: { isConnected: true } };
+    const findEffectCard = (uid, location) =>
+        uid === 9001 && location && location.kind === "row" ? effectCard : null;
+    const handleEffect = new Function(
+        "role", "findGuestCardForEffect", "shouldDeferCardEffect",
+        "playGuestCardEffect", "pendingCardEffects", "return (" + handleSource + ");"
+    )(
+        () => "guest", findEffectCard, () => rowFlightPending,
+        (card, effect) => played.push([card, effect.name]), pending
+    );
+    handleEffect({ uid: 9001, name: "bond", location: bondLocation, eventSeq: 4 });
+    assert.equal(played.length, 0, "Bond must not animate against the stale pre-flight row layout.");
+    assert.equal(pending.get(9001).length, 1);
+
+    rowFlightPending = false;
+    const flushEffects = new Function(
+        "findGuestCardForEffect", "shouldDeferCardEffect",
+        "playGuestCardEffect", "pendingCardEffects", "return (" + flushSource + ");"
+    )(
+        (uid, location) => uid === 9001 && location && location.kind === "row" ? effectCard : null,
+        () => rowFlightPending,
+        (card, effect) => played.push([card, effect.name]), pending
+    );
+    flushEffects();
+    assert.deepEqual(played, [[effectCard, "bond"]],
+        "Bond must play once the matching snapshot has committed the row.");
+
+    const medicPlayed = [];
+    const handleMedic = new Function(
+        "role", "findGuestCardForEffect", "shouldDeferCardEffect",
+        "playGuestCardEffect", "pendingCardEffects", "return (" + handleSource + ");"
+    )(
+        () => "guest",
+        (uid, location) => uid === 9002 && location && location.kind === "grave" ? medicCard : null,
+        () => false,
+        (card, effect) => medicPlayed.push([card, effect.name]),
+        new Map()
+    );
+    handleMedic({ uid: 9002, name: "medic", location: { kind: "grave", userId: "host" }, eventSeq: 5 });
+    assert.deepEqual(medicPlayed, [[medicCard, "medic"]],
+        "Medic must animate on the matching graveyard card.");
+
+    assert.match(gameSource, /sendCardEffect\(this, name, bFade, bExpand\)/,
+        "Card.animate must publish guest-visible ability animations.");
+    assert.match(abilities, /await card\.animate\("spy"\)/);
+    assert.match(abilities, /bonds\.map\(c => c\.animate\("bond"\)\)/);
+    assert.match(abilities, /await res\.animate\("medic"\)/);
+
     assert.match(match, /t: "visual_event"/);
     assert.match(online, /const PROTOCOL_VERSION = 6;/);
     assert.ok(online.includes('message.t === "visual_event"'));

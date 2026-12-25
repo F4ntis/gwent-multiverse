@@ -7,6 +7,7 @@ class UI {
 		this.preview = document.getElementsByClassName("card-preview")[0];
 		this.previewCard = null;
 		this.previewBroadcasted = false;
+		this.previewIsInspection = false;
 		this.lastRow = null;
 		this.toggleSettings = [];
 		document.getElementById("pass-button").addEventListener("click", () => {
@@ -299,15 +300,19 @@ class UI {
 	inspectCard(card) {
 		if (!card || !this.preview || !card.elem) return;
 		if (this.previewCard === card && !this.preview.classList.contains("hide")) return;
-		if (this.previewCard) this.hidePreview();
-		this.setSelectable(null, false);
+
+		// A read-only inspection is not an action-selection state. Switching
+		// between public cards must not toggle selectable classes on every row.
+		if (!this.previewIsInspection && this.previewCard) this.hidePreview();
+		this.previewIsInspection = true;
 		this.showPreviewVisuals(card, false);
 		document.getElementById("click-background").classList.remove("noclick");
 	}
 
 	// Called when the player selects a selectable card
 	async selectCard(card) {
-		if (this.isReadOnlyGuestInspection() ||
+		if ((this.previewIsInspection && this.isOnlinePublicCardInspection(card)) ||
+			this.isReadOnlyGuestInspection() ||
 			(this.previewCard === null && this.isOnlinePublicCardInspection(card))) {
 			this.inspectCard(card);
 			return;
@@ -430,6 +435,7 @@ class UI {
 	
 	// Displays a card preview then enables and highlights potential card destinations
 	showPreview(card, allowClose = true) {
+		this.previewIsInspection = false;
 		this.previewBroadcasted = false;
 		// Online card selection is private. The other player only receives a
 		// preview when the engine actually resolves/plays an ability card.
@@ -489,6 +495,8 @@ class UI {
 	
 	// Hides the card preview then disables and removes highlighting from card destinations
 	hidePreview(){
+		const wasInspection = this.previewIsInspection;
+		this.previewIsInspection = false;
 		if (this.previewBroadcasted && this.previewCard && window.GwentOnlineMatch &&
 			typeof window.GwentOnlineMatch.sendCardPreview === "function") {
 			window.GwentOnlineMatch.sendCardPreview(this.previewCard, true);
@@ -501,7 +509,7 @@ class UI {
 		
 		this.preview.classList.add("hide");
 		this.preview.classList.remove("online-card-preview");
-		this.setSelectable(null, false);
+		if (!wasInspection) this.setSelectable(null, false);
 		this.previewCard = null;
 		this.lastRow = null;
 	}

@@ -10,8 +10,8 @@ const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
-    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v6-description-fit") &&
-        html.includes("style.css?v=20261225-online-card-inspector-v3-description-fit");
+    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v7-public-inspector") &&
+        html.includes("style.css?v=20261225-online-card-inspector-v4-stable-hover");
 }
 
 function extractBody(source, marker) {
@@ -74,19 +74,23 @@ const documentStub = { getElementById(id) { assert.equal(id, "click-background")
 const inspected = [];
 const fakeUI = {
     previewCard: null,
+    previewIsInspection: false,
     preview: { classList: { contains() { return false; } } },
     setSelectable(card, enabled) { inspected.push(["selectable", card, enabled]); },
     showPreviewVisuals(card, broadcast) {
         this.previewCard = card;
         inspected.push(["preview", card, broadcast]);
     },
-    hidePreview() { this.previewCard = null; }
+    hidePreview() { this.previewCard = null; this.previewIsInspection = false; }
 };
 const inspect = new Function("document", "return function inspectCard(card) {" + inspectBody + "};")(documentStub);
 const card = { elem: {} };
 inspect.call(fakeUI, card);
 assert.equal(fakeUI.previewCard, card);
 assert.ok(inspected.some(entry => entry[0] === "preview" && entry[1] === card && entry[2] === false));
+assert.equal(fakeUI.previewIsInspection, true, "Opening a public card must enter read-only inspection mode.");
+assert.equal(inspected.some(entry => entry[0] === "selectable"), false,
+    "Inspection must not add selectable classes to every row.");
 assert.deepEqual(background.classList.removed, ["noclick"]);
 
 // When the guest is locked out of gameplay, card clicks are routed to inspection,
@@ -132,6 +136,18 @@ select.call({
     }, publicCard);
     assert.equal(inspectedPublic, publicCard);
 
+    let switchedInspectorCard = null;
+    const publicCard2 = { row: "close", holder: { hand: { cards: [] } } };
+    await select.call({
+        previewCard: publicCard,
+        previewIsInspection: true,
+        isReadOnlyGuestInspection() { return false; },
+        isOnlinePublicCardInspection(value) { return value === publicCard2; },
+        inspectCard(value) { switchedInspectorCard = value; this.previewCard = value; }
+    }, publicCard2);
+    assert.equal(switchedInspectorCard, publicCard2,
+        "Clicking a second public card must replace the inspector preview, not become an action target.");
+
     let selectedHandCard = null;
     await select.call({
         previewCard: null,
@@ -146,6 +162,7 @@ select.call({
     let wronglyInspectedTarget = null;
     await select.call({
         previewCard: { isDecoy() { return false; }, isDecoySwap() { return false; } },
+        previewIsInspection: false,
         isReadOnlyGuestInspection() { return false; },
         isOnlinePublicCardInspection() { return true; },
         inspectCard(value) { wronglyInspectedTarget = value; }
@@ -244,6 +261,8 @@ select.call({
     assert.ok(!inspectRule.includes("main.noclick"),
         "Inspectability must not depend on the whole game surface being locked.");
     assert.ok(css.includes("main.noclick #click-background:not(.noclick)"));
+    assert.match(css, /\.card-selectable\s*>\s*\.card\.online-guest-inspectable:hover\s*\{[^}]*margin-bottom\s*:\s*0\s*!important\s*;/,
+        "Hovering an inspected opponent card must not reflow adjacent row cards.");
     assert.ok(boot.includes("onlineGuestSetInspectableCard(container, card)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
     assert.ok(boot.includes("function onlineGuestMarkLeaderCardsInspectable()"));
