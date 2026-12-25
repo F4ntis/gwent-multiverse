@@ -424,23 +424,34 @@ assert.match(reconcileMatch[1], /onlineFlushRestoredCardAnimations\(\);/);
 // rectangles. Only hidden-hand plays use temporary flight stand-ins.
 const announceMatch = boardSource.match(/announceMove\(card, dest, source, options = \{\}\)\s*\{([\s\S]*?)\n\t\}/);
 assert.ok(announceMatch, "Online movement announcements must expose per-move options.");
-const announceMove = new Function("game", "Row", "weather", "window", "card", "dest", "source", "options", announceMatch[1]);
+const announceMove = new Function(
+  "game", "Row", "weather", "window", "card", "dest", "source", "options",
+  "player_me", "player_op", announceMatch[1]
+);
 class FakeRow {}
 const fakeWeather = {};
-const hand = {}, deck = {}, grave = {};
+const hand = {}, opponentHand = {}, deck = {}, grave = {};
 const holder = { hand, deck, grave };
+const player_me = { hand };
+const player_op = { hand: opponentHand };
 let hintCount = 0;
 const onlineApi = { pushSnapshot() {}, sendMoveHint() { hintCount++; } };
 const environment = { onlineMatchContext: {} };
 const fakeWindow = { GwentOnlineMatch: onlineApi };
-assert.equal(announceMove(environment, FakeRow, fakeWeather, fakeWindow, { holder }, new FakeRow(), deck, {}), true);
+const announce = (source, options = {}) => announceMove(
+  environment, FakeRow, fakeWeather, fakeWindow, { holder }, new FakeRow(), source, options,
+  player_me, player_op
+);
+assert.equal(announce(deck), true);
 assert.equal(hintCount, 0, "Deck moves must not create center-targeted ghost flights.");
-assert.equal(announceMove(environment, FakeRow, fakeWeather, fakeWindow, { holder }, new FakeRow(), grave, {}), true);
+assert.equal(announce(grave), true);
 assert.equal(hintCount, 0, "Grave moves must use snapshot reconciliation.");
-assert.equal(announceMove(environment, FakeRow, fakeWeather, fakeWindow, { holder }, new FakeRow(), hand, {}), true);
-assert.equal(hintCount, 1, "Hidden-hand plays still need a temporary flight.");
-assert.equal(announceMove(environment, FakeRow, fakeWeather, fakeWindow, { holder }, new FakeRow(), hand, { suppressMoveHint: true }), true);
-assert.equal(hintCount, 1, "Batched moves can suppress individual flights.");
+assert.equal(announce(hand), true);
+assert.equal(hintCount, 1, "The local player's real hand must create a move hint.");
+assert.equal(announce(opponentHand), true);
+assert.equal(hintCount, 2, "The opponent's real hand must also create a move hint.");
+assert.equal(announce(hand, { suppressMoveHint: true }), true);
+assert.equal(hintCount, 2, "Batched moves can suppress individual flights.");
 
 const addToRowMatch = boardSource.match(/async addCardToRow\(card, row_name, player, source, options = \{\}\)\s*\{([\s\S]*?)\n\t\}/);
 assert.ok(addToRowMatch, "Card-to-row placement must support snapshot batching.");
