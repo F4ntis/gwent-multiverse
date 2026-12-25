@@ -208,6 +208,7 @@ function onlineRestoreCardState(card, serialized, playersByUserId) {
 	// same UID while restoring old artwork/row metadata can make the guest
 	// display a different card than the host after control/swap effects.
 	if (typeof serialized.filename === "string" && serialized.filename) card.filename = serialized.filename;
+	if (typeof serialized.faction === "string" && serialized.faction) card.faction = serialized.faction;
 	if (typeof serialized.row === "string" && serialized.row) card.row = serialized.row;
 	if (typeof serialized.collection === "string") card.collection = serialized.collection;
 	if (typeof serialized.artwork === "string") card.artwork = serialized.artwork;
