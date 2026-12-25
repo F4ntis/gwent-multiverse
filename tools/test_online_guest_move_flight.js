@@ -206,8 +206,11 @@ assert.equal(flights[0][1].filename, "host-copy.png",
     "An opponent stand-in must use the exact card artwork, not the first same-name match.");
 
 // Verify the sender classifies the action from the physical source container.
-const announceBody = extractBody(boardSource,
-    "announceMove(card, dest, source, options = {})");
+const announceMatch = boardSource.match(
+    /announceMove\(card, dest, source, options = \{\}\)\s*\{([\s\S]*?)\n\t\}/
+);
+assert.ok(announceMatch, "The production announceMove body must be extracted.");
+const announceBody = announceMatch[1];
 const announceMove = new Function(
     "game", "card", "dest", "source", "options", "Row", "weather",
     "player_me", "player_op", "window", announceBody
