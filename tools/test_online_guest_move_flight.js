@@ -8,6 +8,7 @@ const root = path.join(__dirname, "..");
 const match = fs.readFileSync(path.join(root, "js", "online-match.js"), "utf8");
 const systems = fs.readFileSync(path.join(root, "js", "gwent-systems.js"), "utf8");
 const boardSource = fs.readFileSync(path.join(root, "js", "gwent-board.js"), "utf8");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 function extractFunction(source, marker) {
     const start = source.indexOf(marker);
@@ -154,5 +155,9 @@ assert.doesNotMatch(match, /GwentFlightMs\s*=\s*380/,
 assert.match(systems, /const flightMs = fast \? 250 : 499/);
 assert.match(boardSource, /await translateTo\(card, source \? source : null, dest\)/,
     "The host engine must use the same translateTo implementation.");
+assert.ok(html.includes("js/online-match.js?v=20261225-shared-move-flight-v1"),
+    "The browser must fetch the new authoritative move-flight handler.");
+assert.ok(html.includes("js/gwent-systems.js?v=20261225-shared-move-flight-v1"),
+    "The browser must fetch the shared flight timing implementation.");
 
 console.log("Shared authoritative guest card-flight tests passed.");
