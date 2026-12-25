@@ -2422,6 +2422,15 @@ main { background-image: url('img/boardtest8.png'); }
 /* Only cards explicitly marked as public/visible in an online guest
    restore stay inspectable. Override the card's own .noclick class as well as
    the main game lock, so inspection works during either player's turn. */
+
+/* The guest board is rendered a little larger to match the host's battlefield card scale. */
+body.online-guest-board .field-row > .row-cards > .card {
+    flex-basis: 4.55cqw;
+}
+body.online-guest-board .field-row > .row-special > .card {
+    flex-basis: 4.55cqw;
+}
+
 .online-guest-inspectable {
 	pointer-events: auto !important;
 	cursor: zoom-in;
