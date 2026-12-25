@@ -442,7 +442,7 @@ class CardContainer {
 	resize(){}
 	
 	// Modifies the margin of card elements inside a row-like container to stack properly
-	resizeCardContainer(overlap_count, gap, coef, unit = "vw") {
+	resizeCardContainer(overlap_count, gap, coef, unit = "vw", cardWidth = 4.45) {
 		if (!this.elem) return;
 		// The model list is authoritative; only explicit flight placeholders
 		// may extend it while a card is travelling into this row.
@@ -463,7 +463,7 @@ class CardContainer {
 			});
 		
 		function defineCardRowMargin(n, coef = 0, unit = "vw"){
-			return "calc((100% - (4.45" + unit + " * " + n + ")) / (2*" +n+ ") - (" +coef+ unit + " * " +n+ "))";
+			return "calc((100% - (" + cardWidth + unit + " * " + n + ")) / (2*" +n+ ") - (" +coef+ unit + " * " +n+ "))";
 		}
 	}
 	
@@ -865,9 +865,11 @@ class Row extends CardContainer {
 	// Override
 	resize(){
 		// Use the rendered board's actual width, not the browser viewport width.
-		// On letterboxed/mobile landscape layouts the board can be narrower than
-		// the viewport; cqw keeps card widths and overlap margins in lockstep.
-		this.resizeCardContainer(10, 0.09, .00275, "cqw");
+		// Guest battlefield cards are slightly larger, so the dense-row overlap
+		// calculation must use the same width as the guest-only CSS rule.
+		const guestBoard = typeof document !== "undefined" && document.body &&
+			document.body.classList.contains("online-guest-board");
+		this.resizeCardContainer(10, 0.09, .00275, "cqw", guestBoard ? 4.55 : 4.45);
 	}
 	
 	// Updates the row's score by summing the current power of its cards
