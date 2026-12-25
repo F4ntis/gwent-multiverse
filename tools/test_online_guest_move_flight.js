@@ -110,8 +110,62 @@ assert.equal(clonedElem.style.pointerEvents, "none");
 assert.equal(clonedElem.idRemoved, true);
 assert.deepEqual(removedChildIds, ["id"]);
 assert.equal(clonedElem.attributes["aria-hidden"], "true");
+assert.equal(clonedElem.children[0].style.position, "relative",
+    "The guest's flying copy must preserve positioned power/icon layers.");
 assert.equal(sourceElem.style.visibility, "hidden");
 assert.equal(sourceCard._onlineMoveFlight, true);
+
+
+const positionBody = extractBody(match, "function positionMoveStandInAtHand(card, hand)");
+let styledStandIn = false;
+const overlayBody = {
+    style: {},
+    children: [{ style: {} }],
+    parentElement: null
+};
+const remoteOverlayRoot = {
+    appended: null,
+    appendChild(elem) { this.appended = elem; elem.parentElement = this; }
+};
+const remoteAnchor = {
+    getBoundingClientRect() { return { left: 740, top: 32, width: 58, height: 83 }; }
+};
+const positionStandIn = new Function(
+    "card", "hand", "styleStandIn", "document",
+    "return function positionMoveStandInAtHand(card, hand) {\n" + positionBody + "\n};"
+)(
+    { elem: overlayBody },
+    { hidden_elem: remoteAnchor },
+    card => { styledStandIn = true; card.elem.children.forEach(child => { child.style.position = "relative"; }); },
+    { body: remoteOverlayRoot }
+);
+assert.equal(positionStandIn({ elem: overlayBody }, { hidden_elem: remoteAnchor }), true);
+assert.equal(styledStandIn, true);
+assert.equal(remoteOverlayRoot.appended, overlayBody);
+assert.equal(overlayBody.style.position, "fixed");
+assert.equal(overlayBody.style.left, "740px");
+assert.equal(overlayBody.style.top, "32px");
+assert.equal(overlayBody.style.width, "58px");
+assert.equal(overlayBody.style.height, "83px");
+assert.equal(overlayBody.children[0].style.position, "relative");
+assert.equal(overlayBody.style.pointerEvents, "none");
+
+const powerBody = extractBody(match, "function applyMoveHintCardPower(card, message)");
+const powerNode = { textContent: "4", dataset: { digits: "1" } };
+const visualCard = {
+    basePower: 4, power: 4, damage: 0, dynamicBonus: 0,
+    elem: { children: [{ children: [powerNode] }] },
+    setPower(value) { if (value !== this.power) { this.power = value; powerNode.textContent = String(value); } }
+};
+new Function("card", "message", powerBody)(visualCard, {
+    basePower: 4, power: 9, damage: 1, dynamicBonus: 6
+});
+assert.equal(visualCard.basePower, 4);
+assert.equal(visualCard.power, 9);
+assert.equal(visualCard.damage, 1);
+assert.equal(visualCard.dynamicBonus, 6);
+assert.equal(powerNode.textContent, "9",
+    "The opponent's flying stand-in must render the current power, not only printed base strength.");
 
 const sendHintSource = extractBody(match, "function sendMoveHint(card, dest, srcKind, source)");
 const sendHint = new Function(
@@ -134,6 +188,10 @@ const movedCard = {
     filename: "guest-copy.png",
     faction: "guest-faction",
     deck: "guest-faction",
+    basePower: 4,
+    power: 9,
+    damage: 1,
+    dynamicBonus: 6,
     holder: hostPlayer
 };
 const sendResult = sendHint(
@@ -161,6 +219,10 @@ assert.equal(emitted.payload.dest, 2,
     "The old reversed index remains only as a backwards-compatible fallback.");
 assert.equal(emitted.payload.uid, 501);
 assert.equal(emitted.payload.filename, "guest-copy.png");
+assert.equal(emitted.payload.basePower, 4);
+assert.equal(emitted.payload.power, 9);
+assert.equal(emitted.payload.damage, 1);
+assert.equal(emitted.payload.dynamicBonus, 6);
 
 // The guest's local mirrored state has seats reversed and its rows already
 // reversed. Resolve the host close row by the same seat ID and row type.
@@ -412,7 +474,7 @@ assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v4",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v5",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
     "style.css?v=20261225-online-flight-landing-v4"
