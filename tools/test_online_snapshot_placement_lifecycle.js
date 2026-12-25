@@ -390,8 +390,8 @@ assert.equal(ledger.committed, 2,
     "Committing the earlier card movement releases the contiguous committed event prefix.");
 
 const secondCardSeq = ledger.nextSequence();
-const thirdCardSeq = ledger.nextSequence();
 ledger.record(secondCardSeq, "move_hint", { uid: 802 });
+const thirdCardSeq = ledger.nextSequence();
 ledger.record(thirdCardSeq, "move_hint", { uid: 803 });
 assert.equal(ledger.committed, 2);
 assert.equal(ledger.commitCard({ uid: 802 }), true);
