@@ -311,9 +311,15 @@ class UI {
 
 	// Called when the player selects a selectable card
 	async selectCard(card) {
-		if ((this.previewIsInspection && this.isOnlinePublicCardInspection(card)) ||
-			this.isReadOnlyGuestInspection() ||
-			(this.previewCard === null && this.isOnlinePublicCardInspection(card))) {
+		const isOwnHandCard = Boolean(player_me && player_me.hand &&
+			Array.isArray(player_me.hand.cards) && player_me.hand.cards.includes(card));
+		const isOwnLeaderCard = Boolean(card && card.row === "leader" && card.holder === player_me);
+		// A battlefield/grave/weather card is public information, not a card
+		// that can be replayed from the player's hand. Inspect it read-only
+		// unless a real action card (e.g. Decoy) is already awaiting a target.
+		if (this.isReadOnlyGuestInspection() ||
+			(!isOwnHandCard && !isOwnLeaderCard &&
+				(this.previewCard === null || this.previewIsInspection))) {
 			this.inspectCard(card);
 			return;
 		}
@@ -384,6 +390,12 @@ class UI {
 	
 	// Called when the player selects a selectable CardContainer
 	async selectRow(row){
+		// Clicking an empty row while inspecting a public card must not turn
+		// that inspected card into a move/play request.
+		if (this.previewIsInspection) {
+			this.hidePreview();
+			return;
+		}
 		EventManager.rowSelected.dispatch(row, player_me);
 		if (game.placedEffectsActive)
 		{
