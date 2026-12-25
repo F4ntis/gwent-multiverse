@@ -11,7 +11,7 @@ const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
     return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v7-public-inspector") &&
-        html.includes("style.css?v=20261225-online-card-inspector-v5-no-reflow-hover");
+        html.includes("style.css?v=20261225-online-card-inspector-v6-static-hover-full-size-entry");
 }
 
 function extractBody(source, marker) {
@@ -263,12 +263,19 @@ select.call({
     assert.ok(css.includes("main.noclick #click-background:not(.noclick)"));
     const cardHoverRule = css.match(/\.card-selectable\s*>\s*\.card:hover\s*\{([^}]+)\}/);
     assert.ok(cardHoverRule, "Selectable cards must retain a visible hover affordance.");
-    assert.match(cardHoverRule[1], /top\s*:\s*-1vw\s*;/,
-        "Hovering a card must use a visual-only offset.");
-    assert.doesNotMatch(cardHoverRule[1], /margin-(?:top|bottom)\s*:/,
-        "Hovering either player's card must never change the flex row's margins.");
-    assert.match(css, /transition:\s*top\s+\.12s\s+ease/,
-        "The visual-only hover lift must animate smoothly.");
+    assert.match(cardHoverRule[1], /outline\s*:/,
+        "Hover must remain visible through an outline that does not change layout.");
+    assert.doesNotMatch(cardHoverRule[1],
+        /\b(?:top|left|right|bottom|margin(?:Top|Bottom|Left|Right)?|transform|border(?:Top|Right|Bottom|Left)?)\s*:/i,
+        "Hovering a card must not move, scale, resize or reflow it.");
+    const baseCardRule = css.match(/(?:^|\n)\.card\s*\{([^}]+)\}/);
+    assert.ok(baseCardRule, "Base card styling must remain explicit.");
+    assert.doesNotMatch(baseCardRule[1], /transition:\s*[^;]*\btop\b/i,
+        "Base cards must not animate positional top offsets on click/hover.");
+    const entryAnimation = css.match(/@keyframes onlineCardEnter\s*\{([\s\S]*?)\n\}/);
+    assert.ok(entryAnimation, "New online cards must retain an entrance animation.");
+    assert.doesNotMatch(entryAnimation[1], /scale\s*\(/,
+        "An entering card must keep the same size as cards already on the board.");
     assert.ok(boot.includes("onlineGuestSetInspectableCard(container, card)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
     assert.ok(boot.includes("function onlineGuestMarkLeaderCardsInspectable()"));
