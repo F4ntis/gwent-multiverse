@@ -1622,11 +1622,9 @@ main { background-image: url('img/boardtest8.png'); }
 }
 
 .card-selectable > .card:hover {
-	/* Keep the hover lift visual-only: margin changes make every flex row reflow. */
-	position: relative;
-	top: -1vw;
-	box-sizing: border-box;
-	border: .12vw outset goldenrod;
+	/* Highlight only: no offset, scale, transform or border that changes card geometry. */
+	outline: .12vw solid rgba(218, 165, 32, .9);
+	outline-offset: -.12vw;
 	border-radius: .3vw;
 	z-index: 1;
 }
@@ -2189,7 +2187,7 @@ main { background-image: url('img/boardtest8.png'); }
 	/*position: absolute;*/
 	position: relative;
 	
-	transition: top .12s ease, margin-left .25s, margin-right .25s, transform 0.5s;
+	transition: margin-left .25s, margin-right .25s, transform 0.5s;
 	
 	z-index = 1;
 }
@@ -6749,8 +6747,9 @@ body:has(.poker-cheatsheet-backdrop:not([hidden])) #lang-toggle.lang-toggle {
     animation: onlineCardEnter 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 @keyframes onlineCardEnter {
-    from { opacity: 0; transform: translateY(10px) scale(0.97); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+    /* Keep the exact battlefield dimensions throughout the entrance animation. */
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
 }
 
 /* A card that disappears from the board fades out (ghost clone). */
