@@ -12,8 +12,8 @@ const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
     return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v8-readonly-board-cards") &&
-        html.includes("js/gwent-board.js?v=20261225-online-v6-authoritative-v3-click-surface-only") &&
-        html.includes("style.css?v=20261225-online-card-inspector-v6-static-hover-full-size-entry");
+        html.includes("js/gwent-board.js?v=20261225-online-v6-authoritative-v4-guest-card-width") &&
+        html.includes("style.css?v=20261225-online-guest-board-card-size-v1");
 }
 
 function extractBody(source, marker) {
