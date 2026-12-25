@@ -62,10 +62,17 @@ const card = {
     }
 };
 const rowDest = { type: "close" };
+const originalSourceCard = {
+    uid: card.uid,
+    elem: { style: { visibility: "hidden" } },
+    _onlineMoveFlight: true
+};
 const entry = {
     uid: card.uid,
     card,
     temporary: false,
+    sourceCard: originalSourceCard,
+    sourceVisibility: "",
     rowDest,
     timer: 99,
     saved: { ml: "0.09cqw", mr: "0.09cqw" }
@@ -105,12 +112,16 @@ assert.equal(clearedRowPreviews, 0, "The target slot must remain reserved for th
 assert.equal(card.elem.style.transform, "translate(360px, -462px)");
 assert.equal(card.elem.style.width, "44px");
 assert.equal(card._onlineMoveFlight, true);
+assert.equal(originalSourceCard.elem.style.visibility, "hidden",
+    "A matched overlay must keep the original model card hidden until the snapshot reparents it.");
+assert.equal(originalSourceCard._onlineMoveFlight, true);
 
 // Run the actual guest DOM position capture while the held transform is still
 // applied. The captured rect must be the battlefield destination, not the hand.
 const captureBody = extractBody(boot, "function onlineGuestCaptureCardPositions(containers)");
+const captureWindow = { GwentSkipFlipUids: new Set() };
 const captureHarness = new Function(
-    "board",
+    "board", "window",
     "let _oldRects = new Map();\n" +
     "return {\n" +
     "  onlineGuestCaptureCardPositions(containers) {\n" +
@@ -118,13 +129,21 @@ const captureHarness = new Function(
     "  },\n" +
     "  oldRects() { return _oldRects; }\n" +
     "};"
-)({ row: [] });
+)({ row: [] }, captureWindow);
 const hand = { cards: [card] };
 const handElem = { children: [card.elem] };
 card.elem.parentElement = handElem;
 captureHarness.onlineGuestCaptureCardPositions([hand]);
 assert.deepEqual(captureHarness.oldRects().get(card.uid), targetRect);
 assert.equal(rectReadCount, 1, "The snapshot must read the card's position while the flight transform still exists.");
+
+captureWindow.GwentSkipFlipUids.add(card.uid);
+captureHarness.onlineGuestCaptureCardPositions([hand]);
+assert.equal(captureHarness.oldRects().has(card.uid), false,
+    "A card already flown by move_hint must not be captured at its hidden source hand position.");
+captureWindow.GwentSkipFlipUids.clear();
+captureHarness.onlineGuestCaptureCardPositions([hand]);
+assert.deepEqual(captureHarness.oldRects().get(card.uid), targetRect);
 
 // Now run the production insertion path. It must clear the held transform
 // exactly as it commits the same card into the authoritative destination.
@@ -198,9 +217,15 @@ const rejectedCard = {
 };
 let rejectRestoreCount = 0;
 let rejectPreviewCount = 0;
+const rejectedSourceCard = {
+    elem: { style: { visibility: "hidden" } },
+    _onlineMoveFlight: true
+};
 const rejectedEntry = {
     card: rejectedCard,
     temporary: false,
+    sourceCard: rejectedSourceCard,
+    sourceVisibility: "",
     rowDest,
     timer: 100,
     saved: { ml: "0.03cqw", mr: "0.03cqw" }
@@ -225,6 +250,9 @@ assert.equal(rejectPreviewCount, 1);
 assert.equal(rejectedCard.elem.style.transform, "");
 assert.equal(rejectedCard.elem.style.marginLeft, "0.03cqw");
 assert.equal(rejectedCard._onlineMoveFlight, undefined);
+assert.equal(rejectedSourceCard.elem.style.visibility, "",
+    "Rejecting the move must reveal the real source card again.");
+assert.equal(rejectedSourceCard._onlineMoveFlight, undefined);
 
 // Resetting a match must not pass Array.forEach's numeric index into the
 // preserveRowLayout boolean argument.
