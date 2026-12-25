@@ -235,10 +235,10 @@ function onlineRestoreResetRowCardLayout(card) {
 	if (typeof restoreOnlineRowFlightStyles === "function")
 		restoreOnlineRowFlightStyles(card);
 	const style = card.elem.style;
-	// translateTo(..., true) intentionally leaves a flight transform in place
-	// until the matching snapshot arrives. Clear every temporary positioning
-	// property before the card is inserted into a row; Row.resize() then writes
-	// the row's canonical horizontal spacing.
+	// The flight transform is already at its destination. Disable transitions
+	// before clearing it so it cannot animate back toward the source after the
+	// snapshot reparents the element into its final row.
+	style.transition = "none";
 	style.position = "relative";
 	style.left = "";
 	style.right = "";
@@ -255,6 +255,8 @@ function onlineRestoreResetRowCardLayout(card) {
 	style.flex = "";
 	style.minWidth = "";
 	style.visibility = "";
+	void card.elem.offsetWidth;
+	style.transition = "";
 	delete card._onlineMoveFlight;
 }
 
