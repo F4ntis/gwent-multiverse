@@ -42,10 +42,10 @@ assert.ok(rowMoveMatch, "The player row action must resolve the destination befo
 assert.match(rowMoveMatch[1], /board\.getRow\(card, rowName, this\)/);
 assert.match(rowMoveMatch[1], /board\.moveTo\(card, targetRow, this\.hand\)/);
 
-assert.match(online, /const baseSequence = Number\.isSafeInteger\(optimisticMeta\.baseSnapshotSeq\)/);
-assert.match(online, /mirrored\.seq > baseSequence/,
-  "A newer snapshot that leaves the card in hand must reject and clear the guest preview.");
-assert.match(online, /baseSnapshotSeq: lastAppliedSeq/);
+assert.match(online, /function snapshotRejectsMove\(mirrored, entry\)/);
+assert.match(online, /mirrored\.seq <= entry\.baseSnapshotSeq/,
+  "A newer snapshot must be distinguished from the baseline before rejecting a move.");
+assert.match(online, /baseSnapshotSeq: Number\.isSafeInteger\(lastAppliedSeq\)/);
 assert.match(online, /card\.row === "agile"/);
 assert.match(online, /this\.chooseRow\(card, rows\)/);
 assert.match(online, /outgoing\.row = card\.row/);
