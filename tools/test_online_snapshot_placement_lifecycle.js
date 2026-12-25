@@ -229,4 +229,140 @@ assert.equal(rejectedCard._onlineMoveFlight, undefined);
 // preserveRowLayout boolean argument.
 assert.match(match, /moveFlights\.slice\(\)\.forEach\(entry => removeMoveFlight\(entry\)\)/);
 
+// Canonical snapshots preserve stable card and seat identity, including artwork metadata.
+const serializeBody = extractBody(match, "function serializeCard(card, seats)");
+const serializeCard = new Function(
+    "card", "seats", "userIdOf", serializeBody
+);
+const serialized = serializeCard({
+    uid: 700,
+    name: "Twin Unit",
+    faction: "guest-faction",
+    filename: "guest-copy.png",
+    artwork: "guest-copy-art.png",
+    row: "ranged",
+    collection: "night-city",
+    basePower: 5,
+    damage: 1,
+    dynamicBonus: 2,
+    power: 6,
+    owner: "guest",
+    holder: "host"
+}, { me: "host-id", op: "guest-id" }, (player, seats) =>
+    player === "guest" ? seats.op : player === "host" ? seats.me : null
+);
+assert.deepEqual({
+    uid: serialized.uid,
+    faction: serialized.faction,
+    filename: serialized.filename,
+    artwork: serialized.artwork,
+    row: serialized.row,
+    collection: serialized.collection,
+    ownerUserId: serialized.ownerUserId,
+    holderUserId: serialized.holderUserId
+}, {
+    uid: 700,
+    faction: "guest-faction",
+    filename: "guest-copy.png",
+    artwork: "guest-copy-art.png",
+    row: "ranged",
+    collection: "night-city",
+    ownerUserId: "guest-id",
+    holderUserId: "host-id"
+});
+
+// The guest's incremental restore must pick the exact card variant from a
+// pool containing duplicate names, then adopt the host UID and metadata.
+const resolveCardBody = extractBody(
+    boot,
+    "function onlineGuestResolveCard(serialized, fallbackFaction, ownerPlayer, available, used, playersByUserId)"
+);
+const restoreCardStateBody = extractBody(
+    boot,
+    "function onlineRestoreCardState(card, serialized, playersByUserId)"
+);
+const restoreCardState = new Function(
+    "card", "serialized", "playersByUserId", restoreCardStateBody
+);
+function TestCard(data, owner) {
+    Object.assign(this, {
+        name: data.name,
+        faction: data.deck,
+        filename: data.filename,
+        row: data.row,
+        collection: data.collection || "",
+        artwork: data.artwork || "",
+        owner,
+        holder: owner,
+        power: Number(data.strength) || 0
+    });
+}
+TestCard._uidCounter = 1;
+TestCard.prototype.setPower = function(power) { this.power = power; };
+
+const guestOwner = { deck: { faction: "guest-faction" } };
+const hostOwner = { deck: { faction: "host-faction" } };
+const hostVariant = {
+    name: "Twin Unit",
+    faction: "host-faction",
+    filename: "host-copy.png",
+    owner: hostOwner,
+    holder: hostOwner,
+    uid: 10
+};
+const guestVariant = {
+    name: "Twin Unit",
+    faction: "guest-faction",
+    filename: "guest-copy.png",
+    owner: guestOwner,
+    holder: guestOwner,
+    uid: 11,
+    setPower(power) { this.power = power; }
+};
+const availableCards = new Set([hostVariant, guestVariant]);
+const usedCards = new Set();
+const cardCache = new Map();
+const restored = new Function(
+    "ONLINE_CARD_CACHE", "_restoreUsedUids", "Card", "onlineRestoreCardState", "card_dict",
+    "return function onlineGuestResolveCard(serialized, fallbackFaction, ownerPlayer, available, used, playersByUserId) {\n" +
+        resolveCardBody + "\n};"
+)(
+    cardCache,
+    new Set(),
+    TestCard,
+    restoreCardState,
+    [
+        { name: "Twin Unit", deck: "host-faction", filename: "host-copy.png", row: "close" },
+        { name: "Twin Unit", deck: "guest-faction", filename: "guest-copy.png", row: "ranged", collection: "night-city", artwork: "guest-copy-art.png" }
+    ]
+);
+const restoredGuestCard = restored({
+    uid: 744,
+    name: "Twin Unit",
+    faction: "guest-faction",
+    filename: "guest-copy.png",
+    artwork: "guest-copy-art.png",
+    row: "ranged",
+    collection: "night-city",
+    ownerUserId: "guest-id",
+    holderUserId: "host-id",
+    power: 9
+}, "guest-faction", guestOwner, availableCards, usedCards, {
+    "guest-id": guestOwner,
+    "host-id": hostOwner
+});
+assert.equal(restoredGuestCard, guestVariant,
+    "Restore must not substitute a different same-name card from the host's deck.");
+assert.equal(restoredGuestCard.uid, 744);
+assert.equal(restoredGuestCard.filename, "guest-copy.png");
+assert.equal(restoredGuestCard.artwork, "guest-copy-art.png");
+assert.equal(restoredGuestCard.row, "ranged");
+assert.equal(restoredGuestCard.collection, "night-city");
+assert.equal(restoredGuestCard.owner, guestOwner);
+assert.equal(restoredGuestCard.holder, hostOwner);
+assert.equal(restoredGuestCard.power, 9);
+assert.equal(availableCards.has(hostVariant), true);
+assert.equal(availableCards.has(guestVariant), false);
+assert.equal(usedCards.has(guestVariant), true);
+
 console.log("Online snapshot placement lifecycle tests passed.");
