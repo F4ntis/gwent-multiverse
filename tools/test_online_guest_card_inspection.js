@@ -10,8 +10,8 @@ const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
-    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v2") &&
-        html.includes("style.css?v=20261225-online-flight-landing-v3");
+    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v3") &&
+        html.includes("style.css?v=20261225-online-flight-landing-v4");
 }
 
 function extractBody(source, marker) {
@@ -163,9 +163,10 @@ select.call({
     showPreview.call({
         previewBroadcasted: false,
         setSelectable() {},
-        showPreviewVisuals(value) { shown.push(value); this.previewCard = value; }
+        showPreviewVisuals(value, broadcast) { shown.push([value, broadcast]); this.previewCard = value; }
     }, ownHandCard);
-    assert.deepEqual(shown, [ownHandCard], "Online selection must display details for plain cards too.");
+    assert.deepEqual(shown, [[ownHandCard, false]],
+        "Online selection must show the full details locally without broadcasting them.");
 
     const inspectRuleStart = css.indexOf(".online-guest-inspectable {");
     assert.notEqual(inspectRuleStart, -1, "Guest public cards must remain clickable in every turn state.");
@@ -195,6 +196,13 @@ select.call({
     assert.match(boardPreviewDescriptionRule[1], /left\s*:\s*67\.28cqw\s*;/);
     assert.match(boardPreviewDescriptionRule[1], /height\s*:\s*10\.8cqw\s*;/);
     assert.match(boardPreviewDescriptionRule[1], /width\s*:\s*29\.12cqw\s*;/);
+    const titleRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\s*>\s*h1\s*\{([^}]+)\}/);
+    const descriptionRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\s*>\s*p\s*\{([^}]+)\}/);
+    assert.ok(titleRule && descriptionRule);
+    assert.match(titleRule[1], /text-align\s*:\s*center\s*;/);
+    assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
+    assert.match(titleRule[1], /font-size\s*:\s*clamp\(14px,\s*1\.55cqw,\s*26px\)/);
+    assert.match(descriptionRule[1], /font-size\s*:\s*clamp\(12px,\s*1\.35cqw,\s*21px\)/);
 
     console.log("Guest card order and online card detail tests passed.");
 }).catch(error => {
