@@ -252,22 +252,88 @@
         };
     }
 
-    let hostVisualEventSeq = 0;
+    // Sent events and committed events are different watermarks. A move_hint
+    // is sent before the host's card animation/model insertion starts, so a
+    // snapshot must not claim to include that event until the engine finishes
+    // moving the same UID into its destination container.
+    function createHostVisualEventLedger() {
+        let sentSequence = 0;
+        let committedSequence = 0;
+        const statusBySequence = new Map();
+        const pendingMovesByUid = new Map();
+
+        function advanceCommittedSequence() {
+            while (statusBySequence.get(committedSequence + 1) === true) {
+                statusBySequence.delete(committedSequence + 1);
+                committedSequence += 1;
+            }
+        }
+
+        return {
+            nextSequence() { return sentSequence + 1; },
+            record(sequence, kind, payload) {
+                if (!Number.isSafeInteger(sequence) || sequence !== sentSequence + 1)
+                    return false;
+                sentSequence = sequence;
+                const isMove = kind === "move_hint";
+                statusBySequence.set(sequence, !isMove);
+                if (isMove) {
+                    const uid = payload && payload.uid;
+                    if (!Number.isSafeInteger(uid)) {
+                        // A hand move without a stable UID cannot be animated
+                        // safely by the guest. Do not block later snapshots.
+                        statusBySequence.set(sequence, true);
+                    } else {
+                        const queue = pendingMovesByUid.get(uid) || [];
+                        queue.push(sequence);
+                        pendingMovesByUid.set(uid, queue);
+                    }
+                }
+                advanceCommittedSequence();
+                return true;
+            },
+            commitCard(card) {
+                if (!card || !Number.isSafeInteger(card.uid)) return false;
+                const queue = pendingMovesByUid.get(card.uid);
+                if (!queue || !queue.length) return false;
+                const sequence = queue.shift();
+                if (!queue.length) pendingMovesByUid.delete(card.uid);
+                statusBySequence.set(sequence, true);
+                advanceCommittedSequence();
+                return true;
+            },
+            reset() {
+                sentSequence = 0;
+                committedSequence = 0;
+                statusBySequence.clear();
+                pendingMovesByUid.clear();
+            },
+            get sent() { return sentSequence; },
+            get committed() { return committedSequence; }
+        };
+    }
+
+    const hostVisualEventLedger = createHostVisualEventLedger();
     const guestVisualTasks = new Map();
     const guestVisualWaiters = new Set();
 
     function sendVisualEvent(kind, payload) {
         if (role() !== "host" || !game || !game.onlineMatchContext ||
             typeof kind !== "string" || !kind) return false;
-        const seq = hostVisualEventSeq + 1;
+        const safePayload = payload && typeof payload === "object" ? payload : {};
+        const seq = hostVisualEventLedger.nextSequence();
         const sent = sendRaw({
             t: "visual_event",
             seq: seq,
             kind: kind,
-            payload: payload && typeof payload === "object" ? payload : {}
+            payload: safePayload
         });
-        if (sent) hostVisualEventSeq = seq;
+        if (sent) hostVisualEventLedger.record(seq, kind, safePayload);
         return sent;
+    }
+
+    function commitMoveHint(card) {
+        return hostVisualEventLedger.commitCard(card);
     }
 
     function notifyGuestVisualProgress() {
@@ -334,7 +400,7 @@
     }
 
     function resetGuestVisualStream() {
-        hostVisualEventSeq = 0;
+        hostVisualEventLedger.reset();
         guestVisualTasks.clear();
         guestVisualEventQueue.reset();
         Array.from(guestVisualWaiters).forEach(check => check(true));
@@ -427,7 +493,7 @@
         const sent = sendRaw({
             t: "snapshot",
             seq: nextSequence,
-            eventSeq: hostVisualEventSeq,
+            eventSeq: hostVisualEventLedger.committed,
             state: snapshot.state,
             privateState: snapshot.privateState
         });
@@ -1857,9 +1923,11 @@
         },
         getRowSideUserId: getRowSideUserId,
         sendMoveHint: sendMoveHint,
+        commitMoveHint: commitMoveHint,
         getVisualStreamState() {
             return {
-                sent: hostVisualEventSeq,
+                sent: hostVisualEventLedger.sent,
+                committed: hostVisualEventLedger.committed,
                 received: guestVisualEventQueue.sequence,
                 activeTasks: guestVisualTasks.size
             };
