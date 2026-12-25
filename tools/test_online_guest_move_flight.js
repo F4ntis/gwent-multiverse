@@ -349,8 +349,8 @@ assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
 for (const asset of [
     "js/online-match.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
-    "js/gwent-systems.js?v=20261225-flight-identity-v2",
-    "style.css?v=20261225-flight-identity-v2"
+    "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
+    "style.css?v=20261225-online-flight-landing-v3"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
 
 console.log("Guest move identity, destination mapping, flight geometry and preview layout tests passed.");
