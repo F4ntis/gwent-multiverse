@@ -229,6 +229,11 @@ assert.match(online, /rowDest: dest instanceof Row \? dest : null/);
 assert.match(online, /removeMoveFlight\(entry, true\)/);
 assert.match(css, /\.field-row\s*>\s*\.row-cards\s*>\s*\.online-row-flight-slot\s*\{/);
 
+assert.match(boardSource, /board\.getRow\(card, rowName, this\)/,
+  "String row selections must be resolved using the player executing the action.");
+assert.match(boardSource, /board\.moveTo\(card, targetRow, this\.hand\)/,
+  "A resolved Row object must be passed to moveTo so card.holder cannot remap it.");
+
 const resetMatch = boot.match(/function onlineRestoreResetRowCardLayout\(card\)\s*\{([\s\S]*?)\n\}/);
 assert.ok(resetMatch, "Row cards must be cleared of stale movement styles before insertion.");
 assert.match(resetMatch[1], /style\.transform\s*=\s*""/);
