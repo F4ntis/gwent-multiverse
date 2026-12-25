@@ -1302,6 +1302,12 @@ class Board {
 			if (hintSource && window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
 				window.GwentOnlineMatch.pushSnapshot();
 		} finally {
+			// A move_hint is only snapshot-visible after the authoritative model
+			// has completed the same move. This prevents intermediate snapshots
+			// from rolling back later cards in a multi-card effect.
+			if (hintSource && window.GwentOnlineMatch &&
+				typeof window.GwentOnlineMatch.commitMoveHint === "function")
+				window.GwentOnlineMatch.commitMoveHint(card);
 			if (playedFromHand) delete card.playedFromHand;
 			if (preserveBoardState) delete card.preserveBoardState;
 		}
@@ -1311,8 +1317,14 @@ class Board {
 	async addCardToRow(card, row_name, player, source, options = {}) {
 		let row = this.getRow(card, row_name, player);
 		const hinted = this.announceMove(card, row, source, options);
-		await translateTo(card, source, row);
-		await row.addCard(card);
+		try {
+			await translateTo(card, source, row);
+			await row.addCard(card);
+		} finally {
+			if (hinted && window.GwentOnlineMatch &&
+				typeof window.GwentOnlineMatch.commitMoveHint === "function")
+				window.GwentOnlineMatch.commitMoveHint(card);
+		}
 		if (hinted && !options.deferSnapshot &&
 			window.GwentOnlineMatch && window.GwentOnlineMatch.pushSnapshot)
 			window.GwentOnlineMatch.pushSnapshot();
