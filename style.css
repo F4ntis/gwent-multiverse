@@ -476,19 +476,21 @@ main > .card-preview > .card-lg {
 }
 
 main > .card-preview > .card-description {
-	top: 43.1cqw;
-	left: 67.95cqw;
+	/* Align the panel's right edge with the card artwork and give the text
+	   enough vertical room to remain readable on the 16:9 board. */
+	top: 42.9cqw;
+	left: 67.28cqw;
 	width: 29.12cqw;
-	height: 7.87cqw;
+	height: 10.8cqw;
 	box-sizing: border-box;
-	padding: .42cqw .72cqw .38cqw;
+	padding: .58cqw .82cqw .52cqw;
 	border: .1cqw solid #ffffff57;
-	border-width: .1cqw 0;
+	border-radius: .42cqw;
 	display: grid;
-	grid-template-columns: 2.45cqw minmax(0, 1fr);
+	grid-template-columns: 2.85cqw minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr);
-	column-gap: .55cqw;
-	row-gap: .2cqw;
+	column-gap: .62cqw;
+	row-gap: .28cqw;
 	align-items: center;
 	overflow: hidden;
 }
@@ -499,10 +501,10 @@ main > .card-preview > .card-description > div {
 	grid-row: 1 / span 2;
 	align-self: center;
 	justify-self: center;
-	width: 1.95cqw;
-	height: 1.95cqw;
-	min-width: 11px;
-	min-height: 11px;
+	width: 2.35cqw;
+	height: 2.35cqw;
+	min-width: 15px;
+	min-height: 15px;
 	margin: 0;
 	background-size: contain;
 	background-repeat: no-repeat;
@@ -520,9 +522,9 @@ main > .card-preview > .card-description > h1 {
 	min-width: 0;
 	margin: 0;
 	padding: 0;
-	font-size: clamp(9px, 1cqw, 18px);
-	line-height: 1.05;
-	text-align: center;
+	font-size: clamp(12px, 1.35cqw, 22px);
+	line-height: 1.08;
+	text-align: left;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -537,16 +539,17 @@ main > .card-preview > .card-description > p {
 	width: auto;
 	height: auto;
 	min-width: 0;
+	min-height: 0;
 	max-height: 100%;
 	margin: 0;
 	padding: 0;
-	font-size: clamp(8px, .88cqw, 15px);
-	line-height: 1.16;
-	text-align: center;
+	font-size: clamp(10px, 1.15cqw, 18px);
+	line-height: 1.22;
+	text-align: left;
 	overflow: hidden;
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 3;
+	-webkit-line-clamp: 4;
 }
 
 /* ------- carousel ------------- */
