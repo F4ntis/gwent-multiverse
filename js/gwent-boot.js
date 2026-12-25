@@ -245,7 +245,6 @@ function onlineRestoreResetRowCardLayout(card) {
 	style.top = "";
 	style.bottom = "";
 	style.transform = "";
-	style.transition = "";
 	style.marginLeft = "";
 	style.marginRight = "";
 	style.marginTop = "";
