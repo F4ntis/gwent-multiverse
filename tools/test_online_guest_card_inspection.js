@@ -7,10 +7,12 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const boot = fs.readFileSync(path.join(root, "js", "gwent-boot.js"), "utf8");
 const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
+const boardSource = fs.readFileSync(path.join(root, "js", "gwent-board.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
-    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v7-public-inspector") &&
+    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v8-readonly-board-cards") &&
+        html.includes("js/gwent-board.js?v=20261225-online-v6-authoritative-v3-click-surface-only") &&
         html.includes("style.css?v=20261225-online-card-inspector-v6-static-hover-full-size-entry");
 }
 
@@ -96,7 +98,10 @@ assert.deepEqual(background.classList.removed, ["noclick"]);
 // When the guest is locked out of gameplay, card clicks are routed to inspection,
 // not normal selection and not a network intent.
 const selectBody = extractBody(ui, "async selectCard(card)");
-const select = new Function("return async function selectCard(card) {" + selectBody + "};")();
+const makeSelect = new Function("player_me",
+    "return async function selectCard(card) {" + selectBody + "};"
+);
+const select = makeSelect(null);
 let routedCard = null;
 select.call({
     previewCard: null,
@@ -110,6 +115,7 @@ select.call({
     const localPlayer = { hand: { cards: [] } };
     const ownHandCard = { row: "close", holder: localPlayer };
     const localLeader = { row: "leader", holder: localPlayer };
+    const selectForLocalPlayer = makeSelect(localPlayer);
     const publicCard = { row: "ranged", holder: { hand: { cards: [] } } };
     const hiddenOpponentCard = { row: "close", holder: {} };
     const opponentPlayer = { hand: { cards: [hiddenOpponentCard] } };
@@ -128,17 +134,37 @@ select.call({
 
     // An unlocked guest can inspect public cards, while own-hand selection still enters normal gameplay.
     let inspectedPublic = null;
-    await select.call({
+    await selectForLocalPlayer.call({
         previewCard: null,
+        previewIsInspection: false,
         isReadOnlyGuestInspection() { return false; },
         isOnlinePublicCardInspection() { return true; },
         inspectCard(value) { inspectedPublic = value; }
     }, publicCard);
     assert.equal(inspectedPublic, publicCard);
 
+    // Reproduce the reported bug: clicking an already-placed board unit with
+    // no active action must open read-only details, never an actionable preview.
+    let boardCardInspected = null;
+    let boardCardShownAsPlayable = false;
+    const boardUnit = { row: "close", holder: { hand: { cards: [] } }, elem: {} };
+    await selectForLocalPlayer.call({
+        previewCard: null,
+        previewIsInspection: false,
+        isReadOnlyGuestInspection() { return false; },
+        isOnlinePublicCardInspection() { return false; },
+        inspectCard(value) { boardCardInspected = value; },
+        setSelectable() { boardCardShownAsPlayable = true; },
+        showPreview() { boardCardShownAsPlayable = true; }
+    }, boardUnit);
+    assert.equal(boardCardInspected, boardUnit,
+        "Clicking a unit already on the battlefield must open read-only inspection.");
+    assert.equal(boardCardShownAsPlayable, false,
+        "A battlefield unit must never be treated like a hand card that can be played again.");
+
     let switchedInspectorCard = null;
     const publicCard2 = { row: "close", holder: { hand: { cards: [] } } };
-    await select.call({
+    await selectForLocalPlayer.call({
         previewCard: publicCard,
         previewIsInspection: true,
         isReadOnlyGuestInspection() { return false; },
@@ -149,8 +175,9 @@ select.call({
         "Clicking a second public card must replace the inspector preview, not become an action target.");
 
     let selectedHandCard = null;
-    await select.call({
+    await selectForLocalPlayer.call({
         previewCard: null,
+        previewIsInspection: false,
         isReadOnlyGuestInspection() { return false; },
         isOnlinePublicCardInspection() { return false; },
         setSelectable() {},
@@ -160,7 +187,7 @@ select.call({
 
     // A public card clicked while a decoy/swap target is selected must remain a valid target click.
     let wronglyInspectedTarget = null;
-    await select.call({
+    await selectForLocalPlayer.call({
         previewCard: { isDecoy() { return false; }, isDecoySwap() { return false; } },
         previewIsInspection: false,
         isReadOnlyGuestInspection() { return false; },
@@ -168,6 +195,45 @@ select.call({
         inspectCard(value) { wronglyInspectedTarget = value; }
     }, publicCard);
     assert.equal(wronglyInspectedTarget, null, "Card inspection must not steal an active target-selection click.");
+
+    // Selecting another row while a public card inspector is open must only
+    // close the inspector. It must not dispatch rowSelected or issue a move.
+    const selectRowBody = extractBody(ui, "async selectRow(row)");
+    let rowDispatchCount = 0;
+    const selectRow = new Function("EventManager",
+        "return async function selectRow(row) {" + selectRowBody + "};"
+    )({ rowSelected: { dispatch() { rowDispatchCount++; } } });
+    let inspectionClosed = 0;
+    const rowContext = {
+        previewIsInspection: true,
+        hidePreview() { inspectionClosed++; this.previewIsInspection = false; }
+    };
+    await selectRow.call(rowContext, { type: "ranged" });
+    assert.equal(inspectionClosed, 1,
+        "Clicking a row while inspecting must close the read-only preview.");
+    assert.equal(rowDispatchCount, 0,
+        "Read-only inspection must not dispatch a row selection.");
+
+    // A row's capture listener must ignore clicks originating from a card;
+    // otherwise one card click is also interpreted as a row click.
+    const clickHandlerBody = extractBody(boardSource, "function handleBoardContainerClick(row, event)");
+    const rowSelections = [];
+    const handleBoardClick = new Function("ui",
+        "return function handleBoardContainerClick(row, event) {" + clickHandlerBody + "};"
+    )({ selectRow(row) { rowSelections.push(row); } });
+    const rowTarget = {};
+    handleBoardClick(rowTarget, { target: { closest(selector) {
+        assert.equal(selector, ".card");
+        return {};
+    } } });
+    assert.equal(rowSelections.length, 0,
+        "Clicking a card must not also select its containing row.");
+    handleBoardClick(rowTarget, { target: { closest() { return null; } } });
+    assert.deepEqual(rowSelections, [rowTarget],
+        "Clicking empty row space must still select that row.");
+    assert.match(boardSource, /this\.elem\?\.addEventListener\("click", event => handleBoardContainerClick\(this, event\), true\)/);
+    assert.match(boardSource, /this\.elem_special\?\.addEventListener\("click", event => handleBoardContainerClick\(this, event\)\)/);
+    assert.match(boardSource, /this\.elem\.addEventListener\("click", event => handleBoardContainerClick\(this, event\)\)/);
 
     // Online hand selection forces the full preview even for a plain unit.
     const showPreviewBody = extractBody(ui, "showPreview(card, allowClose = true)");
