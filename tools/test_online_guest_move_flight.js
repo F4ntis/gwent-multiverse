@@ -111,7 +111,7 @@ assert.equal(visualCopy._onlineFlightSourceCard, sourceCard);
 assert.equal(visualCopy.onlineStandIn, false);
 assert.equal(overlayRoot.appended, clonedElem);
 assert.equal(clonedElem.style.position, "fixed");
-assert.equal(clonedElem.style.left, "115.72px");
+assert.equal(clonedElem.style.left, "114.72px");
 assert.equal(clonedElem.style.top, "444.12px");
 assert.equal(clonedElem.style.width, "108.56px");
 assert.equal(clonedElem.style.height, "155.76px");
@@ -153,7 +153,7 @@ assert.equal(positionStandIn({ elem: overlayBody }, { hidden_elem: remoteAnchor 
 assert.equal(styledStandIn, true);
 assert.equal(remoteOverlayRoot.appended, overlayBody);
 assert.equal(overlayBody.style.position, "fixed");
-assert.equal(overlayBody.style.left, "733.74px");
+assert.equal(overlayBody.style.left, "734.78px");
 assert.equal(overlayBody.style.top, "24.53px");
 assert.equal(overlayBody.style.width, "68.44px");
 assert.equal(overlayBody.style.height, "97.94px");
@@ -491,7 +491,7 @@ assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v11-card-scale-v6",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v12-card-scale-v7",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
     "style.css?v=20261225-online-flight-landing-v4"
