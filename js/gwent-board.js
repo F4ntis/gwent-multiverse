@@ -1258,7 +1258,11 @@ class Board {
 	announceMove(card, dest, source, options = {}) {
 		if (!game.onlineMatchContext || !source || !card || !card.holder) return false;
 		if (!(dest instanceof Row || dest === weather)) return false;
-		const kind = source === card.holder.hand ? "hand" : source === card.holder.deck ? "deck" :
+		// The source container is authoritative. card.holder can change during
+		// Decoy/Take Control/Mind Trick effects and must not relabel the mover.
+		const sourceIsPlayerHand = source === player_me.hand || source === player_op.hand;
+		const kind = sourceIsPlayerHand ? "hand" :
+			source === card.holder.deck ? "deck" :
 			source === card.holder.grave ? "grave" : null;
 		if (!kind || !window.GwentOnlineMatch ||
 			typeof window.GwentOnlineMatch.pushSnapshot !== "function") return false;
@@ -1268,7 +1272,7 @@ class Board {
 		// snapshot reconciliation, which gives each card its own final row slot.
 		if (kind === "hand" && !options.suppressMoveHint &&
 			typeof window.GwentOnlineMatch.sendMoveHint === "function") {
-			window.GwentOnlineMatch.sendMoveHint(card, dest, kind);
+			window.GwentOnlineMatch.sendMoveHint(card, dest, kind, source);
 		}
 		return true;
 	}
