@@ -910,8 +910,8 @@
     // the scaled bounds keeps the original hand/slot anchor unchanged.
     function getMoveFlightBounds(rect) {
         const scale = 1.08;
-        const width = rect.width * scale;
-        const height = rect.height * scale;
+        const width = Math.round(rect.width * scale * 100) / 100;
+        const height = Math.round(rect.height * scale * 100) / 100;
         return {
             left: rect.left - (width - rect.width) / 2,
             top: rect.top - (height - rect.height) / 2,
