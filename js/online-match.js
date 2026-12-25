@@ -906,6 +906,20 @@
         Array.from(card.elem.children).forEach(child => { child.style.position = "relative"; });
     }
 
+    // Flight stand-ins are slightly larger than their source cards. Centering
+    // the scaled bounds keeps the original hand/slot anchor unchanged.
+    function getMoveFlightBounds(rect) {
+        const scale = 1.08;
+        const width = rect.width * scale;
+        const height = rect.height * scale;
+        return {
+            left: rect.left - (width - rect.width) / 2,
+            top: rect.top - (height - rect.height) / 2,
+            width: width,
+            height: height
+        };
+    }
+
     // Position an opponent card at the hidden-hand anchor using viewport
     // coordinates. This gives both visual flights the same fixed overlay path.
     function positionMoveStandInAtHand(card, hand) {
@@ -915,16 +929,17 @@
         if (!anchor || typeof anchor.getBoundingClientRect !== "function") return false;
         const rect = anchor.getBoundingClientRect();
         if (!rect || !(rect.width > 0) || !(rect.height > 0)) return false;
+        const bounds = getMoveFlightBounds(rect);
 
         styleStandIn(card);
         Object.assign(card.elem.style, {
             position: "fixed",
-            left: rect.left + "px",
-            top: rect.top + "px",
+            left: bounds.left + "px",
+            top: bounds.top + "px",
             right: "auto",
             bottom: "auto",
-            width: rect.width + "px",
-            height: rect.height + "px",
+            width: bounds.width + "px",
+            height: bounds.height + "px",
             boxSizing: "border-box",
             margin: "0",
             marginLeft: "0",
@@ -978,6 +993,7 @@
         const sourceElem = sourceCard.elem;
         const rect = sourceElem.getBoundingClientRect();
         if (!rect || !(rect.width > 0) || !(rect.height > 0)) return null;
+        const bounds = getMoveFlightBounds(rect);
 
         const elem = sourceElem.cloneNode(true);
         if (!elem || !elem.style) return null;
@@ -1001,12 +1017,12 @@
 
         Object.assign(elem.style, {
             position: "fixed",
-            left: rect.left + "px",
-            top: rect.top + "px",
+            left: bounds.left + "px",
+            top: bounds.top + "px",
             right: "auto",
             bottom: "auto",
-            width: rect.width + "px",
-            height: rect.height + "px",
+            width: bounds.width + "px",
+            height: bounds.height + "px",
             boxSizing: "border-box",
             margin: "0",
             marginLeft: "0",
