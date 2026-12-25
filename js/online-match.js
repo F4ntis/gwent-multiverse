@@ -898,6 +898,84 @@
         Array.from(card.elem.children).forEach(child => { child.style.position = "relative"; });
     }
 
+    // The guest's own Card object must stay in the authoritative hand until the
+    // host snapshot commits the move. Animate a DOM-only copy so this path has
+    // the same temporary-element lifecycle as an opponent card flight.
+    function createGuestOwnMoveStandIn(sourceCard) {
+        if (!sourceCard || !sourceCard.elem || !sourceCard.elem.style ||
+            typeof sourceCard.elem.cloneNode !== "function" ||
+            !Number.isSafeInteger(sourceCard.uid) ||
+            typeof document === "undefined" || !document.body) return null;
+
+        const sourceElem = sourceCard.elem;
+        const rect = sourceElem.getBoundingClientRect();
+        if (!rect || !(rect.width > 0) || !(rect.height > 0)) return null;
+
+        const elem = sourceElem.cloneNode(true);
+        if (!elem || !elem.style) return null;
+        if (typeof elem.removeAttribute === "function") elem.removeAttribute("id");
+        if (typeof elem.querySelectorAll === "function") {
+            Array.from(elem.querySelectorAll("[id]")).forEach(child => {
+                if (child && typeof child.removeAttribute === "function")
+                    child.removeAttribute("id");
+            });
+        }
+        if (elem.classList) {
+            elem.classList.remove("online-guest-inspectable");
+            elem.classList.remove("online-card-enter");
+            elem.classList.remove("online-card-move");
+        }
+
+        Object.assign(elem.style, {
+            position: "fixed",
+            left: rect.left + "px",
+            top: rect.top + "px",
+            right: "auto",
+            bottom: "auto",
+            width: rect.width + "px",
+            height: rect.height + "px",
+            boxSizing: "border-box",
+            margin: "0",
+            marginLeft: "0",
+            marginRight: "0",
+            marginTop: "0",
+            marginBottom: "0",
+            flex: "none",
+            minWidth: "0",
+            zIndex: "9999",
+            pointerEvents: "none",
+            visibility: "visible",
+            transform: "none",
+            transition: "none",
+            animation: "none"
+        });
+        if (typeof elem.setAttribute === "function")
+            elem.setAttribute("aria-hidden", "true");
+
+        // Keep the board as the query container for cqw-based card contents.
+        const root = document.querySelector("main") || document.body;
+        if (!root || typeof root.appendChild !== "function") return null;
+        try {
+            root.appendChild(elem);
+        } catch (error) {
+            if (elem.parentElement && typeof elem.parentElement.removeChild === "function")
+                elem.parentElement.removeChild(elem);
+            return null;
+        }
+
+        const standIn = Object.create(Object.getPrototypeOf(sourceCard));
+        Object.assign(standIn, sourceCard);
+        standIn.elem = elem;
+        standIn.onlineStandIn = false;
+        standIn._onlineFlightSourceCard = sourceCard;
+        standIn._onlineFlightSourceVisibility = sourceElem.style.visibility;
+
+        // Leave the original in its hand slot but hide it until reconciliation.
+        sourceElem.style.visibility = "hidden";
+        sourceCard._onlineMoveFlight = true;
+        return standIn;
+    }
+
     let moveFlights = [];
 
     function findMoveFlight(uid) {
@@ -912,7 +990,9 @@
         const elem = entry.card && entry.card.elem;
         if (elem) {
             if (entry.temporary) {
-                elem.remove();
+                if (typeof elem.remove === "function") elem.remove();
+                else if (elem.parentElement && typeof elem.parentElement.removeChild === "function")
+                    elem.parentElement.removeChild(elem);
             } else if (!preserveFlightVisual) {
                 if (typeof restoreOnlineRowFlightStyles === "function")
                     restoreOnlineRowFlightStyles(entry.card);
@@ -926,6 +1006,16 @@
                 delete entry.card._onlineMoveFlight;
             }
         }
+        // A rejected/expired overlay flight must reveal its real source card.
+        // On a matched snapshot keep it hidden: the restore path will place and
+        // reveal that same model object in its authoritative destination.
+        if (entry.sourceCard && !preserveFlightVisual) {
+            if (entry.sourceCard.elem && entry.sourceCard.elem.style) {
+                entry.sourceCard.elem.style.visibility =
+                    typeof entry.sourceVisibility === "string" ? entry.sourceVisibility : "";
+            }
+            delete entry.sourceCard._onlineMoveFlight;
+        }
         if (!preserveRowLayout && entry.rowDest &&
             !moveFlights.some(item => item.rowDest === entry.rowDest) &&
             typeof clearOnlineRowFlightPreview === "function") {
@@ -937,7 +1027,8 @@
         if (!card || !card.elem || !source || !dest) return null;
         const uid = Number.isSafeInteger(message.uid) ? message.uid : null;
         if (uid !== null && findMoveFlight(uid)) return null;
-        if (temporary) styleStandIn(card);
+        if (temporary && !card._onlineFlightSourceCard) styleStandIn(card);
+        else if (temporary) card.onlineStandIn = false;
         else card._onlineMoveFlight = true;
         const entry = {
             uid: uid,
@@ -951,6 +1042,8 @@
             rowDest: dest instanceof Row ? dest : null,
             card: card,
             temporary: Boolean(temporary),
+            sourceCard: card._onlineFlightSourceCard || null,
+            sourceVisibility: card._onlineFlightSourceVisibility,
             saved: {
                 ml: card.elem.style.marginLeft,
                 mr: card.elem.style.marginRight
@@ -1077,7 +1170,16 @@
                 }
             }
             if (!existing || !existing.elem || existing.name !== message.name) return null;
-            return startMoveFlight(message, existing, player_me.hand, dest, false);
+
+            // Prefer a visual clone for a UID-addressable move. This prevents
+            // the live hand card from reflowing or being reparented before the
+            // authoritative snapshot, and matches the opponent-flight path.
+            if (!Number.isSafeInteger(message.uid) || findMoveFlight(message.uid))
+                return startMoveFlight(message, existing, player_me.hand, dest, false);
+            const standIn = createGuestOwnMoveStandIn(existing);
+            if (!standIn)
+                return startMoveFlight(message, existing, player_me.hand, dest, false);
+            return startMoveFlight(message, standIn, player_me.hand, dest, true);
         } catch (error) {
             // A failed cosmetic event must never interrupt the real snapshot.
             return null;
@@ -1150,7 +1252,7 @@
         }
         return Promise.all(matched.map(entry => Promise.resolve(entry.promise).catch(() => {}))).then(() => {
             const skip = new Set(matched.filter(entry => entry.uid !== null).map(entry => entry.uid));
-            matched.forEach(entry => removeMoveFlight(entry, true, !entry.temporary));
+            matched.forEach(entry => removeMoveFlight(entry, true, true));
             window.GwentSkipFlipUids = skip;
         });
     }
