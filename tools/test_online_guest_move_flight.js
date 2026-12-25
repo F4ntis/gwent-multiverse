@@ -65,10 +65,10 @@ const cardDict = [
 
 const moveFlightBoundsBody = extractBody(match, "function getMoveFlightBounds(rect)");
 const getMoveFlightBounds = new Function("rect", moveFlightBoundsBody);
-assert.match(moveFlightBoundsBody, /const scale = 1\.55;/, "Online card flights must be 55% larger than their source cards.");
+assert.match(moveFlightBoundsBody, /const scale = 1\.75;/, "Online card flights must be 55% larger than their source cards.");
 const centeredBounds = getMoveFlightBounds({ left: 10, top: 20, width: 100, height: 140 });
-assert.equal(centeredBounds.width, 155);
-assert.ok(Math.abs(centeredBounds.height - 217) < 1e-9);
+assert.equal(centeredBounds.width, 175);
+assert.ok(Math.abs(centeredBounds.height - 245) < 1e-9);
 assert.ok(Math.abs(centeredBounds.left + centeredBounds.width / 2 - 60) < 1e-9);
 assert.ok(Math.abs(centeredBounds.top + centeredBounds.height / 2 - 90) < 1e-9);
 
@@ -112,10 +112,10 @@ assert.equal(visualCopy._onlineFlightSourceCard, sourceCard);
 assert.equal(visualCopy.onlineStandIn, false);
 assert.equal(overlayRoot.appended, clonedElem);
 assert.equal(clonedElem.style.position, "fixed");
-assert.equal(clonedElem.style.left, "97.7px");
-assert.equal(clonedElem.style.top, "419.7px");
-assert.equal(clonedElem.style.width, "142.6px");
-assert.equal(clonedElem.style.height, "204.6px");
+assert.equal(clonedElem.style.left, "88.5px");
+assert.equal(clonedElem.style.top, "406.5px");
+assert.equal(clonedElem.style.width, "161px");
+assert.equal(clonedElem.style.height, "231px");
 assert.equal(clonedElem.style.pointerEvents, "none");
 assert.equal(clonedElem.idRemoved, true);
 assert.deepEqual(removedChildIds, ["id"]);
@@ -154,10 +154,10 @@ assert.equal(positionStandIn({ elem: overlayBody }, { hidden_elem: remoteAnchor 
 assert.equal(styledStandIn, true);
 assert.equal(remoteOverlayRoot.appended, overlayBody);
 assert.equal(overlayBody.style.position, "fixed");
-assert.equal(overlayBody.style.left, "724.05px");
-assert.equal(overlayBody.style.top, "9.17px");
-assert.equal(overlayBody.style.width, "89.9px");
-assert.equal(overlayBody.style.height, "128.65px");
+assert.equal(overlayBody.style.left, "718.25px");
+assert.equal(overlayBody.style.top, "0.88px");
+assert.equal(overlayBody.style.width, "101.5px");
+assert.equal(overlayBody.style.height, "145.25px");
 assert.equal(overlayBody.children[0].style.position, "relative");
 assert.equal(overlayBody.style.pointerEvents, "none");
 
@@ -495,25 +495,28 @@ const onlineDescriptionRule = css.match(/main\s*>\s*\.card-preview\.online-card-
 const onlineIconRule = css.match(/main\s*>\s*\.card-preview\.online-card-preview\s*>\s*\.card-description\s*>\s*div\s*\{([^}]+)\}/);
 assert.ok(onlinePreviewRule && onlineIconRule && onlineTitleRule && onlineDescriptionRule,
     "Online matches must have their own card-description layout.");
-assert.match(onlinePreviewRule[1], /grid-template-columns\s*:\s*4\.1cqw\s+minmax\(0,\s*1fr\)\s*;/);
-assert.match(onlinePreviewRule[1], /height\s*:\s*14\.05cqw\s*;/);
-assert.match(onlineIconRule[1], /width\s*:\s*clamp\(28px,\s*3\.15cqw,\s*58px\)\s*;/);
+assert.match(onlinePreviewRule[1], /grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s*;/);
+assert.match(onlinePreviewRule[1], /height\s*:\s*12\.6cqw\s*;/);
+assert.match(onlineIconRule[1], /width\s*:\s*clamp\(36px,\s*3\.35cqw,\s*66px\)\s*;/);
 assert.match(onlineIconRule[1], /border-radius\s*:\s*50%\s*;/);
-assert.match(onlineTitleRule[1], /font-size\s*:\s*clamp\(17px,\s*1\.9cqw,\s*30px\)/);
-assert.match(onlineTitleRule[1], /text-align\s*:\s*left\s*;/);
-assert.match(onlineDescriptionRule[1], /font-size\s*:\s*clamp\(14px,\s*1\.55cqw,\s*24px\)/);
-assert.match(onlineDescriptionRule[1], /-webkit-line-clamp\s*:\s*5\s*;/);
-assert.match(onlineDescriptionRule[1], /text-align\s*:\s*left\s*;/);
+assert.match(onlineTitleRule[1], /font-size\s*:\s*clamp\(22px,\s*2\.25cqw,\s*40px\)/);
+assert.match(onlineTitleRule[1], /text-align\s*:\s*center\s*;/);
+assert.match(onlineDescriptionRule[1], /font-size\s*:\s*clamp\(16px,\s*1\.58cqw,\s*26px\)/);
+assert.match(onlineDescriptionRule[1], /display\s*:\s*block\s*;/);
+assert.match(onlineDescriptionRule[1], /text-align\s*:\s*center\s*;/);
+assert.match(onlineIconRule[1], /grid-row\s*:\s*1\s*;/);
+assert.match(onlineTitleRule[1], /grid-row\s*:\s*2\s*;/);
+assert.match(onlineDescriptionRule[1], /grid-row\s*:\s*3\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1] + onlineTitleRule[1] + onlineDescriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v15-card-scale-55",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v16-card-scale-75",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
-    "style.css?v=20261225-online-card-inspector-v2-55-icon"
+    "style.css?v=20261225-online-card-inspector-v3-description-fit"
 ]) assert.ok(html.includes(asset), "The browser must fetch " + asset);
 
-assert.ok(css.includes("/* Online 1vs1 card inspector — enlarged faction emblem and balanced text layout. */"),
+assert.ok(css.includes("/* Online 1vs1 card inspector — compact frame with a large centered ability emblem, title and fitting text. */"),
     "Online card descriptions must use the dedicated centered layout.");
 assert.ok(css.includes("/* Online visual refresh v2 — aged gold and forest glass */"),
     "The refreshed online button and lobby theme must be present in style.css.");

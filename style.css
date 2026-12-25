@@ -552,68 +552,69 @@ main > .card-preview > .card-description > p {
 	-webkit-line-clamp: 4;
 }
 
-/* Online 1vs1 card inspector — enlarged faction emblem and balanced text layout. */
+/* Online 1vs1 card inspector — compact frame with a large centered ability emblem, title and fitting text. */
 main > .card-preview.online-card-preview > .card-description {
-	top: 41.95cqw;
-	height: 14.05cqw;
-	padding: .68cqw .88cqw;
-	grid-template-columns: 4.1cqw minmax(0, 1fr);
-	grid-template-rows: auto minmax(0, 1fr);
-	column-gap: .62cqw;
-	row-gap: .3cqw;
+	top: 42.9cqw;
+	left: 68.6cqw;
+	width: 27.8cqw;
+	height: 12.6cqw;
+	padding: .42cqw .68cqw .48cqw;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: 3.45cqw auto minmax(0, 1fr);
+	column-gap: 0;
+	row-gap: .16cqw;
 	align-content: stretch;
 	align-items: center;
 	justify-items: stretch;
-	text-align: left;
+	text-align: center;
+	border-radius: .34cqw;
 }
 main > .card-preview.online-card-preview > .card-description > div {
 	position: static;
 	grid-column: 1;
-	grid-row: 1 / span 2;
+	grid-row: 1;
 	align-self: center;
 	justify-self: center;
-	width: clamp(28px, 3.15cqw, 58px);
-	height: clamp(28px, 3.15cqw, 58px);
-	min-width: 24px;
-	min-height: 24px;
-	max-width: 58px;
-	max-height: 58px;
+	width: clamp(36px, 3.35cqw, 66px);
+	height: clamp(36px, 3.35cqw, 66px);
+	min-width: 32px;
+	min-height: 32px;
+	max-width: 66px;
+	max-height: 66px;
 	margin: 0;
-	border: .07cqw solid rgba(218, 165, 32, .62);
+	border: .07cqw solid rgba(218, 165, 32, .68);
 	border-radius: 50%;
 	background-color: rgba(5, 8, 7, .76);
-	background-size: 76% auto;
+	background-size: 82% auto;
 	background-repeat: no-repeat;
 	background-position: center;
 	box-shadow: 0 0 .45cqw rgba(218, 165, 32, .2), inset 0 0 .35cqw rgba(255, 255, 255, .07);
 }
 main > .card-preview.online-card-preview > .card-description > h1 {
 	position: static;
-	grid-column: 2;
-	grid-row: 1;
-	align-self: end;
+	grid-column: 1;
+	grid-row: 2;
+	align-self: center;
 	justify-self: stretch;
-	width: auto;
+	width: 100%;
 	height: auto;
 	min-width: 0;
-	max-height: 2.55cqw;
+	max-height: 2.5cqw;
 	margin: 0;
 	padding: 0 .12cqw;
-	font-size: clamp(17px, 1.9cqw, 30px);
-	line-height: 1.08;
-	text-align: left;
+	font-size: clamp(22px, 2.25cqw, 40px);
+	font-weight: 700;
+	line-height: 1;
+	text-align: center;
 	white-space: normal;
 	overflow: hidden;
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
 	overflow-wrap: anywhere;
 }
 main > .card-preview.online-card-preview > .card-description > p {
 	position: static;
-	grid-column: 2;
-	grid-row: 2;
-	align-self: start;
+	grid-column: 1;
+	grid-row: 3;
+	align-self: center;
 	justify-self: stretch;
 	width: 100%;
 	height: auto;
@@ -621,41 +622,39 @@ main > .card-preview.online-card-preview > .card-description > p {
 	min-height: 0;
 	max-height: 100%;
 	margin: 0;
-	padding: .08cqw .12cqw 0;
-	font-size: clamp(14px, 1.55cqw, 24px);
-	line-height: 1.2;
-	text-align: left;
+	padding: .04cqw .12cqw 0;
+	font-size: clamp(16px, 1.58cqw, 26px);
+	line-height: 1.12;
+	font-weight: 600;
+	text-align: center;
 	overflow: hidden;
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 5;
+	display: block;
 	overflow-wrap: anywhere;
+	word-break: normal;
 }
 @media (max-width: 760px) {
 	main > .card-preview.online-card-preview > .card-description {
-		top: 41.8cqw;
-		height: 14.2cqw;
-		padding: .75cqw .9cqw;
-		grid-template-columns: 3.85cqw minmax(0, 1fr);
-		column-gap: .55cqw;
-		row-gap: .22cqw;
+		top: 42.8cqw;
+		height: 12.7cqw;
+		padding: .48cqw .7cqw;
+		grid-template-rows: 3.35cqw auto minmax(0, 1fr);
+		row-gap: .14cqw;
 	}
 	main > .card-preview.online-card-preview > .card-description > div {
-		width: clamp(24px, 3.2cqw, 36px);
-		height: clamp(24px, 3.2cqw, 36px);
-		min-width: 22px;
-		min-height: 22px;
-		max-width: 36px;
-		max-height: 36px;
+		width: clamp(30px, 3.25cqw, 42px);
+		height: clamp(30px, 3.25cqw, 42px);
+		min-width: 28px;
+		min-height: 28px;
+		max-width: 42px;
+		max-height: 42px;
 	}
 	main > .card-preview.online-card-preview > .card-description > h1 {
-		font-size: clamp(14px, 1.9cqw, 18px);
-		max-height: 3.5cqw;
+		font-size: clamp(18px, 2.15cqw, 24px);
+		max-height: 2.5cqw;
 	}
 	main > .card-preview.online-card-preview > .card-description > p {
-		font-size: clamp(12px, 1.55cqw, 15px);
-		line-height: 1.16;
-		-webkit-line-clamp: 5;
+		font-size: clamp(14px, 1.55cqw, 18px);
+		line-height: 1.1;
 	}
 }
 

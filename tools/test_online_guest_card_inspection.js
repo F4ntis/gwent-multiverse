@@ -10,8 +10,8 @@ const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
-    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v4") &&
-        html.includes("style.css?v=20261225-online-card-inspector-v2-55-icon");
+    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v5-description-fit") &&
+        html.includes("style.css?v=20261225-online-card-inspector-v3-description-fit");
 }
 
 function extractBody(source, marker) {
@@ -171,19 +171,26 @@ select.call({
     // The card-description styling is scoped to the live online preview and is reset offline.
     const previewVisualsBody = extractBody(ui, "showPreviewVisuals(card, broadcast = true)");
     const previewClassChanges = [];
+    const previewClasses = new Set();
     const previewPanel = {
         classList: {
-            toggle(name, enabled) { previewClassChanges.push([name, enabled]); },
-            remove(name) { previewClassChanges.push([name, false]); }
+            toggle(name, enabled) {
+                previewClassChanges.push([name, enabled]);
+                if (enabled) previewClasses.add(name); else previewClasses.delete(name);
+            },
+            contains(name) { return previewClasses.has(name); },
+            remove(name) { previewClassChanges.push([name, false]); previewClasses.delete(name); }
         },
         getElementsByClassName() { return [{}]; }
     };
     const showPreviewVisuals = new Function("game", "window", "setCardArtwork",
         "return function showPreviewVisuals(card, broadcast = true) {" + previewVisualsBody + "};"
     )({ onlineMatchContext: { id: "room" } }, {}, () => {});
+    const fitCalls = [];
     const previewContext = {
         preview: previewPanel,
         setDescription() {},
+        fitOnlineDescriptionText(value) { fitCalls.push(value); },
         previewCard: null,
         previewBroadcasted: false
     };
@@ -200,6 +207,33 @@ select.call({
     assert.ok(previewClassChanges.some(([name, enabled]) =>
         name === "online-card-preview" && enabled === false),
         "The online description class must be removed from offline previews.");
+    assert.equal(fitCalls.length, 1,
+        "Adaptive description fitting must run only for online previews.");
+
+    const fitBody = extractBody(ui, "fitOnlineDescriptionText(desc)");
+    const makeTextNode = (baseSize, clientHeight, requiredLines) => ({
+        style: { fontSize: "" },
+        clientHeight,
+        get scrollHeight() {
+            const size = Number.parseFloat(this.style.fontSize) || baseSize;
+            return Math.ceil(size * requiredLines * 1.12);
+        }
+    });
+    const fitTitle = makeTextNode(38, 42, 1);
+    const fitDescription = makeTextNode(26, 82, 5);
+    const fitDescriptionNode = { children: [null, fitTitle, fitDescription] };
+    const fitMethod = new Function("window", "return function fitOnlineDescriptionText(desc) {" + fitBody + "};")({
+        getComputedStyle(node) {
+            return { fontSize: node === fitTitle ? "38px" : "26px" };
+        }
+    });
+    fitMethod.call({}, fitDescriptionNode);
+    assert.ok(Number.parseFloat(fitDescription.style.fontSize) < 26,
+        "Long ability descriptions must shrink only enough to fit their own available space.");
+    assert.ok(fitDescription.scrollHeight <= fitDescription.clientHeight + 1,
+        "The online ability description must not remain clipped after adaptive fitting.");
+    assert.equal(fitTitle.style.fontSize, "38px",
+        "A short title such as Medic must retain its large headline size.");
 
     const inspectRuleStart = css.indexOf(".online-guest-inspectable {");
     assert.notEqual(inspectRuleStart, -1, "Guest public cards must remain clickable in every turn state.");

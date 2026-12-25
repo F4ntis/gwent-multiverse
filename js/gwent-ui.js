@@ -461,6 +461,30 @@ class UI {
 		setCardArtwork(this.preview.getElementsByClassName("card-lg")[0], card);
 		let desc_elem = this.preview.getElementsByClassName("card-description")[0];
 		this.setDescription(card, desc_elem);
+		if (this.preview.classList.contains("online-card-preview"))
+			this.fitOnlineDescriptionText(desc_elem);
+	}
+
+	// Keep long ability text inside the compact online description frame.
+	// The default font stays large; it is reduced only when this specific card overflows.
+	fitOnlineDescriptionText(desc){
+		if (!desc || !desc.children) return;
+		const fitNode = (node, minRatio) => {
+			if (!node || !(node.clientHeight > 0) || !node.style) return;
+			const computedSize = Number.parseFloat(window.getComputedStyle(node).fontSize);
+			if (!Number.isFinite(computedSize) || computedSize <= 0) return;
+			const minSize = Math.max(12, computedSize * minRatio);
+			let size = computedSize;
+			node.style.fontSize = size + "px";
+			let attempts = 0;
+			while (node.scrollHeight > node.clientHeight + 1 && size > minSize && attempts < 48) {
+				size = Math.max(minSize, size - 0.5);
+				node.style.fontSize = size + "px";
+				attempts++;
+			}
+		};
+		fitNode(desc.children[1], 0.72);
+		fitNode(desc.children[2], 0.68);
 	}
 	
 	// Hides the card preview then disables and removes highlighting from card destinations
