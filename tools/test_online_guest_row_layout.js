@@ -492,7 +492,7 @@ assert.match(boot, /onlineFlushRestoredCardAnimations\(\);\s*_oldRects\.clear\(\
 
 // Effects resolve against the connected real card in any active visible
 // container, including the graveyard.
-const effectLookup = online.match(/function findGuestCardForEffect\(uid\)\s*\{([\s\S]*?)\n    \}/);
+const effectLookup = online.match(/function findGuestCardForEffect\(uid(?:, location)?\)\s*\{([\s\S]*?)\n    \}/);
 assert.ok(effectLookup, "Guest effects must resolve cards in any active visible container.");
 assert.match(effectLookup[1], /player_me\.hand/);
 assert.match(effectLookup[1], /player_me\.grave/);
