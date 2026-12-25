@@ -417,6 +417,7 @@ assert.match(moveToMatch[1], /commitMoveHint\(card\)/,
 
 // The production translate() path must complete the flight and remove its
 // transform without starting a second CSS transition back to the source.
+(async function testTranslateLanding() {
 const translateBody = extractBody(systems, "async function translate(elem, x, y, hold)");
 const runTranslate = new Function(
     "document", "game", "sleep",
@@ -447,11 +448,15 @@ assert.equal(committedElem.style.marginLeft, "0.09cqw");
 assert.equal(committedElem.style.marginRight, "0.09cqw");
 assert.equal(committedElem.style.transition, "",
     "The host must clear the landed transform without animating it back to the source.");
-assert.match(translateBody, /elem\\.style\\.transition = "none";\\s*if \\(hold\\)/);
-assert.match(translateBody, /elem\\.style\\.transform = "";[\\s\\S]*?void elem\\.offsetWidth;[\\s\\S]*?elem\\.style\\.transition = "";/);
+assert.match(translateBody, /elem\.style\.transition = "none";\s*if \(hold\)/);
+assert.match(translateBody, /elem\.style\.transform = "";[\s\S]*?void elem\.offsetWidth;[\s\S]*?elem\.style\.transition = "";/);
 
 // Snapshot landing must clear the held transform with transitions disabled.
 const resetCardLayoutBody = extractBody(boot, "function onlineRestoreResetRowCardLayout(card)");
-assert.match(resetCardLayoutBody, /style\\.transition = "none";[\\s\\S]*?style\\.transform = "";[\\s\\S]*?void card\\.elem\\.offsetWidth;[\\s\\S]*?style\\.transition = "";/);
+assert.match(resetCardLayoutBody, /style\.transition = "none";[\s\S]*?style\.transform = "";[\s\S]*?void card\.elem\.offsetWidth;[\s\S]*?style\.transition = "";/);
 
 console.log("Online snapshot placement lifecycle tests passed.");
+})().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
