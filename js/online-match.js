@@ -1168,6 +1168,7 @@
             destSideUserId: message.destSideUserId || null,
             destRowType: message.destRowType || null,
             eventSeq: Number.isSafeInteger(message.eventSeq) ? message.eventSeq : null,
+            localPrediction: message.localPrediction === true,
             rowDest: dest instanceof Row ? dest : null,
             card: card,
             temporary: Boolean(temporary),
@@ -1267,6 +1268,31 @@
             const dest = resolveMoveHintDestination(message);
             if (!dest) return null;
 
+            // Reuse a guest-side prediction when the host confirms the same card move.
+            const uid = Number.isSafeInteger(message.uid) ? message.uid : null;
+            const activeFlight = uid !== null ? findMoveFlight(uid) : null;
+            if (activeFlight) {
+                const seats = game && game.onlineMatchContext && game.onlineMatchContext.seatUsers;
+                const eventMoverUserId = message.moverUserId ||
+                    (seats ? (mover === "guest" ? seats.me : seats.op) : null);
+                const sameMover = activeFlight.mover === mover &&
+                    (!activeFlight.moverUserId || !eventMoverUserId ||
+                        activeFlight.moverUserId === eventMoverUserId);
+                if (sameMover && activeFlight.rowDest === (dest instanceof Row ? dest : null) &&
+                    (dest instanceof Row || activeFlight.dest === message.dest)) {
+                    if (Number.isSafeInteger(message.eventSeq))
+                        activeFlight.eventSeq = message.eventSeq;
+                    activeFlight.localPrediction = false;
+                    activeFlight.moverUserId = eventMoverUserId || activeFlight.moverUserId;
+                    activeFlight.dest = message.dest;
+                    activeFlight.destSideUserId = message.destSideUserId || activeFlight.destSideUserId;
+                    activeFlight.destRowType = message.destRowType || activeFlight.destRowType;
+                    applyMoveHintCardPower(activeFlight.card, message);
+                    return activeFlight.promise;
+                }
+                removeMoveFlight(activeFlight);
+            }
+
             if (mover === "host") {
                 if (typeof player_op === "undefined" || !player_op) return null;
                 const data = findHintCardData(message);
@@ -1318,6 +1344,69 @@
             // A failed cosmetic event must never interrupt the real snapshot.
             return null;
         }
+    }
+
+    // Start the guest's own board flight as soon as the play intent is sent.
+    // The host remains authoritative: the matching move_hint later confirms
+    // this same UID/destination, and a rejected snapshot rolls the prediction back.
+    function predictGuestMoveForIntent(intent) {
+        if (role() !== "guest" || !intent || intent.kind !== "play" ||
+            !Number.isSafeInteger(intent.cardUid) || !player_me || !player_me.hand ||
+            !Array.isArray(player_me.hand.cards) || !game || !game.onlineMatchContext)
+            return null;
+
+        const card = player_me.hand.cards.find(item => item && item.uid === intent.cardUid);
+        if (!card || !card.elem || findMoveFlight(card.uid)) return null;
+
+        const validRows = ["close", "ranged", "siege", "weather"];
+        const rowName = intent.row || (validRows.includes(card.row) ? card.row : null);
+        if (!validRows.includes(rowName)) return null;
+
+        const seats = game.onlineMatchContext.seatUsers;
+        if (!seats || !seats.me) return null;
+
+        let destination = null;
+        if (rowName === "weather") {
+            destination = weather;
+        } else if (intent.rowSideUserId) {
+            destination = board.row.find(row =>
+                getRowSideUserId(row) === intent.rowSideUserId &&
+                rowTypeOf(row) === rowName
+            ) || null;
+        } else {
+            destination = board.getRow(card, rowName, player_me);
+        }
+        if (!destination || (destination !== weather && !board.row.includes(destination)))
+            return null;
+
+        const rowIndex = destination === weather ? -1 : board.row.indexOf(destination);
+        const message = {
+            mover: "guest",
+            moverUserId: seats.me,
+            dest: destination === weather ? "weather" : 5 - rowIndex,
+            destSideUserId: destination === weather ? null : getRowSideUserId(destination),
+            destRowType: destination === weather ? null : rowTypeOf(destination),
+            src: "hand",
+            uid: card.uid,
+            name: card.name,
+            faction: card.faction,
+            deck: card.faction,
+            filename: card.filename,
+            localPrediction: true
+        };
+        if (Number.isFinite(card.basePower)) message.basePower = card.basePower;
+        if (Number.isFinite(card.power)) message.power = card.power;
+        if (Number.isFinite(card.damage)) message.damage = card.damage;
+        if (Number.isFinite(card.dynamicBonus)) message.dynamicBonus = card.dynamicBonus;
+
+        const flight = handleMoveHint(message);
+        return flight ? { uid: card.uid } : null;
+    }
+
+    function cancelGuestPredictedMove(prediction) {
+        if (!prediction || !Number.isSafeInteger(prediction.uid)) return;
+        const flight = findMoveFlight(prediction.uid);
+        if (flight && flight.localPrediction) removeMoveFlight(flight);
     }
 
     function snapshotRejectsMove(mirrored, entry) {
@@ -2159,10 +2248,13 @@
             // In the guest's browser, the host-authoritative engine does not
             // execute UI preview code. Render the same card/leader preview here.
             guestPreviewForIntent(outgoing);
+            // Show the guest's own flight immediately without changing game state.
+            const predictedMove = predictGuestMoveForIntent(outgoing);
             const sent = sendRaw({ t: "intent", intent: outgoing });
             // Do not lock the guest's controls if the DataChannel is already
             // closed: otherwise a failed send leaves the local game unusable.
             if (!sent) {
+                cancelGuestPredictedMove(predictedMove);
                 if (online()) online().reportError(new Error("The connection is unavailable. Reconnect before making a move."));
                 return false;
             }
