@@ -68,6 +68,7 @@ const removedChildIds = [];
 let cloneDeep = false;
 const clonedElem = {
     style: {},
+    children: [{ style: {} }],
     classList: { removed: [], remove(name) { this.removed.push(name); } },
     removeAttribute(name) { if (name === "id") this.idRemoved = true; },
     querySelectorAll(selector) {
