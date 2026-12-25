@@ -11,7 +11,7 @@ const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
     return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v2") &&
-        html.includes("style.css?v=20261225-flight-identity-v2");
+        html.includes("style.css?v=20261225-online-flight-landing-v3");
 }
 
 function extractBody(source, marker) {
