@@ -11,7 +11,7 @@ const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
     return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v7-public-inspector") &&
-        html.includes("style.css?v=20261225-online-card-inspector-v4-stable-hover");
+        html.includes("style.css?v=20261225-online-card-inspector-v5-no-reflow-hover");
 }
 
 function extractBody(source, marker) {
@@ -261,8 +261,14 @@ select.call({
     assert.ok(!inspectRule.includes("main.noclick"),
         "Inspectability must not depend on the whole game surface being locked.");
     assert.ok(css.includes("main.noclick #click-background:not(.noclick)"));
-    assert.match(css, /\.card-selectable\s*>\s*\.card\.online-guest-inspectable:hover\s*\{[^}]*margin-bottom\s*:\s*0\s*!important\s*;/,
-        "Hovering an inspected opponent card must not reflow adjacent row cards.");
+    const cardHoverRule = css.match(/\.card-selectable\s*>\s*\.card:hover\s*\{([^}]+)\}/);
+    assert.ok(cardHoverRule, "Selectable cards must retain a visible hover affordance.");
+    assert.match(cardHoverRule[1], /top\s*:\s*-1vw\s*;/,
+        "Hovering a card must use a visual-only offset.");
+    assert.doesNotMatch(cardHoverRule[1], /margin-(?:top|bottom)\s*:/,
+        "Hovering either player's card must never change the flex row's margins.");
+    assert.match(css, /transition:\s*top\s+\.12s\s+ease/,
+        "The visual-only hover lift must animate smoothly.");
     assert.ok(boot.includes("onlineGuestSetInspectableCard(container, card)"));
     assert.ok(boot.includes("onlineGuestSetInspectableCard(row, desired)"));
     assert.ok(boot.includes("function onlineGuestMarkLeaderCardsInspectable()"));

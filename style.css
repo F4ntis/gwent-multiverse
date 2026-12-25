@@ -1622,10 +1622,12 @@ main { background-image: url('img/boardtest8.png'); }
 }
 
 .card-selectable > .card:hover {
-	/*box-shadow: 0 0 .2vw rgba(255,255,0, 0.5);*/
+	/* Keep the hover lift visual-only: margin changes make every flex row reflow. */
+	position: relative;
+	top: -1vw;
+	box-sizing: border-box;
 	border: .12vw outset goldenrod;
 	border-radius: .3vw;
-	margin-bottom: 1vw;
 	z-index: 1;
 }
 .card-selectable > .card:hover::after
@@ -2187,7 +2189,7 @@ main { background-image: url('img/boardtest8.png'); }
 	/*position: absolute;*/
 	position: relative;
 	
-	transition: margin-bottom 0.05s, margin-left .25s, margin-right .25s, transform 0.5s;
+	transition: top .12s ease, margin-left .25s, margin-right .25s, transform 0.5s;
 	
 	z-index = 1;
 }
@@ -2434,11 +2436,7 @@ main.noclick #click-background:not(.noclick) {
 	outline-offset: .08vw;
 }
 
-/* Inspection is read-only: don't apply the selectable-card flex lift,
-   which changes row layout and makes adjacent opponent cards jump. */
-.card-selectable > .card.online-guest-inspectable:hover {
-	margin-bottom: 0 !important;
-}
+
 
 
 /* ----------- typography & alignment refinements ----------- */
