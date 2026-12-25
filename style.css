@@ -522,9 +522,9 @@ main > .card-preview > .card-description > h1 {
 	min-width: 0;
 	margin: 0;
 	padding: 0;
-	font-size: clamp(12px, 1.35cqw, 22px);
+	font-size: clamp(14px, 1.55cqw, 26px);
 	line-height: 1.08;
-	text-align: left;
+	text-align: center;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -543,9 +543,9 @@ main > .card-preview > .card-description > p {
 	max-height: 100%;
 	margin: 0;
 	padding: 0;
-	font-size: clamp(10px, 1.15cqw, 18px);
-	line-height: 1.22;
-	text-align: left;
+	font-size: clamp(12px, 1.35cqw, 21px);
+	line-height: 1.2;
+	text-align: center;
 	overflow: hidden;
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
