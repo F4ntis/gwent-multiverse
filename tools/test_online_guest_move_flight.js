@@ -260,7 +260,8 @@ Card._uidCounter = 1;
 const handleHint = new Function(
     "message", "role", "game", "board", "weather", "player_me", "player_op", "Card",
     "resolveMoveHintMover", "resolveMoveHintDestination", "findHintCardData",
-    "findMoveFlight", "createGuestOwnMoveStandIn", "startMoveFlight",
+    "findMoveFlight", "createGuestOwnMoveStandIn",
+    "positionMoveStandInAtHand", "applyMoveHintCardPower", "startMoveFlight",
     handlerSource
 );
 const findData = new Function("message", "sourceCard", "card_dict",
@@ -290,6 +291,8 @@ const ownHandler = (message) => handleHint(
     findGuestData,
     () => null,
     makeOwnStandIn,
+    (card, hand) => { card.positionedAtHand = hand; return true; },
+    (card, message) => { card.currentVisualPower = message.power; },
     startFlight
 );
 
@@ -334,6 +337,10 @@ assert.equal(flights[0][1].uid, 501,
     "An opponent stand-in must preserve the authoritative card UID.");
 assert.equal(flights[0][1].filename, "host-copy.png",
     "An opponent stand-in must use the exact card artwork, not the first same-name match.");
+assert.equal(flights[0][1].positionedAtHand, hostRemotePlayer.hand,
+    "The opponent stand-in must start at the remote player's hidden-hand anchor.");
+assert.equal(flights[0][1].currentVisualPower, emitted.payload.power,
+    "The opponent stand-in must receive the host's public current power.");
 
 // Verify the sender classifies the action from the physical source container.
 const announceMatch = boardSource.match(
