@@ -39,7 +39,7 @@ assert.ok(specialRowCardRule, "Special row cards need the same board-relative si
 assert.match(specialRowCardRule[1], /flex\s*:\s*0\s+0\s+4\.45cqw\s*;/);
 assert.match(specialRowCardRule[1], /min-width\s*:\s*1\.8cqw\s*;/);
 
-const resizeMethod = boardSource.match(/resizeCardContainer\(overlap_count, gap, coef, unit = "vw"\)\s*\{([\s\S]*?)\n\t\}/);
+const resizeMethod = boardSource.match(/resizeCardContainer\(overlap_count, gap, coef, unit = "vw", cardWidth = 4\.45\)\s*\{([\s\S]*?)\n\t\}/);
 assert.ok(resizeMethod, "Card spacing must accept the rendered board's sizing unit.");
 assert.match(resizeMethod[1], /gap \+ unit/);
 assert.match(resizeMethod[1], /defineCardRowMargin\(n, coef, unit\)/);
@@ -196,9 +196,9 @@ assert.match(translateMatch[1], /rowFlight\.left - currentRect\.left/);
 assert.match(translateMatch[1], /restoreOnlineRowFlightStyles\(card\)/);
 
 
-const resizeCardContainerMatch = boardSource.match(/resizeCardContainer\(overlap_count, gap, coef, unit = "vw"\)\s*\{([\s\S]*?)\n\t\}/);
+const resizeCardContainerMatch = boardSource.match(/resizeCardContainer\(overlap_count, gap, coef, unit = "vw", cardWidth = 4\.45\)\s*\{([\s\S]*?)\n\t\}/);
 assert.ok(resizeCardContainerMatch, "Row spacing must use the authoritative model card list.");
-const resizeCardContainer = new Function("overlap_count", "gap", "coef", "unit",
+const resizeCardContainer = new Function("overlap_count", "gap", "coef", "unit", "cardWidth",
   resizeCardContainerMatch[1]);
 const modelCardElements = [{ style: {} }, { style: {} }];
 const modelCards = modelCardElements.map(elem => ({ elem }));
@@ -210,7 +210,7 @@ const fakeRowElem = {
 resizeCardContainer.call({
   elem: fakeRowElem,
   cards: modelCards
-}, 10, 0.09, 0.00275, "cqw");
+}, 10, 0.09, 0.00275, "cqw", 4.45);
 assert.equal(modelCardElements[0].style.marginLeft, "0.09cqw",
   "A two-card row must retain normal spacing even when extra temporary DOM nodes exist.");
 assert.equal(modelCardElements[1].style.marginRight, "0.09cqw");
