@@ -140,11 +140,14 @@ async function run() {
 
     const deferSource = extractFunction(match, "function shouldDeferCardEffect(location)");
     const deferEffect = new Function(
-        "location", "resolveGuestCardEffectContainer", "moveFlights", "return (" + deferSource + ");"
-    );
-    assert.equal(deferEffect(bondLocation, () => guestRow, [{ rowDest: guestRow }]), true,
+        "resolveGuestCardEffectContainer", "moveFlights", "return (" + deferSource + ");"
+    )(() => guestRow, [{ rowDest: guestRow }]);
+    assert.equal(deferEffect(bondLocation), true,
         "A Bond event must wait while a card is still flying into its row.");
-    assert.equal(deferEffect({ kind: "grave", userId: "host" }, () => hostPlayer.grave, [{ rowDest: guestRow }]), false,
+    const deferMedic = new Function(
+        "resolveGuestCardEffectContainer", "moveFlights", "return (" + deferSource + ");"
+    )(() => hostPlayer.grave, [{ rowDest: guestRow }]);
+    assert.equal(deferMedic({ kind: "grave", userId: "host" }), false,
         "Medic in the graveyard must not wait for an unrelated row flight.");
 
     const handleSource = extractFunction(match, "function handleCardEffect(message)");
