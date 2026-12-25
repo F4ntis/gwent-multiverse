@@ -583,6 +583,11 @@ function onlineGuestCaptureCardPositions(containers) {
 	containers.forEach(container => {
 		if (!container || !container.cards) return;
 		container.cards.forEach((card, index) => {
+			// A move_hint already carried this exact UID to its destination.
+			// Capturing its hidden source-hand rectangle would replay the same
+			// flight a second time during snapshot reconciliation.
+			if (window.GwentSkipFlipUids instanceof Set &&
+				window.GwentSkipFlipUids.has(card.uid)) return;
 			if (card.elem && card.elem.parentElement) {
 				_oldRects.set(card.uid, card.elem.getBoundingClientRect());
 				return;
@@ -592,7 +597,8 @@ function onlineGuestCaptureCardPositions(containers) {
 		});
 	});
 	board.row.forEach(row => {
-		if (row.special && row.special.elem && row.special.elem.parentElement)
+		if (row.special && row.special.elem && row.special.elem.parentElement &&
+			!(window.GwentSkipFlipUids instanceof Set && window.GwentSkipFlipUids.has(row.special.uid)))
 			_oldRects.set(row.special.uid, row.special.elem.getBoundingClientRect());
 	});
 }
@@ -901,6 +907,8 @@ window.GwentRestoreOnlineMatch = async function (options) {
 	_restoreUsedUids.clear();
 	_oldRects = new Map();
 	ONLINE_CARD_CACHE.forEach((card, uid) => {
+		if (window.GwentSkipFlipUids instanceof Set && window.GwentSkipFlipUids.has(uid))
+			return;
 		if (card.elem && card.elem.parentElement) {
 			_oldRects.set(uid, card.elem.getBoundingClientRect());
 		}
