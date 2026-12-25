@@ -952,8 +952,9 @@
         if (typeof elem.setAttribute === "function")
             elem.setAttribute("aria-hidden", "true");
 
-        // Keep the board as the query container for cqw-based card contents.
-        const root = document.querySelector("main") || document.body;
+        // Keep the fixed overlay outside the board's containing block so its
+        // origin remains the same viewport coordinate system as getBoundingClientRect().
+        const root = document.body;
         if (!root || typeof root.appendChild !== "function") return null;
         try {
             root.appendChild(elem);
