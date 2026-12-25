@@ -682,7 +682,7 @@
         if (destKey !== "hand") {
             message.name = card.name;
             message.faction = card.faction;
-            message.deck = card.deck;
+            message.deck = card.faction;
             message.filename = card.filename;
         }
         return sendVisualEvent("move_hint", message);
@@ -936,7 +936,7 @@
 
         let candidates = card_dict.filter(card => card.name === name && card.row !== "leader");
         const filename = message.filename || (sourceCard && sourceCard.filename);
-        const deck = message.deck || (sourceCard && sourceCard.deck);
+        const deck = message.deck || message.faction || (sourceCard && sourceCard.faction);
         const faction = message.faction || (sourceCard && sourceCard.faction);
 
         if (filename) candidates = candidates.filter(card => card.filename === filename);
