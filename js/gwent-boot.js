@@ -882,6 +882,7 @@ window.GwentRestoreOnlineMatch = async function (options) {
 		![hostUserId, guestUserId].includes(room.userId)) {
 		throw new Error("You are not a participant in this match.");
 	}
+	document.body.classList.toggle("online-guest-board", room.userId === guestUserId);
 	const seatUsers = { me: hostUserId, op: guestUserId };
 	const hostDeck = onlineRestoreDeckForUser(options, hostUserId);
 	const guestDeck = onlineRestoreDeckForUser(options, guestUserId);
