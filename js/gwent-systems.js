@@ -691,27 +691,46 @@ async function translateTo(card, container_source, container_dest, hold){
 
 // Translates an element by x from the left and y from the top
 async function translate(elem, x, y, hold){
-	let vw100 = 100 / document.getElementById("dimensions").offsetWidth;
-	x*=vw100;
-	y*=vw100 ;
-	elem.style.transform = "translate(" + x + "vw, " + y + "vw)";
-	let margin = elem.style.marginLeft;
-	elem.style.marginRight = -elem.offsetWidth*vw100 + "vw";
-	elem.style.marginLeft = "";
-	// Online matches: the guest only sees a move after the host finishes
-	// animating it, so card flights run at about half length there.
-	const fast = typeof game !== "undefined" && game && game.onlineMatchContext;
-	// Host and guest both use the same duration. The guest no longer has a
-	// separate longer optimistic animation; it replays the host's move event.
+	const dimensions = document.getElementById("dimensions");
+	if (!elem || !dimensions || !(dimensions.offsetWidth > 0)) return;
+	const vw100 = 100 / dimensions.offsetWidth;
+	const targetTransform = "translate(" + (x * vw100) + "vw, " + (y * vw100) + "vw)";
+	const margin = elem.style.marginLeft;
+	const targetMarginRight = -elem.offsetWidth * vw100 + "vw";
+
+	// Establish a clean source frame before starting the flight. Setting the
+	// transition after the transform (as the old code did) made the browser
+	// use the card's default 500ms transition on some frames.
+	const fast = Boolean(typeof game !== "undefined" && game && game.onlineMatchContext);
 	const flightMs = fast ? 250 : 499;
-	if (fast) elem.style.transition = "margin-bottom .05s, margin-left .15s, margin-right .15s, transform " + ((flightMs - 10) / 1000) + "s ease";
+	elem.style.transition = "none";
+	elem.style.transform = "";
+	void elem.offsetWidth;
+
+	// Transform and spacing changes now begin in the same rendered frame on
+	// both host and guest. The guest follows the same 240ms online flight.
+	elem.style.transition = fast
+		? "margin-bottom .05s, margin-left .15s, margin-right .15s, transform " + ((flightMs - 10) / 1000) + "s ease"
+		: "";
+	elem.style.marginRight = targetMarginRight;
+	elem.style.marginLeft = "";
+	elem.style.transform = targetTransform;
 	await sleep(flightMs);
-	if (fast) elem.style.transition = "";
-	if (hold) return;   // online prediction: stay in place until the snapshot arrives
+
+	// Never animate the transform back to the source after the card has
+	// reached its destination. The host reparents immediately; the guest keeps
+	// the destination frame until its snapshot commits the same DOM move.
+	elem.style.transition = "none";
+	if (hold) {
+		void elem.offsetWidth;
+		return;
+	}
 	elem.style.transform = "";
 	elem.style.position = "";
 	elem.style.marginLeft = margin;
 	elem.style.marginRight = margin;
+	void elem.offsetWidth;
+	elem.style.transition = "";
 }
 
 // Fades out an element until hidden over the duration
