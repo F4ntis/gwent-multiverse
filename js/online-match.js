@@ -59,6 +59,7 @@
             name: card.name,
             faction: card.faction,
             filename: card.filename,
+            artwork: card.artwork || "",
             row: card.row,
             collection: card.collection,
             basePower: card.basePower,
