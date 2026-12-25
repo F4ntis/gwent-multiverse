@@ -10,8 +10,8 @@ const ui = fs.readFileSync(path.join(root, "js", "gwent-ui.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
-    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v3") &&
-        html.includes("style.css?v=20261225-online-ui-refresh-v2");
+    return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v4") &&
+        html.includes("style.css?v=20261225-online-card-inspector-v1");
 }
 
 function extractBody(source, marker) {
@@ -167,6 +167,39 @@ select.call({
     }, ownHandCard);
     assert.deepEqual(shown, [[ownHandCard, false]],
         "Online selection must show the full details locally without broadcasting them.");
+
+    // The card-description styling is scoped to the live online preview and is reset offline.
+    const previewVisualsBody = extractBody(ui, "showPreviewVisuals(card, broadcast = true)");
+    const previewClassChanges = [];
+    const previewPanel = {
+        classList: {
+            toggle(name, enabled) { previewClassChanges.push([name, enabled]); },
+            remove(name) { previewClassChanges.push([name, false]); }
+        },
+        getElementsByClassName() { return [{}]; }
+    };
+    const showPreviewVisuals = new Function("game", "window", "setCardArtwork",
+        "return function showPreviewVisuals(card, broadcast = true) {" + previewVisualsBody + "};"
+    )({ onlineMatchContext: { id: "room" } }, {}, () => {});
+    const previewContext = {
+        preview: previewPanel,
+        setDescription() {},
+        previewCard: null,
+        previewBroadcasted: false
+    };
+    showPreviewVisuals.call(previewContext, publicCard, false);
+    assert.ok(previewClassChanges.some(([name, enabled]) =>
+        name === "online-card-preview" && enabled === true),
+        "The larger centered description styling must activate in an online match.");
+
+    previewClassChanges.length = 0;
+    const showOfflinePreview = new Function("game", "window", "setCardArtwork",
+        "return function showPreviewVisuals(card, broadcast = true) {" + previewVisualsBody + "};"
+    )({ onlineMatchContext: null }, {}, () => {});
+    showOfflinePreview.call(previewContext, publicCard, false);
+    assert.ok(previewClassChanges.some(([name, enabled]) =>
+        name === "online-card-preview" && enabled === false),
+        "The online description class must be removed from offline previews.");
 
     const inspectRuleStart = css.indexOf(".online-guest-inspectable {");
     assert.notEqual(inspectRuleStart, -1, "Guest public cards must remain clickable in every turn state.");
