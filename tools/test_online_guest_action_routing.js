@@ -78,7 +78,7 @@ function makeResolver(playerMe, playerOp, rows, seats, pokerMode = false) {
     };
     return new Function(
         "board", "weather", "game", "player_me", "player_op",
-        "getRowSideUserId", "rowTypeOf", "ncIsNC", "swIsSW",
+        "getRowSideUserId", "rowTypeOf", "ncIsNC", "swIsSW", "userIdOf",
         "return function resolveRemotePlayRow(player, card, rowName, requestedSideUserId) {\n" +
             rowResolverBody + "\n};"
     )(
@@ -90,7 +90,9 @@ function makeResolver(playerMe, playerOp, rows, seats, pokerMode = false) {
         row => row.sideUserId,
         row => row.type,
         card => card.globalSpecial === true,
-        () => false
+        () => false,
+        (player, currentSeats) => player === playerMe
+            ? currentSeats.me : player === playerOp ? currentSeats.op : null
     );
 }
 
