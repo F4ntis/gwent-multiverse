@@ -66,8 +66,8 @@ const cardDict = [
 const moveFlightBoundsBody = extractBody(match, "function getMoveFlightBounds(rect)");
 const getMoveFlightBounds = new Function("rect", moveFlightBoundsBody);
 const centeredBounds = getMoveFlightBounds({ left: 10, top: 20, width: 100, height: 140 });
-assert.equal(centeredBounds.width, 108);
-assert.ok(Math.abs(centeredBounds.height - 151.2) < 1e-9);
+assert.equal(centeredBounds.width, 112);
+assert.ok(Math.abs(centeredBounds.height - 156.8) < 1e-9);
 assert.ok(Math.abs(centeredBounds.left + centeredBounds.width / 2 - 60) < 1e-9);
 assert.ok(Math.abs(centeredBounds.top + centeredBounds.height / 2 - 90) < 1e-9);
 
@@ -491,7 +491,7 @@ assert.match(descriptionRule[1], /text-align\s*:\s*center\s*;/);
 assert.doesNotMatch(titleRule[1] + descriptionRule[1], /\b\d+(?:\.\d+)?vw\b/,
     "Description text must scale with the board, not the outer viewport.");
 for (const asset of [
-    "js/online-match.js?v=20261225-online-v6-authoritative-v8-card-scale-v3",
+    "js/online-match.js?v=20261225-online-v6-authoritative-v9-card-scale-v4",
     "js/gwent-board.js?v=20261225-online-v6-authoritative-v2",
     "js/gwent-systems.js?v=20261225-online-flight-landing-v3",
     "style.css?v=20261225-online-flight-landing-v4"
