@@ -204,6 +204,13 @@ function onlineRestoreTakeCard(pool, serialized, fallbackFaction, ownerPlayer, p
 
 function onlineRestoreCardState(card, serialized, playersByUserId) {
 	if (!card) return;
+	// These fields are part of the authoritative card identity. Keeping the
+	// same UID while restoring old artwork/row metadata can make the guest
+	// display a different card than the host after control/swap effects.
+	if (typeof serialized.filename === "string" && serialized.filename) card.filename = serialized.filename;
+	if (typeof serialized.row === "string" && serialized.row) card.row = serialized.row;
+	if (typeof serialized.collection === "string") card.collection = serialized.collection;
+	if (typeof serialized.artwork === "string") card.artwork = serialized.artwork;
 	if (Number.isFinite(serialized.basePower)) card.basePower = serialized.basePower;
 	if (Number.isFinite(serialized.damage)) card.damage = serialized.damage;
 	if (Number.isFinite(serialized.dynamicBonus)) card.dynamicBonus = serialized.dynamicBonus;
