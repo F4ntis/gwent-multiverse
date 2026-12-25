@@ -7,6 +7,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const match = fs.readFileSync(path.join(root, "js", "online-match.js"), "utf8");
 const boot = fs.readFileSync(path.join(root, "js", "gwent-boot.js"), "utf8");
+const systems = fs.readFileSync(path.join(root, "js", "gwent-systems.js"), "utf8");
 
 function extractBody(source, marker) {
     const start = source.indexOf(marker);
@@ -414,4 +415,48 @@ assert.match(moveToMatch[1], /await dest\.addCard\(movedCard\)/);
 assert.match(moveToMatch[1], /commitMoveHint\(card\)/,
     "The host must commit a visual move only after its authoritative model insertion.");
 
+// The production translate() path must complete the flight and remove its
+// transform without starting a second CSS transition back to the source.
+(async function testTranslateLanding() {
+const translateBody = extractBody(systems, "async function translate(elem, x, y, hold)");
+const runTranslate = new Function(
+    "document", "game", "sleep",
+    "return async function translate(elem, x, y, hold) {\n" + translateBody + "\n};"
+);
+const dimensions = { offsetWidth: 1000 };
+const mockDocument = { getElementById: id => id === "dimensions" ? dimensions : null };
+const durations = [];
+const mockSleep = async ms => { durations.push(ms); };
+const makeFlightElem = () => ({
+    offsetWidth: 44,
+    style: { marginLeft: "0.09cqw", marginRight: "0.09cqw", transform: "", transition: "" }
+});
+const onlineGame = { onlineMatchContext: { mode: "classic" } };
+const heldElem = makeFlightElem();
+await runTranslate(mockDocument, onlineGame, mockSleep)(heldElem, 420, -180, true);
+assert.equal(durations.at(-1), 250);
+assert.equal(heldElem.style.transform, "translate(42vw, -18vw)");
+assert.equal(heldElem.style.transition, "none",
+    "The guest must keep the landed card at its target without a default-duration return transition.");
+assert.equal(heldElem.style.marginLeft, "");
+assert.equal(heldElem.style.marginRight, "-4.4vw");
+
+const committedElem = makeFlightElem();
+await runTranslate(mockDocument, onlineGame, mockSleep)(committedElem, 420, -180, false);
+assert.equal(committedElem.style.transform, "");
+assert.equal(committedElem.style.marginLeft, "0.09cqw");
+assert.equal(committedElem.style.marginRight, "0.09cqw");
+assert.equal(committedElem.style.transition, "",
+    "The host must clear the landed transform without animating it back to the source.");
+assert.match(translateBody, /elem\.style\.transition = "none";\s*if \(hold\)/);
+assert.match(translateBody, /elem\.style\.transform = "";[\s\S]*?void elem\.offsetWidth;[\s\S]*?elem\.style\.transition = "";/);
+
+// Snapshot landing must clear the held transform with transitions disabled.
+const resetCardLayoutBody = extractBody(boot, "function onlineRestoreResetRowCardLayout(card)");
+assert.match(resetCardLayoutBody, /style\.transition = "none";[\s\S]*?style\.transform = "";[\s\S]*?void card\.elem\.offsetWidth;[\s\S]*?style\.transition = "";/);
+
 console.log("Online snapshot placement lifecycle tests passed.");
+})().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});

@@ -11,7 +11,7 @@ const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function htmlCacheIsFresh() {
     return html.includes("js/gwent-ui.js?v=20261225-online-v6-authoritative-v2") &&
-        html.includes("style.css?v=20261225-flight-identity-v2");
+        html.includes("style.css?v=20261225-online-flight-landing-v3");
 }
 
 function extractBody(source, marker) {
@@ -191,8 +191,10 @@ select.call({
     assert.match(boardPreviewArtRule[1], /left\s*:\s*80\.3cqw\s*;/);
     const boardPreviewDescriptionRule = css.match(/main\s*>\s*\.card-preview\s*>\s*\.card-description\s*\{([^}]+)\}/);
     assert.ok(boardPreviewDescriptionRule, "The description must remain within the game board.");
-    assert.match(boardPreviewDescriptionRule[1], /top\s*:\s*43\.1cqw\s*;/);
-    assert.match(boardPreviewDescriptionRule[1], /left\s*:\s*67\.95cqw\s*;/);
+    assert.match(boardPreviewDescriptionRule[1], /top\s*:\s*42\.9cqw\s*;/);
+    assert.match(boardPreviewDescriptionRule[1], /left\s*:\s*67\.28cqw\s*;/);
+    assert.match(boardPreviewDescriptionRule[1], /height\s*:\s*10\.8cqw\s*;/);
+    assert.match(boardPreviewDescriptionRule[1], /width\s*:\s*29\.12cqw\s*;/);
 
     console.log("Guest card order and online card detail tests passed.");
 }).catch(error => {
