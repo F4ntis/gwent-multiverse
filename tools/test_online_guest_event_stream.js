@@ -103,7 +103,7 @@ async function run() {
     const hostRow = { type: "close", cards: [], special: null };
     const hostCard = { uid: 9001 };
     hostRow.cards.push(hostCard);
-    const medicCard = { uid: 9002 };
+    const medicCard = { uid: 9002, elem: { isConnected: true } };
     const hostPlayer = {
         hand: { cards: [] }, deck: { cards: [] }, grave: { cards: [medicCard] }
     };
